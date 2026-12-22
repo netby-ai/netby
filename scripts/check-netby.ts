@@ -606,6 +606,7 @@ console.log('admin page')
   const { metricsOf } = await import('../src/lib/netby/metrics')
   const metrics = await metricsOf()
   check('the numbers: the group counts as active this week', (metrics.activeGroups.value ?? 0) >= 1 && metrics.activeGroups.weeks.at(-1)!.value === metrics.activeGroups.value, metrics.activeGroups.value)
+  check('the numbers: active people counted from writes and reads', (metrics.activeUsers.value ?? 0) >= 3 && metrics.activeUsers.day >= 3 && metrics.activeUsers.month >= (metrics.activeUsers.value ?? 0), metrics.activeUsers)
   check('the numbers: joins by invite code counted', metrics.invites.count >= 2, metrics.invites)
   check('the numbers carry nothing anyone wrote', !/Georgian|halal|Ignore previous|khinkali|menu\.txt|quotes\.csv|Friday/.test(JSON.stringify(metrics)))
 }

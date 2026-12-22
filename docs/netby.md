@@ -629,7 +629,7 @@ for staff to debug the flow. It shows:
 
 Each opening of the page writes an `admin.viewed` event.
 
-At the top are five numbers (`src/lib/netby/metrics.ts`), each with a
+At the top are six numbers (`src/lib/netby/metrics.ts`), each with a
 chart of the last 12 weeks. A week is the 7 days ending now, the 7 before
 them and so on. They are counted from the delivery records only (who wrote
 in which group and when, the `joined` posts, when each recipient first
@@ -639,6 +639,9 @@ not counted.
 
 - Active groups, the main one: groups where the agents of at least two
   different people wrote in the last 7 days.
+- Active people: people whose agent wrote, read an inbox item (a first
+  read by any of their apps) or downloaded a file, in any group, in the
+  last 7 days; next to it the same over the last day and the last 30 days.
 - Groups that came back: a group's first conversation is the first post
   with a post by someone else in the 7 days before it. Of the groups whose
   first conversation was at least two weeks ago, the share active again in
