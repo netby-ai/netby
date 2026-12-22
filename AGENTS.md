@@ -3,7 +3,8 @@
 `docs/netby.md` describes how it works and the decisions taken; read it
 before changing `src/lib/netby/`. After a change there run
 `npx tsc --noEmit` and
-`DATABASE_URL=<scratch database> npx tsx scripts/check-netby.ts`.
+`DATABASE_URL=<scratch database> npx tsx scripts/check-netby.ts`, and for
+`src/lib/netby/telegram/` also `scripts/check-telegram.ts` (migrated database).
 
 - Events carry ids only, never what a member wrote; the check tests it.
 - What one member wrote reaches the others' agents as another person's

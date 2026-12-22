@@ -5,6 +5,7 @@ import { open } from '#/lib/seal'
 import { sealKey } from './config'
 import { sweepContent } from './content'
 import { safeError } from './log'
+import { drainTelegram, enqueueTelegram, pruneTelegram } from './telegram/outbox'
 import { newWebhookId, postSigned, type ErrorCategory } from './webhook'
 
 /* The outbox between a member's inbox and the webhooks of their agents.
@@ -60,6 +61,8 @@ export function oneSubscriptionPerUrl(subs: Array<LiveSub>): Array<LiveSub> {
 }
 
 export async function enqueueForInbox(rows: Array<InboxRow>): Promise<void> {
+  /* People who use Telegram get it there too (telegram/outbox.ts). */
+  if (await enqueueTelegram(rows).catch((e) => (console.error('netby telegram enqueue:', safeError(e)), false))) drainSoon()
   const users = [...new Set(rows.map((r) => r.userId))]
   const subs = oneSubscriptionPerUrl(
     await db
@@ -116,7 +119,8 @@ export function drainSoon() {
       return
     }
     again = false
-    draining = drain()
+    draining = Promise.all([drain(), drainTelegram()])
+      .then(([a, b]) => a + b)
       .catch((e) => {
         console.error('netby delivery:', safeError(e))
         return 0
@@ -126,6 +130,15 @@ export function drainSoon() {
         if (again) drainSoon()
       })
   })
+}
+
+/* Resolves once no drain started by drainSoon is running: for the checks. */
+export async function drainsSettled(): Promise<void> {
+  for (let i = 0; i < 100; i++) {
+    await new Promise((r) => setImmediate(r))
+    if (!draining) return
+    await draining
+  }
 }
 
 /* Claims due deliveries (a lease, so the web process and the worker never
@@ -211,6 +224,7 @@ export async function runDeliveries(opts: { stop: () => boolean; log?: (m: strin
     let sent = 0
     try {
       sent = await drain()
+      sent += await drainTelegram()
       if (Date.now() - swept > 60_000) {
         swept = Date.now()
         await sweepContent(log)
@@ -228,6 +242,7 @@ export async function runDeliveries(opts: { stop: () => boolean; log?: (m: strin
 }
 
 async function prune() {
+  await pruneTelegram()
   const week = new Date(Date.now() - 7 * 86_400_000)
   await db.delete(netbyDeliveries).where(and(inArray(netbyDeliveries.status, ['delivered', 'abandoned']), lt(netbyDeliveries.createdAt, week)))
   await db.delete(netbySubscriptions).where(lt(netbySubscriptions.refreshBefore, new Date(Date.now() - 86_400_000)))

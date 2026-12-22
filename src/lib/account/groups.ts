@@ -6,6 +6,7 @@ import { NetbyError, listGroups, readGroup } from '#/lib/netby/store'
    from the browser's copy of this file, and the page got the database
    code and Node's Buffer with it (2026-12-18). */
 import type { readGroup as ReadGroup } from '#/lib/netby/store'
+import { telegramStatus } from '#/lib/netby/telegram/bot'
 import { requireUser } from './signed-in'
 
 /* The server functions behind /groups: the signed-in person's own groups
@@ -23,11 +24,20 @@ export const myGroups = createServerFn().handler(async (): Promise<Array<MyGroup
   return groups.map(({ unread: _unread, ...g }) => g)
 })
 
+/* Telegram's bot, when it is configured: its username, and whether this
+   account is linked to a Telegram account. */
+export type MyTelegram = { bot: string | null; linked: boolean }
+
+export const myTelegram = createServerFn().handler(async (): Promise<MyTelegram> => {
+  const userId = await requireUser('/groups')
+  return telegramStatus(userId)
+})
+
 /* What the page draws: a message, or a line saying what happened in the
    group (someone joined, left, renamed it). Worded here, so the page only
    lays it out. */
 export type GroupItem =
-  | { kind: 'message'; at: string; you: boolean; from: string; text: string | null; gone?: string; files: Array<{ fileId: string; name: string | null; size: number }> }
+  | { kind: 'message'; at: string; you: boolean; from: string; byHand?: boolean; text: string | null; gone?: string; files: Array<{ fileId: string; name: string | null; size: number }> }
   | { kind: 'event'; at: string; text: string }
 export type GroupPage = { found: true; title: string; you: string; items: Array<GroupItem>; olderThan: string | null } | { found: false }
 
@@ -41,7 +51,7 @@ function itemOf(i: Raw): GroupItem {
   const name = (n: string | null | undefined) => (n === 'you' ? 'You' : (n ?? 'A former member'))
   switch (i.kind) {
     case 'message':
-      return { kind: 'message', at, you: i.you, from: i.you ? 'You' : name(i.from), text: i.text, ...('textDeleted' in i && i.textDeleted ? { gone: GONE[i.textDeleted] } : {}), files: (i.files ?? []).map((f) => ({ fileId: f.fileId, name: 'deleted' in f ? null : f.name, size: f.size })) }
+      return { kind: 'message', at, you: i.you, from: i.you ? 'You' : name(i.from), ...('byHand' in i && i.byHand ? { byHand: true } : {}), text: i.text, ...('textDeleted' in i && i.textDeleted ? { gone: GONE[i.textDeleted] } : {}), files: (i.files ?? []).map((f) => ({ fileId: f.fileId, name: 'deleted' in f ? null : f.name, size: f.size })) }
     case 'joined':
       return { kind: 'event', at, text: `${name(i.member)} joined` }
     case 'left':

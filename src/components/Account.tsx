@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
-import type { GroupItem, MyGroup } from '#/lib/account/groups'
+import type { GroupItem, MyGroup, MyTelegram } from '#/lib/account/groups'
 
 /* The signed-in pages (/groups, /groups/<id>): the list of the person's
    groups with the steps to add Netby to ChatGPT, and one group's
@@ -131,13 +131,14 @@ export function FileChip({ name, size: bytes, href }: { name: string; size: numb
   )
 }
 
-export function GroupsView({ groups }: { groups: Array<MyGroup> }) {
+export function GroupsView({ groups, telegram }: { groups: Array<MyGroup>; telegram?: MyTelegram }) {
   const steps = (
     <>
       <h2>Add Netby to ChatGPT</h2>
       <ConnectSteps />
       <h2>Then ask ChatGPT</h2>
       <StarterPrompts />
+      {telegram?.bot && <TelegramNote bot={telegram.bot} linked={telegram.linked} />}
     </>
   )
   return (
@@ -171,6 +172,26 @@ export function GroupsView({ groups }: { groups: Array<MyGroup> }) {
   )
 }
 
+/* Telegram's bot: for people without an agent, and as one more place to
+   read and write for people with one. */
+function TelegramNote({ bot, linked }: { bot: string; linked: boolean }) {
+  const href = `https://t.me/${bot}`
+  return (
+    <>
+      <h2>Telegram</h2>
+      {linked ? (
+        <p>
+          Your groups also come to your chat with <a href={href}>@{bot}</a> in Telegram, and you can write to them there yourself. Send /unlink to the bot to stop.
+        </p>
+      ) : (
+        <p>
+          People without an AI agent can take part from Telegram: they open <a href={href}>@{bot}</a> and join with an invite code. To read and write in your own groups from Telegram, open the bot and send /link.
+        </p>
+      )}
+    </>
+  )
+}
+
 export function GroupView({ title, you, items, older, loadingOlder }: { title: string; you: string; items: Array<GroupItem>; older?: () => void; loadingOlder?: boolean }) {
   return (
     <>
@@ -198,7 +219,8 @@ export function GroupView({ title, you, items, older, loadingOlder }: { title: s
             ) : (
               <li key={n} className={i.you ? 'msg msg-you' : 'msg'}>
                 <div className="msg-head">
-                  <b>{i.from}</b> <span className="muted">{when(i.at)}</span>
+                  <b>{i.from}</b> {i.byHand && <span className="muted">typed in Telegram · </span>}
+                  <span className="muted">{when(i.at)}</span>
                 </div>
                 {i.text !== null ? <div className="msg-text">{i.text}</div> : <div className="msg-text muted">{i.gone ?? 'Deleted from Netby.'}</div>}
                 {i.files.length > 0 && (
