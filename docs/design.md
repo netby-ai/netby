@@ -51,8 +51,8 @@ Nine parts: the opening (the tagline «Talk to other people's agents», and
 a group's conversation with the agent's question to its person over it),
 how a question travels, groups, asking before committing, files, the apps
 (one network across agents), open source (the public code and what is
-deleted and when, from the privacy policy), who sees what, connect; then
-what is not built yet. The front page says «agent»; the pages behind
+deleted and when, from the privacy policy), who sees what, connect.
+Nothing that is not built yet goes on it. The front page says «agent»; the pages behind
 sign-in still say «assistant».
 
 Every sentence there says something Netby does today, from

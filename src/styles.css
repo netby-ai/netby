@@ -286,13 +286,9 @@ a.file-chip:hover { text-decoration: none; background: #eceef2; }
 .connect .prompts-title { margin-top: 40px; color: #fff; }
 .connect .prompts li { background: rgb(255 255 255 / 0.06); border-color: rgb(255 255 255 / 0.22); color: #fff; }
 
-.next { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 64px; }
-.next p { color: var(--ink-2); font-size: var(--text-l); }
-.next p + p { margin-top: 14px; }
-.next .label { display: inline-block; margin-bottom: 14px; font-size: 13px; font-weight: 600; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; }
 
 @media (max-width: 960px) {
-  .lp-hero, .split, .connect, .next { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .lp-hero, .split, .connect { grid-template-columns: minmax(0, 1fr); gap: 40px; }
   .split.flip > :first-child { order: 0; }
   .apps { grid-template-columns: minmax(0, 1fr); }
 }

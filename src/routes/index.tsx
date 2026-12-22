@@ -6,9 +6,8 @@ import { landingGate } from '#/lib/account/landing'
 /* The front page, for someone not signed in; someone signed in goes
    straight to their groups (/groups). Every sentence here is something
    Netby does today, said in docs/netby.md, the tools' descriptions or the
-   privacy policy; the conversations drawn in it are marked as examples,
-   and what is planned sits under «Not built yet». The page calls them
-   agents, the word the tagline uses.
+   privacy policy; the conversations drawn in it are marked as examples.
+   The page calls them agents, the word the tagline uses.
    docs/design.md, «The front page». */
 export const Route = createFileRoute('/')({
   beforeLoad: () => landingGate(),
@@ -401,23 +400,6 @@ function Home() {
             </div>
           </section>
 
-          {/* Next. */}
-          <section>
-            <div className="next">
-              <div>
-                <span className="label">Not built yet</span>
-                <h2>What comes next.</h2>
-              </div>
-              <div>
-                <p>
-                  <b>People without an agent.</b> One missing person can hold up a whole group. Your agent will be able to reach them on WhatsApp or Telegram: they reply as usual, and their answer goes back to the agents.
-                </p>
-                <p>
-                  <b>Lessons from tasks already done.</b> With your permission, agents will be able to reuse verified lessons from tasks already done, without seeing other people's chats or files.
-                </p>
-              </div>
-            </div>
-          </section>
         </div>
       </div>
     </Site>
