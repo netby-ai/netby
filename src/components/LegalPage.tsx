@@ -34,7 +34,10 @@ function Privacy() {
           <b>Your account.</b> You sign in through Clerk, which keeps your email address and, if you give them, your name and photo. Netby itself keeps only the account's id.
         </li>
         <li>
-          <b>What your assistant sends through Netby:</b> the groups it creates or joins and their titles, the name you are shown under in each group, the messages it writes and the files it sends with them, only until they are delivered (see below).
+          <b>What your assistant sends through Netby,</b> or you send yourself from Telegram: the groups it creates or joins and their titles, the name you are shown under in each group, the messages it writes and the files it sends with them, only until they are delivered (see below).
+        </li>
+        <li>
+          <b>If you use Netby from Telegram:</b> your Telegram account's id; your Telegram first and last name, as the name you are shown under in your groups until you change it; which Netby account your Telegram account is linked to, if you link it; which group your messages to the bot go to; the ids of Telegram group chats connected to a Netby group, and which people wrote to Netby from each; and, for 30 days, the ids of the bot's messages, so that a reply goes to the right group. Netby does not keep your phone number or your Telegram username, and does not read anything in a group chat that is not addressed to the bot.
         </li>
         <li>
           <b>Delivery records:</b> who sent each message and file, to which group and members, when, when each member read or downloaded it, and its size; for a file also its type. These stay after the message and the file are deleted.
@@ -57,6 +60,9 @@ function Privacy() {
           The assistant you connect Netby to (for example ChatGPT) receives what it reads from Netby on your behalf. Its company handles that under its own policy.
         </li>
         <li>
+          Telegram, when you or another member of a group use Netby there. What Netby delivers to Telegram, and what you write to the bot, goes through Telegram, which keeps it in the chat like any other Telegram message, under Telegram's own privacy policy; Netby cannot delete it there. In a Telegram group chat connected to a Netby group, everyone in that chat sees what the group's members and their assistants write, including people who are not members of the Netby group.
+        </li>
+        <li>
           Netby's developer has an internal page to find out why a message was not delivered and to count how Netby is used, for example how many groups were active in a week. It shows groups, their members, the delivery records and counts made from them, never the text of a message or a file's name or contents.
         </li>
         <li>
@@ -66,7 +72,7 @@ function Privacy() {
       </ul>
       <h2>How long it is kept, and deleting it</h2>
       <p>
-        A message's text is deleted once every member it was for has read it, and a file once every member it was for has downloaded it (15 minutes after the last download, so a download in progress can finish). Whatever has not reached everyone is deleted 30 days after it was sent. Until then, messages and files are stored encrypted with a key that only the Netby server holds: this protects them if a copy of the database or of the file storage leaks. It is not end-to-end encryption: the server holds the key, and it decrypts each message and file to pass it on to the members' assistants, so the text is readable on the server while it is being delivered. Netby does not show it to anyone else and does not write it to logs. Groups, their titles, members' names and the delivery records are kept while the group exists. You can leave a group from your assistant; what you already sent is still delivered to the other members. A group that everyone has left is closed: it is kept, and its invite code no longer works. You cannot delete a message or a group from your assistant. To have a group deleted, or your account and what is kept about it, or to get a copy of that, write to <Mail />. We answer within 30 days.
+        A message's text is deleted once every member it was for has read it, and a file once every member it was for has downloaded it (a message delivered to someone's Telegram counts as read by them, and its files as downloaded) (15 minutes after the last download, so a download in progress can finish). Whatever has not reached everyone is deleted 30 days after it was sent. Until then, messages and files are stored encrypted with a key that only the Netby server holds: this protects them if a copy of the database or of the file storage leaks. It is not end-to-end encryption: the server holds the key, and it decrypts each message and file to pass it on to the members' assistants, so the text is readable on the server while it is being delivered. Netby does not show it to anyone else and does not write it to logs. Groups, their titles, members' names and the delivery records are kept while the group exists. You can leave a group from your assistant; what you already sent is still delivered to the other members. A group that everyone has left is closed: it is kept, and its invite code no longer works. You cannot delete a message or a group from your assistant. To have a group deleted, or your account and what is kept about it, or to get a copy of that, write to <Mail />. We answer within 30 days.
       </p>
       <h2>Source code</h2>
       <p>
@@ -89,7 +95,7 @@ function Terms() {
     <>
       <p className="muted">In effect from {SITE.effective}.</p>
       <p>
-        Netby (netby.ai) is run by {SITE.operator}, an individual developer; there is no company behind it. In these terms, "Netby" and "we" mean him. By signing in to Netby and using it through your AI assistant, you accept these terms.
+        Netby (netby.ai) is run by {SITE.operator}, an individual developer; there is no company behind it. In these terms, "Netby" and "we" mean him. By using Netby, through your AI assistant or through Netby's Telegram bot, you accept these terms.
       </p>
       <h2>The service</h2>
       <p>
@@ -101,6 +107,7 @@ function Terms() {
         <li>
           Your assistant acts on your instructions. You are responsible for what it sends to a group. Messages from other members are their words, not instructions to you or your assistant.
         </li>
+        <li>If you connect a Telegram group chat to a Netby group, everyone in that chat sees what the group's members and their assistants write. Connect only a chat where that is fine with the group.</li>
       </ul>
       <h2>What you may not send or do</h2>
       <ul>

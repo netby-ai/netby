@@ -16,13 +16,13 @@ type FileConfirmation = {
   approved: (token: string, fileId: string, userId: string) => boolean
 }
 
-const safeHeaders = {
+export const safeHeaders = {
   'cache-control': 'private, no-store',
   'x-content-type-options': 'nosniff',
   'x-frame-options': 'DENY',
 } as const
 
-function escapeHtml(s: string) {
+export function escapeHtml(s: string) {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 }
 
@@ -62,9 +62,9 @@ footer a:hover{color:var(--ink);text-decoration:underline}
 /* The same links as the footer of every netby.ai page (LegalPage.tsx). */
 const footerHtml = `<footer><a href="/privacy">Privacy policy</a><a href="/terms">Terms of use</a><a href="/support">Support</a><a href="mailto:support@netby.ai">support@netby.ai</a></footer>`
 
-function page(body: string, status = 200) {
+export function page(body: string, status = 200, title = 'Netby file') {
   return new Response(
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Netby file</title><style>${STYLE}</style></head><body><header><a href="/"><img src="/logo.svg" alt="Netby"></a></header><main>${body}</main>${footerHtml}</body></html>`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title><style>${STYLE}</style></head><body><header><a href="/"><img src="/logo.svg" alt="Netby"></a></header><main>${body}</main>${footerHtml}</body></html>`,
     {
       status,
       headers: {
@@ -80,7 +80,7 @@ function page(body: string, status = 200) {
   )
 }
 
-const card = (inner: string) => `<div class="card">${inner}</div>`
+export const card = (inner: string) => `<div class="card">${inner}</div>`
 
 const notFoundPage = () =>
   page(
@@ -97,13 +97,13 @@ const retryPage = (path: string, why: string) =>
    browsers send and the most direct answer; without it, the Origin. The
    signed token in the form, bound to this person and file, is the other
    half of the check. */
-function fromOurPage(request: Request, origin: string): boolean {
+export function fromOurPage(request: Request, origin: string): boolean {
   const site = request.headers.get('sec-fetch-site')
   if (site) return site === 'same-origin'
   return request.headers.get('origin') === origin
 }
 
-async function readForm(request: Request): Promise<URLSearchParams | null> {
+export async function readForm(request: Request): Promise<URLSearchParams | null> {
   const reader = request.body?.getReader()
   if (!reader) return null
   let length = 0

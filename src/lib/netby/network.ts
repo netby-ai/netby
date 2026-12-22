@@ -147,7 +147,7 @@ export async function networkOf(accountsOf: (ids: Array<string>) => Promise<Map<
       createdAt: g.createdAt.toISOString(),
       members: members
         .filter((m) => m.groupId === g.id)
-        .map((m) => ({ userId: m.userId, name: m.displayName, account: accounts.get(m.userId) ?? null, joinedAt: m.joinedAt.toISOString() })),
+        .map((m) => ({ userId: m.userId, name: m.displayName, account: accounts.get(m.userId) ?? (m.userId.startsWith('telegram:') ? 'Telegram only' : null), joinedAt: m.joinedAt.toISOString() })),
       posts: (shown.get(g.id) ?? []).map((p) => ({
         id: p.id,
         at: p.createdAt.toISOString(),

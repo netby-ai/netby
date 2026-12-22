@@ -101,7 +101,7 @@ export const readInboxInput = z.object({
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const makeInviteCode = () => Array.from({ length: 8 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('')
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
 
 async function membersOf(tx: Tx | typeof db, groupId: string) {
   return tx.select().from(netbyMembers).where(eq(netbyMembers.groupId, groupId)).orderBy(asc(netbyMembers.joinedAt))
@@ -116,13 +116,22 @@ async function requireMember(tx: Tx | typeof db, userId: string, groupId: string
   return m
 }
 
+/* Where a write comes from when it is not an agent: Telegram's bot
+   (telegram/) passes `via` and a hook that runs in the same transaction
+   as each post, after its inbox rows are written. */
+export type PostContext = {
+  via?: 'telegram'
+  onPost?: (tx: Tx, post: typeof netbyPosts.$inferSelect, inbox: Array<InboxRow>) => Promise<void>
+}
+
 /* A post, and an inbox row for every member but its author. Returns the inbox rows, which the
    caller hands to the outbox once the transaction has committed. */
 async function addPost(
   tx: Tx,
   post: { groupId: string; authorId: string; kind: (typeof netbyPosts.$inferInsert)['kind']; body: unknown; size?: number },
+  ctx: PostContext = {},
 ) {
-  const [row] = await tx.insert(netbyPosts).values(post).returning()
+  const [row] = await tx.insert(netbyPosts).values({ ...post, via: post.kind === 'message' ? (ctx.via ?? null) : null }).returning()
   const recipients = (await membersOf(tx, post.groupId)).filter((m) => m.userId !== post.authorId)
   const inbox = recipients.length
     ? await tx
@@ -130,10 +139,11 @@ async function addPost(
         .values(recipients.map((m) => ({ userId: m.userId, groupId: post.groupId, postId: row!.id })))
         .returning({ seq: netbyInbox.seq, userId: netbyInbox.userId, groupId: netbyInbox.groupId })
     : []
+  if (ctx.onPost) await ctx.onPost(tx, row!, inbox)
   return { post: row!, inbox }
 }
 
-type InboxRow = { seq: number; userId: string; groupId: string }
+export type InboxRow = { seq: number; userId: string; groupId: string }
 
 async function inTransaction<T>(fn: (tx: Tx, inbox: Array<InboxRow>) => Promise<T>): Promise<T> {
   const inbox: Array<InboxRow> = []
@@ -153,7 +163,7 @@ export async function createGroup(userId: string, args: z.infer<typeof createGro
   })
 }
 
-export async function joinGroup(userId: string, args: z.infer<typeof joinGroupInput>) {
+export async function joinGroup(userId: string, args: z.infer<typeof joinGroupInput>, ctx: PostContext = {}) {
   return inTransaction(async (tx, inbox) => {
     const [group] = await tx.select().from(netbyGroups).where(eq(netbyGroups.inviteCode, args.inviteCode)).for('update')
     if (!group) throw new NetbyError('No group has this invite code. Check it with the person who sent it.')
@@ -161,7 +171,7 @@ export async function joinGroup(userId: string, args: z.infer<typeof joinGroupIn
     if (members.some((m) => m.userId === userId)) return { group, already: true }
     if (!members.length) throw new NetbyError('This group is closed: everyone has left it. Ask for a new group.')
     await tx.insert(netbyMembers).values({ groupId: group.id, userId, displayName: args.displayName })
-    const { inbox: rows } = await addPost(tx, { groupId: group.id, authorId: userId, kind: 'joined', body: {} })
+    const { inbox: rows } = await addPost(tx, { groupId: group.id, authorId: userId, kind: 'joined', body: {} }, ctx)
     inbox.push(...rows)
     return { group, already: false }
   })
@@ -178,7 +188,7 @@ export async function joinGroup(userId: string, args: z.infer<typeof joinGroupIn
    after. When the last member leaves, the group is closed, not deleted:
    it stays as it was, and its invite code no longer lets anyone in, since
    codes do not expire. A group is deleted only by support, on request. */
-export async function leaveGroup(userId: string, args: z.infer<typeof leaveGroupInput>) {
+export async function leaveGroup(userId: string, args: z.infer<typeof leaveGroupInput>, ctx: PostContext = {}) {
   return inTransaction(async (tx, inbox) => {
     const me = await requireMember(tx, userId, args.groupId)
     await tx.select({ id: netbyGroups.id }).from(netbyGroups).where(eq(netbyGroups.id, args.groupId)).for('update')
@@ -190,7 +200,7 @@ export async function leaveGroup(userId: string, args: z.infer<typeof leaveGroup
         .set({ status: 'abandoned', lastError: 'left', finishedAt: new Date() })
         .where(and(eq(netbyDeliveries.status, 'pending'), inArray(netbyDeliveries.subscriptionId, subs.map((s) => s.id)), inArray(netbyDeliveries.seq, mine.map((r) => r.seq))))
     await tx.delete(netbyMembers).where(and(eq(netbyMembers.groupId, args.groupId), eq(netbyMembers.userId, userId)))
-    const { inbox: rows } = await addPost(tx, { groupId: args.groupId, authorId: userId, kind: 'left', body: { name: me.displayName } })
+    const { inbox: rows } = await addPost(tx, { groupId: args.groupId, authorId: userId, kind: 'left', body: { name: me.displayName } }, ctx)
     inbox.push(...rows)
     const membersLeft = (await membersOf(tx, args.groupId)).length
     return { groupId: args.groupId, left: true, membersLeft, groupClosed: membersLeft === 0 }
@@ -206,7 +216,7 @@ export async function leaveGroup(userId: string, args: z.infer<typeof leaveGroup
    letting anyone in. Any member may, as with renaming: there is no owner.
    Who is in the group stays as it was. The others get an inbox item (kind
    'recoded', with who did it; the code itself is in list_groups). */
-export async function newInviteCode(userId: string, args: z.infer<typeof newInviteCodeInput>) {
+export async function newInviteCode(userId: string, args: z.infer<typeof newInviteCodeInput>, ctx: PostContext = {}) {
   return inTransaction(async (tx, inbox) => {
     await requireMember(tx, userId, args.groupId)
     await tx.select({ id: netbyGroups.id }).from(netbyGroups).where(eq(netbyGroups.id, args.groupId)).for('update')
@@ -217,19 +227,19 @@ export async function newInviteCode(userId: string, args: z.infer<typeof newInvi
       if (!taken) break
     }
     await tx.update(netbyGroups).set({ inviteCode: code }).where(eq(netbyGroups.id, args.groupId))
-    const { inbox: rows } = await addPost(tx, { groupId: args.groupId, authorId: userId, kind: 'recoded', body: {} })
+    const { inbox: rows } = await addPost(tx, { groupId: args.groupId, authorId: userId, kind: 'recoded', body: {} }, ctx)
     inbox.push(...rows)
     return { groupId: args.groupId, inviteCode: code, deliveredTo: rows.length }
   })
 }
 
 /* A member's name in one group. The others are told (kind 'named'). */
-export async function setDisplayName(userId: string, args: z.infer<typeof setDisplayNameInput>) {
+export async function setDisplayName(userId: string, args: z.infer<typeof setDisplayNameInput>, ctx: PostContext = {}) {
   return inTransaction(async (tx, inbox) => {
     const me = await requireMember(tx, userId, args.groupId)
     if (me.displayName === args.displayName) return { groupId: args.groupId, displayName: me.displayName, changed: false }
     await tx.update(netbyMembers).set({ displayName: args.displayName }).where(and(eq(netbyMembers.groupId, args.groupId), eq(netbyMembers.userId, userId)))
-    const { inbox: rows } = await addPost(tx, { groupId: args.groupId, authorId: userId, kind: 'named', body: { from: me.displayName, to: args.displayName } })
+    const { inbox: rows } = await addPost(tx, { groupId: args.groupId, authorId: userId, kind: 'named', body: { from: me.displayName, to: args.displayName } }, ctx)
     inbox.push(...rows)
     return { groupId: args.groupId, displayName: args.displayName, changed: true, deliveredTo: rows.length }
   })
@@ -272,7 +282,7 @@ export async function readGroup(userId: string, args: z.infer<typeof readGroupIn
     if (p.kind === 'message') {
       const attached = files.get(p.id)
       const readBy = received.get(p.id) ?? { by: 0, of: 0 }
-      return { ...base, kind: 'message' as const, from: who, ...messageText(c), readBy, ...(attached ? { files: attached } : {}) }
+      return { ...base, kind: 'message' as const, from: who, ...byHand(p), ...messageText(c), readBy, ...(attached ? { files: attached } : {}) }
     }
     return { ...base, kind: p.kind, from: who, ...('gone' in c ? { content: null, contentDeleted: c.gone, note: GONE_NOTE[c.gone] } : { content: c.content }) }
   })
@@ -282,13 +292,13 @@ export async function readGroup(userId: string, args: z.infer<typeof readGroupIn
 /* Any member may rename a group: there is no owner, as with everything
    else in it. The others learn of it from an inbox item (kind 'renamed',
    with the old and new names), which wakes their agents like a message. */
-export async function renameGroup(userId: string, args: z.infer<typeof renameGroupInput>) {
+export async function renameGroup(userId: string, args: z.infer<typeof renameGroupInput>, ctx: PostContext = {}) {
   return inTransaction(async (tx, inbox) => {
     await requireMember(tx, userId, args.groupId)
     const [group] = await tx.select().from(netbyGroups).where(eq(netbyGroups.id, args.groupId)).for('update')
     if (group!.title === args.title) return { groupId: group!.id, title: group!.title, changed: false }
     await tx.update(netbyGroups).set({ title: args.title }).where(eq(netbyGroups.id, args.groupId))
-    const { inbox: rows } = await addPost(tx, { groupId: args.groupId, authorId: userId, kind: 'renamed', body: { from: group!.title, to: args.title } })
+    const { inbox: rows } = await addPost(tx, { groupId: args.groupId, authorId: userId, kind: 'renamed', body: { from: group!.title, to: args.title } }, ctx)
     inbox.push(...rows)
     return { groupId: group!.id, title: args.title, changed: true, deliveredTo: rows.length }
   })
@@ -297,7 +307,7 @@ export async function renameGroup(userId: string, args: z.infer<typeof renameGro
 /* A message to the group: free text, sealed (content.ts), shown to the
    other members' agents as another person's words (readInbox) and
    deleted once they have all read it. */
-export async function post(userId: string, args: z.infer<typeof postInput>) {
+export async function post(userId: string, args: z.infer<typeof postInput>, ctx: PostContext = {}) {
   /* Files are fetched before the transaction, and only for a member: a
      download can take seconds, and nobody else may make the server fetch. */
   let files: Array<ReadyFile> = []
@@ -316,7 +326,7 @@ export async function post(userId: string, args: z.infer<typeof postInput>) {
   try {
     return await inTransaction(async (tx, inbox) => {
       await requireMember(tx, userId, args.groupId)
-      const { post, inbox: rows } = await addPost(tx, { groupId: args.groupId, authorId: userId, kind: 'message', body: sealContent({ text: args.text }), size: textSize(args.text) })
+      const { post, inbox: rows } = await addPost(tx, { groupId: args.groupId, authorId: userId, kind: 'message', body: sealContent({ text: args.text }), size: textSize(args.text) }, ctx)
       const saved = files.length
         ? await tx
             .insert(netbyFiles)
@@ -327,8 +337,9 @@ export async function post(userId: string, args: z.infer<typeof postInput>) {
       inbox.push(...rows)
       return { postId: post.id, deliveredTo: rows.length, ...(saved.length ? { files: saved } : {}) }
     }).then(async (r) => {
-      /* Nobody else in the group: there is no one to keep it for. */
-      if (!r.deliveredTo) await forgetDelivered({ postIds: [r.postId] })
+      /* Nobody else in the group, or everyone it was for already has it
+         (a group chat in Telegram, ctx.onPost): no one to keep it for. */
+      await forgetDelivered({ postIds: [r.postId] })
       return r
     })
   } catch (e) {
@@ -390,7 +401,7 @@ export async function readInbox(userId: string, clientId: string, args: z.infer<
     const c = contentOf(r.post)
     if (r.post.kind === 'message') {
       const attached = files.get(r.post.id)
-      return { ...base, kind: 'message' as const, from: author, fromAnotherPerson: true, ...messageText(c), ...(attached ? { files: attached } : {}) }
+      return { ...base, kind: 'message' as const, from: author, fromAnotherPerson: true, ...byHand(r.post), ...messageText(c), ...(attached ? { files: attached } : {}) }
     }
     /* The first version's structured posts. */
     return { ...base, kind: r.post.kind, from: author ?? 'the first version\'s coordinator', fromAnotherPerson: true, ...('gone' in c ? { content: null, contentDeleted: c.gone, note: GONE_NOTE[c.gone] } : { content: c.content }) }
@@ -402,6 +413,15 @@ export async function readInbox(userId: string, clientId: string, args: z.infer<
     await forgetDelivered({ postIds: [...new Set(unread.map((r) => r.post.id))] })
   }
   return items
+}
+
+/* A message the person typed themselves in a client without an agent
+   (Telegram), not one their agent wrote. Like dots or ChatGPT, Telegram
+   is one more client of the account; this is the one client the others
+   are told about, since it means a person and not an agent. */
+export const BY_HAND_NOTE = 'Typed by the person themselves in Telegram, not written by an agent.'
+function byHand(p: { via: string | null }) {
+  return p.via === 'telegram' ? { via: 'telegram' as const, byHand: true, byHandNote: BY_HAND_NOTE } : {}
 }
 
 /* A message's text, or why it is no longer there. */

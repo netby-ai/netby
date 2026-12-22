@@ -67,6 +67,10 @@ services:
       # (docs/submission.md). Unset, that address answers 404.
       - key: OPENAI_APPS_CHALLENGE
         sync: false
+      # Telegram's bot (docs/netby.md, «Telegram»): the token BotFather
+      # gives. The server sets the webhook itself. Unset, the bot is off.
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
       # How long the server keeps open connections after SIGTERM: long
       # enough for a webhook attempt in flight (5 seconds at most).
       - key: SERVER_SHUTDOWN_TIMEOUT

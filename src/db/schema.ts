@@ -61,6 +61,11 @@ export const netbyPosts = pgTable(
     body: jsonb().notNull(),
     /* The text's length in UTF-8 bytes, for a message; kept after the text goes. */
     size: integer(),
+    /* The client a person wrote it with when it was not their agent:
+       'telegram' for a message typed by hand in Telegram (telegram/).
+       Null for what an agent wrote. Agents are shown it, so they can tell
+       a person's own words from another agent's. */
+    via: text().$type<'telegram'>(),
     /* When the last member it was for read it; null while someone has not. */
     deliveredAt: timestamp('delivered_at', { withTimezone: true }),
     /* When the content was deleted: once delivered, or 30 days after it was sent. */
@@ -221,3 +226,98 @@ export const netbyFileDownloads = pgTable(
   },
   (t) => [primaryKey({ columns: [t.fileId, t.userId] })],
 )
+
+/* Telegram, a client people use by hand (src/lib/netby/telegram/,
+   docs/netby.md «Telegram»). None of these tables holds what anyone wrote:
+   messages pass through on their way to or from Telegram, sealed in
+   `posts` like any other. */
+
+/* A Telegram account using Netby. `user_id` is the Netby account it acts
+   for: `telegram:<id>` until it is linked to an account people sign in to
+   on netby.ai, then that account's id. `current_group_id` is where a plain
+   message in the private chat goes. A link waits in `pending_user_id`
+   until the person confirms it in Telegram. */
+export const telegramAccounts = pgTable('telegram_accounts', {
+  telegramUserId: bigint('telegram_user_id', { mode: 'number' }).primaryKey(),
+  userId: text('user_id').notNull().unique(),
+  currentGroupId: uuid('current_group_id').references(() => netbyGroups.id, { onDelete: 'set null' }),
+  pendingUserId: text('pending_user_id'),
+  pendingUntil: timestamp('pending_until', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+/* A Telegram group chat that is a Netby group: what is posted in the
+   group goes into the chat, and people write to the group from it. */
+export const telegramChats = pgTable('telegram_chats', {
+  chatId: bigint('chat_id', { mode: 'number' }).primaryKey(),
+  groupId: uuid('group_id')
+    .notNull()
+    .unique()
+    .references(() => netbyGroups.id, { onDelete: 'cascade' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+/* People who wrote to Netby from a group chat: what goes into the chat
+   reaches them there, so they get no copy in their private chat. */
+export const telegramChatMembers = pgTable(
+  'telegram_chat_members',
+  {
+    chatId: bigint('chat_id', { mode: 'number' })
+      .notNull()
+      .references(() => telegramChats.chatId, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    telegramUserId: bigint('telegram_user_id', { mode: 'number' }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.chatId, t.telegramUserId] })],
+)
+
+/* Which Netby group and post a message the bot sent belongs to, so a
+   reply to it goes to that group. Ids only; kept 30 days. */
+export const telegramMessages = pgTable(
+  'telegram_messages',
+  {
+    chatId: bigint('chat_id', { mode: 'number' }).notNull(),
+    messageId: bigint('message_id', { mode: 'number' }).notNull(),
+    groupId: uuid('group_id')
+      .notNull()
+      .references(() => netbyGroups.id, { onDelete: 'cascade' }),
+    postId: uuid('post_id').references(() => netbyPosts.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.chatId, t.messageId] }), index('telegram_messages_post_idx').on(t.postId)],
+)
+
+/* The outbox to Telegram: one row per post per chat (a person's private
+   chat or a group chat). `seqs` are the inbox rows it delivers, marked
+   read for the app 'telegram' once it is sent. No text is stored here:
+   it is opened from the post at the moment it is sent. A post someone
+   wrote in a group chat gets a row already 'sent' for that chat, so it is
+   not sent back to it. */
+export const telegramSends = pgTable(
+  'telegram_sends',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    postId: uuid('post_id')
+      .notNull()
+      .references(() => netbyPosts.id, { onDelete: 'cascade' }),
+    chatId: bigint('chat_id', { mode: 'number' }).notNull(),
+    seqs: bigint({ mode: 'number' }).array().notNull().default(sql`'{}'::bigint[]`),
+    status: text().$type<'pending' | 'sent' | 'abandoned'>().notNull().default('pending'),
+    attempts: integer().notNull().default(0),
+    /* Progress, so a retry does not send twice what already went. */
+    messageId: bigint('message_id', { mode: 'number' }),
+    filesSent: integer('files_sent').notNull().default(0),
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).defaultNow().notNull(),
+    lastError: text('last_error'),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('telegram_sends_due_idx').on(t.status, t.nextAttemptAt)],
+)
+
+/* Telegram updates already handled: it sends one again when an answer was
+   slow. Ids only; kept a day. */
+export const telegramUpdates = pgTable('telegram_updates', {
+  updateId: bigint('update_id', { mode: 'number' }).primaryKey(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})

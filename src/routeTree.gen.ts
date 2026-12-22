@@ -22,6 +22,8 @@ import { Route as GroupsIndexRouteImport } from './routes/groups.index'
 import { Route as GroupsGroupIdRouteImport } from './routes/groups.$groupId'
 import { Route as SignInSplatRouteImport } from './routes/sign-in.$'
 import { Route as SignUpSplatRouteImport } from './routes/sign-up.$'
+import { Route as TelegramLinkRouteImport } from './routes/telegram.link'
+import { Route as TelegramWebhookRouteImport } from './routes/telegram.webhook'
 import { Route as FTokenNameRouteImport } from './routes/f.$token.$name'
 
 const IndexRoute = IndexRouteImport.update({
@@ -89,6 +91,16 @@ const SignUpSplatRoute = SignUpSplatRouteImport.update({
   path: '/sign-up/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TelegramLinkRoute = TelegramLinkRouteImport.update({
+  id: '/telegram/link',
+  path: '/telegram/link',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TelegramWebhookRoute = TelegramWebhookRouteImport.update({
+  id: '/telegram/webhook',
+  path: '/telegram/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FTokenNameRoute = FTokenNameRouteImport.update({
   id: '/f/$token/$name',
   path: '/f/$token/$name',
@@ -108,6 +120,8 @@ export interface FileRoutesByFullPath {
   '/groups/$groupId': typeof GroupsGroupIdRoute
   '/sign-in/$': typeof SignInSplatRoute
   '/sign-up/$': typeof SignUpSplatRoute
+  '/telegram/link': typeof TelegramLinkRoute
+  '/telegram/webhook': typeof TelegramWebhookRoute
   '/groups/': typeof GroupsIndexRoute
   '/f/$token/$name': typeof FTokenNameRoute
 }
@@ -124,6 +138,8 @@ export interface FileRoutesByTo {
   '/groups/$groupId': typeof GroupsGroupIdRoute
   '/sign-in/$': typeof SignInSplatRoute
   '/sign-up/$': typeof SignUpSplatRoute
+  '/telegram/link': typeof TelegramLinkRoute
+  '/telegram/webhook': typeof TelegramWebhookRoute
   '/groups': typeof GroupsIndexRoute
   '/f/$token/$name': typeof FTokenNameRoute
 }
@@ -141,6 +157,8 @@ export interface FileRoutesById {
   '/groups/$groupId': typeof GroupsGroupIdRoute
   '/sign-in/$': typeof SignInSplatRoute
   '/sign-up/$': typeof SignUpSplatRoute
+  '/telegram/link': typeof TelegramLinkRoute
+  '/telegram/webhook': typeof TelegramWebhookRoute
   '/groups/': typeof GroupsIndexRoute
   '/f/$token/$name': typeof FTokenNameRoute
 }
@@ -159,6 +177,8 @@ export interface FileRouteTypes {
     | '/groups/$groupId'
     | '/sign-in/$'
     | '/sign-up/$'
+    | '/telegram/link'
+    | '/telegram/webhook'
     | '/groups/'
     | '/f/$token/$name'
   fileRoutesByTo: FileRoutesByTo
@@ -175,6 +195,8 @@ export interface FileRouteTypes {
     | '/groups/$groupId'
     | '/sign-in/$'
     | '/sign-up/$'
+    | '/telegram/link'
+    | '/telegram/webhook'
     | '/groups'
     | '/f/$token/$name'
   id:
@@ -191,6 +213,8 @@ export interface FileRouteTypes {
     | '/groups/$groupId'
     | '/sign-in/$'
     | '/sign-up/$'
+    | '/telegram/link'
+    | '/telegram/webhook'
     | '/groups/'
     | '/f/$token/$name'
   fileRoutesById: FileRoutesById
@@ -208,6 +232,8 @@ export interface RootRouteChildren {
   GroupsGroupIdRoute: typeof GroupsGroupIdRoute
   SignInSplatRoute: typeof SignInSplatRoute
   SignUpSplatRoute: typeof SignUpSplatRoute
+  TelegramLinkRoute: typeof TelegramLinkRoute
+  TelegramWebhookRoute: typeof TelegramWebhookRoute
   GroupsIndexRoute: typeof GroupsIndexRoute
   FTokenNameRoute: typeof FTokenNameRoute
 }
@@ -305,6 +331,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignUpSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/telegram/link': {
+      id: '/telegram/link'
+      path: '/telegram/link'
+      fullPath: '/telegram/link'
+      preLoaderRoute: typeof TelegramLinkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/telegram/webhook': {
+      id: '/telegram/webhook'
+      path: '/telegram/webhook'
+      fullPath: '/telegram/webhook'
+      preLoaderRoute: typeof TelegramWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/f/$token/$name': {
       id: '/f/$token/$name'
       path: '/f/$token/$name'
@@ -328,6 +368,8 @@ const rootRouteChildren: RootRouteChildren = {
   GroupsGroupIdRoute: GroupsGroupIdRoute,
   SignInSplatRoute: SignInSplatRoute,
   SignUpSplatRoute: SignUpSplatRoute,
+  TelegramLinkRoute: TelegramLinkRoute,
+  TelegramWebhookRoute: TelegramWebhookRoute,
   GroupsIndexRoute: GroupsIndexRoute,
   FTokenNameRoute: FTokenNameRoute,
 }
