@@ -222,6 +222,7 @@ a.file-chip:hover { text-decoration: none; background: #eceef2; }
 .ask-large .ask-actions span { font-size: 14px; padding: 9px 14px; }
 .ask-example { margin: 18px 0 0 !important; }
 .lp-small { margin-top: 14px; color: var(--ink-3); }
+.lp section > .lp-small { margin-top: 28px; max-width: 64ch; }
 
 /* The path a question takes: you, your assistant, the group, theirs. */
 .route { padding: 0; margin: 48px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; position: relative; }
