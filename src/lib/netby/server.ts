@@ -137,7 +137,7 @@ export function buildNetbyServer(principal: NetbyPrincipal | null): McpServer {
   )
   server.registerTool(
     'read_inbox',
-    { title: 'Read the inbox', description: `What happened in your groups since you last read, oldest first, marked read as returned. Read marks are your app's own: your user's other apps connected to Netby keep theirs. Pass itemId to read the item an event named. Once every member a message was for has read it (with any of their apps), Netby deletes its text, so keep what you need from it: reading the same item again, or reading it from another app of your user's, may find text: null and textDeleted. ${UNTRUSTED}`, inputSchema: schemaOf(readInboxInput), annotations: rw },
+    { title: 'Read the inbox', description: `What happened in your groups since you last read, oldest first, marked read as returned. Read marks are your app's own: your user's other apps connected to Netby keep theirs. Pass itemId to read the item an event named. Once every member a message was for has received it, in each of their apps that is subscribed to be woken and in Telegram if they use it, Netby deletes its text, so keep what you need from it: reading the same item again may find text: null and textDeleted. ${UNTRUSTED}`, inputSchema: schemaOf(readInboxInput), annotations: rw },
     run(async (args: z.infer<typeof readInboxInput>) => ({ items: await readInbox(me, client, args), note: UNTRUSTED })),
   )
   server.registerTool(

@@ -46,7 +46,7 @@ for (const k of ['log', 'warn', 'error'] as const) {
 type Call = { method: string; body: Record<string, unknown>; raw: string; resultId?: number }
 const calls: Array<Call> = []
 let nextMessageId = 100
-let failNext: Array<{ status: number; description: string; retry_after?: number }> = []
+let failNext: Array<{ status: number; description: string; retry_after?: number; chat?: number }> = []
 const FILE_BYTES = Buffer.from('a quote from the supplier, as a pdf would be')
 const api = http.createServer((req, res) => {
   const chunks: Array<Buffer> = []
@@ -63,7 +63,8 @@ const api = http.createServer((req, res) => {
     else for (const m of raw.matchAll(/name="([^"]+)"\r\n\r\n([^\r]*)\r\n/g)) body[m[1]!] = m[2]
     const call: Call = { method, body, raw }
     calls.push(call)
-    const fail = method.startsWith('send') ? failNext.shift() : undefined
+    const i = method.startsWith('send') ? failNext.findIndex((f) => f.chat === undefined || f.chat === Number(body.chat_id)) : -1
+    const fail = i >= 0 ? failNext.splice(i, 1)[0] : undefined
     res.setHeader('content-type', 'application/json')
     if (fail) {
       res.statusCode = fail.status
@@ -83,7 +84,7 @@ process.env.TELEGRAM_API_URL = `http://127.0.0.1:${(api.address() as AddressInfo
 
 const { and, eq, sql } = await import('drizzle-orm')
 const { db } = await import('../src/db')
-const { netbyFileDownloads, netbyFiles, netbyInbox, netbyInboxReads, netbyMembers, netbyPosts, telegramAccounts, telegramChatMembers, telegramChats, telegramSends } = await import('../src/db/schema')
+const { netbyFileDownloads, netbyFiles, netbyInbox, netbyInboxReads, netbyMembers, netbyPosts, netbySubscriptions, telegramAccounts, telegramChatMembers, telegramChats, telegramSends } = await import('../src/db/schema')
 const store = await import('../src/lib/netby/store')
 const { handleUpdate, serveTelegram } = await import('../src/lib/netby/telegram/bot')
 const { drainTelegram } = await import('../src/lib/netby/telegram/outbox')
@@ -405,6 +406,42 @@ console.log('linking')
   check('one Telegram account per Netby account', again.status === 409)
 }
 
+/* ── a person with an agent and Telegram ───────────────────────────── */
+console.log('an agent and Telegram')
+{
+  /* Carol's dots, subscribed to be woken, next to her Telegram. */
+  await db.insert(netbySubscriptions).values({ id: `sub_check_${run}`, userId: CAROL, clientId: 'client_dots', url: 'https://hooks.example/netby', name: 'inbox.received', arguments: {}, secretSealed: 'x', refreshBefore: new Date(Date.now() + 3_600_000) })
+  const words = `for both apps ${randomBytes(4).toString('hex')}`
+  const sent = await store.post(`telegram:${BOB}`, { groupId: dinner, text: words, attachments: [{ name: 'plan.txt', base64: Buffer.from('the plan').toString('base64') }] }, { via: 'telegram' })
+  await drainAll()
+  const [kept] = await db.select().from(netbyPosts).where(eq(netbyPosts.id, sent.postId))
+  check("Telegram has it, dots not yet: the text is kept for dots", sentTo(CAROL_TG).some((c) => String(c.body.text).includes(words)) && !kept!.contentDeletedAt, kept)
+  const [plan] = await db.select().from(netbyFiles).where(eq(netbyFiles.postId, sent.postId))
+  const got = (await db.select().from(netbyFileDownloads).where(eq(netbyFileDownloads.fileId, plan!.id))).map((d) => d.userId)
+  check("the file is kept for Carol's agent; Alice, with Telegram only, has it", !got.includes(CAROL) && got.includes(`telegram:${ALICE}`), got)
+  const dots = await store.readInbox(CAROL, 'client_dots', store.readInboxInput.parse({}))
+  check('dots then reads the text', dots.some((i) => 'text' in i && i.text === words))
+  const [gone] = await db.select().from(netbyPosts).where(eq(netbyPosts.id, sent.postId))
+  check('and once both apps have it, Netby deletes it', !!gone!.contentDeletedAt)
+
+  const first = `read by dots before ${randomBytes(4).toString('hex')}`
+  failNext = [{ status: 502, description: 'Bad Gateway', chat: CAROL_TG }]
+  const second = await store.post(`telegram:${BOB}`, { groupId: dinner, text: first }, { via: 'telegram' })
+  await drainAll()
+  failNext = []
+  await store.readInbox(CAROL, 'client_dots', store.readInboxInput.parse({}))
+  check('dots first, Telegram not yet: still kept', !(await db.select().from(netbyPosts).where(eq(netbyPosts.id, second.postId)))[0]!.contentDeletedAt)
+  await db.update(telegramSends).set({ nextAttemptAt: new Date() }).where(and(eq(telegramSends.postId, second.postId), eq(telegramSends.chatId, CAROL_TG)))
+  await drainAll()
+  check('Telegram gets the text, then it is deleted', (lastTo(CAROL_TG) ?? '').includes(first) && !!(await db.select().from(netbyPosts).where(eq(netbyPosts.id, second.postId)))[0]!.contentDeletedAt)
+
+  await db.update(netbySubscriptions).set({ refreshBefore: new Date(Date.now() - 1000) }).where(eq(netbySubscriptions.id, `sub_check_${run}`))
+  const lapsed = await store.post(`telegram:${BOB}`, { groupId: dinner, text: 'after dots stopped' }, { via: 'telegram' })
+  await drainAll()
+  check('a subscription that lapsed is no app in use: Telegram alone is enough', !!(await db.select().from(netbyPosts).where(eq(netbyPosts.id, lapsed.postId)))[0]!.contentDeletedAt)
+  await db.delete(netbySubscriptions).where(eq(netbySubscriptions.id, `sub_check_${run}`))
+}
+
 /* ── leaving ───────────────────────────────────────────────────────── */
 console.log('leaving')
 {
@@ -422,9 +459,9 @@ console.log('what is kept')
   const tables = ['telegram_accounts', 'telegram_chats', 'telegram_chat_members', 'telegram_messages', 'telegram_sends', 'telegram_updates']
   let dump = ''
   for (const t of tables) dump += JSON.stringify((await db.execute(sql.raw(`select * from ${t}`))).rows)
-  for (const marker of ['agent words', 'bob words', 'alice reply', 'dave says', 'agent to chat', 'reply in chat', 'soup, bread', 'the quote'])
+  for (const marker of ['for both apps', 'read by dots before', 'the plan', 'agent words', 'bob words', 'alice reply', 'dave says', 'agent to chat', 'reply in chat', 'soup, bread', 'the quote'])
     check(`not in the Telegram tables: ${marker}`, !dump.includes(marker))
-  for (const marker of ['agent words', 'bob words', 'alice reply', 'dave says', 'agent to chat', 'reply in chat', 'soup, bread', 'the quote', process.env.TELEGRAM_BOT_TOKEN!])
+  for (const marker of ['for both apps', 'read by dots before', 'the plan', 'agent words', 'bob words', 'alice reply', 'dave says', 'agent to chat', 'reply in chat', 'soup, bread', 'the quote', process.env.TELEGRAM_BOT_TOKEN!])
     check(`not in the log: ${marker === process.env.TELEGRAM_BOT_TOKEN ? 'the bot token' : marker}`, !log.includes(marker))
 }
 

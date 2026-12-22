@@ -558,8 +558,8 @@ are kept only until they are delivered. `src/lib/netby/content.ts`.
 
 - **Message text** (and a first-version post's content) is written sealed:
   `posts.body` is `{ sealed }`, AES-256-GCM under `message:` and
-  `SEAL_KEY`. Once every member it was for (its inbox rows) has read it
-  with `read_inbox`, from any of their apps, `body` becomes `{}` and
+  `SEAL_KEY`. Once every member it was for (its inbox rows) has
+  received it in every app they use (below), `body` becomes `{}` and
   `content_deleted_at` and `delivered_at` are set. `read_inbox` does this
   at once for what it marks read, `leave_group` for the group (the leaver's
   unread rows go), `post` for a message with no other member, and the
@@ -607,9 +607,23 @@ During a deploy the old process can still be serving for a few minutes:
 it would show a sealed message as empty text and a sealed file as
 unreadable bytes, and anything it writes plainly the sweep seals.
 
+**Every app a person uses** (2026-12-22, `READ_AT` in `content.ts`):
+a recipient's row counts as received only once each of their apps in use
+has it, so Telegram does not take a message away from their agent, nor
+one agent from another. The apps in use are each app with a live
+subscription to `inbox.received` (its client id), since it will be woken
+and come for it; Telegram, when the person has a Telegram account; and,
+for a live subscription made before client ids were kept, any agent's
+read. With none of these (an agent that reads only when asked), the first
+read by any app counts. A subscription that lapses stops counting, so
+what waited for it is deleted at the next sweep; the 30 days hold in any
+case. A file sent to Telegram counts as downloaded only for people with
+no live subscription: their agent downloads it itself.
+
 What an agent notices: `read_inbox` and `read_group` give `text: null`
-with `textDeleted` for what has been deleted; a second app of the same
-person finds a message already deleted if the others have all read it;
+with `textDeleted` for what has been deleted; an app of the same person
+that is not subscribed finds a message already deleted if the others
+have all received it;
 `read_file` refuses a deleted file. The server instructions and the
 descriptions of `post`, `read_inbox`, `read_group` and `read_file` say so.
 
@@ -693,9 +707,10 @@ webhooks' (`enqueueForInbox`): a row per post per chat, with the inbox
 rows it delivers. It is drained with the webhooks (`drainSoon`, the
 retry loop), one chat's rows in order. The text is opened from the sealed
 post when it is sent, never copied into the row. Once Telegram has the
-message and its files, those inbox rows are read by the app `telegram`
-and the files downloaded by their people, so Netby deletes the text and
-files as it does when an agent reads them («What is kept»). Retries as
+message and its files, those inbox rows are read by the app `telegram`;
+Netby deletes the text once every app the person uses has it, and the
+files count as downloaded for people with no agent app («What is
+kept»). Retries as
 for webhooks (5 attempts over about 13 minutes); a 429 waits Telegram's
 `retry_after`; a 403 (the person blocked the bot, or the bot left the
 chat) gives up at once. A retry does not send again what already went
@@ -716,9 +731,8 @@ URL of the Bot API (the token is in it).
 ### Not done
 
 - Muting the private chat for someone who also has an agent: everything
-  comes to Telegram, and a message Telegram delivered counts as read for
-  that person, so their agent may find its text already deleted, as with
-  any second app.
+  comes to Telegram too. (Their agent still gets the text: it is kept
+  until both have it.)
 - `read_group` (the history of a group) from Telegram; voice messages,
   stickers and other kinds of message than text, photos and documents.
 - Telegram's own limits (about 20 messages a minute in one group chat)

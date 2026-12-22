@@ -1,6 +1,6 @@
-import { and, asc, eq, inArray, lt, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, lt, sql } from 'drizzle-orm'
 import { db } from '#/db'
-import { netbyFiles, netbyGroups, netbyInbox, netbyInboxReads, netbyMembers, netbyPosts, telegramAccounts, telegramChatMembers, telegramChats, telegramMessages, telegramSends, telegramUpdates } from '#/db/schema'
+import { netbyFiles, netbyGroups, netbyInbox, netbyInboxReads, netbyMembers, netbyPosts, netbySubscriptions, telegramAccounts, telegramChatMembers, telegramChats, telegramMessages, telegramSends, telegramUpdates } from '#/db/schema'
 import { contentOf, forgetDelivered, GONE_NOTE, openName, recordDownload } from '../content'
 import { fileBytes } from '../files'
 import { safeError } from '../log'
@@ -15,9 +15,9 @@ import { TELEGRAM_CLIENT, telegramEnabled } from './config'
    who write from that chat get it there and not a second time in private.
    The text is opened from the sealed post at the moment it is sent and
    never stored here. Once Telegram has it, the inbox rows it carried
-   count as read by the app 'telegram', so Netby deletes the text as it
-   does when an agent reads it, and the files sent with it count as
-   downloaded. Retries as webhooks do: 5 seconds, 30 seconds, 2 minutes,
+   count as read by the app 'telegram'; Netby deletes the text once every
+   app the person uses has it (content.ts), and the files count as
+   downloaded for people with no agent app. Retries as webhooks do: 5 seconds, 30 seconds, 2 minutes,
    10 minutes, then given up. */
 
 const MAX_ATTEMPTS = 5
@@ -112,6 +112,14 @@ async function attempt(s: Send): Promise<void> {
     await db.insert(telegramMessages).values({ chatId: s.chatId, messageId, groupId: p.groupId, postId: p.id }).onConflictDoNothing()
   }
   const users = s.seqs.length ? (await db.select({ userId: netbyInbox.userId }).from(netbyInbox).where(inArray(netbyInbox.seq, s.seqs))).map((r) => r.userId) : []
+  /* A file counts as downloaded by Telegram only for people with no agent
+     app that will come for it (a live subscription): theirs downloads it
+     itself, and the file is kept until it has (content.ts, forgetFiles). */
+  const withAgent = new Set(
+    users.length
+      ? (await db.select({ userId: netbySubscriptions.userId }).from(netbySubscriptions).where(and(inArray(netbySubscriptions.userId, users), gt(netbySubscriptions.refreshBefore, new Date())))).map((r) => r.userId)
+      : [],
+  )
   if (p.kind === 'message') {
     const files = await db.select().from(netbyFiles).where(eq(netbyFiles.postId, p.id)).orderBy(asc(netbyFiles.createdAt))
     for (const [n, f] of files.entries()) {
@@ -126,7 +134,7 @@ async function attempt(s: Send): Promise<void> {
       const r = await sendDocument(s.chatId, { name: openName(f.name), mimeType: f.mimeType, bytes }, { reply_parameters: { message_id: messageId, allow_sending_without_reply: true } })
       if (!r.ok) return failed(s, r)
       await db.insert(telegramMessages).values({ chatId: s.chatId, messageId: r.result.message_id, groupId: p.groupId, postId: p.id }).onConflictDoNothing()
-      for (const u of users) await recordDownload(f.id, u)
+      for (const u of users) if (!withAgent.has(u)) await recordDownload(f.id, u)
       await db.update(telegramSends).set({ filesSent: n + 1 }).where(eq(telegramSends.id, s.id))
     }
   }
