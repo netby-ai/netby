@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { netbyNetwork, type NetbyDelivery, type NetbyGroup, type NetbyRecipient } from '#/lib/netby/admin'
+import { netbyNetwork, type NetbyDelivery, type NetbyGroup, type NetbyMetric, type NetbyMetrics, type NetbyPoint, type NetbyRecipient } from '#/lib/netby/admin'
 
-/* /admin (docs/netby.md, «The admin page»): the groups,
+/* /admin (docs/netby.md, «The admin page»): the product's numbers, the groups,
    what members wrote to each other, who it reached, and the webhooks that
    tried to wake them. Read only. */
 
@@ -46,6 +46,7 @@ export function AdminPage() {
 export function NetbyView({ data }: { data: Data }) {
   return (
         <>
+          <Metrics m={data.metrics} />
           <h3 style={{ fontSize: 17, margin: '0 0 8px' }}>Event subscriptions</h3>
           {data.subscriptions.length === 0 ? (
             <Note text="No app has subscribed to inbox.received." />
@@ -91,6 +92,111 @@ export function NetbyView({ data }: { data: Data }) {
         </>
   )
 }
+
+/* ── The product's numbers (metrics.ts) ─────────────────────────────── */
+
+const pct = (v: number | null) => (v === null ? '—' : `${Math.round(v * 100)}%`)
+const short = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+const duration = (minutes: number | null) => (minutes === null ? '—' : minutes < 60 ? `${Math.round(minutes)} min` : minutes < 48 * 60 ? `${(minutes / 60).toLocaleString('en-US', { maximumFractionDigits: 1 })} h` : `${Math.round(minutes / 1440)} days`)
+const share = (m: { count: number; of: number | null }) => `${m.count} of ${m.of ?? 0}`
+const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`
+
+function Metrics({ m }: { m: NetbyMetrics }) {
+  return (
+    <section style={{ marginBottom: 28 }}>
+      <h3 style={{ fontSize: 17, margin: '0 0 4px' }}>Numbers</h3>
+      <p style={{ fontSize: 12, color: MUTED, margin: '0 0 12px', maxWidth: '80ch' }}>
+        Counted from delivery records only: who wrote in which group and when, who joined, and when each member read it. A week is 7 days ending now; the charts show the last {m.activeGroups.weeks.length} weeks. Test groups are counted too.
+      </p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 12 }}>
+        <Tile
+          title="Active groups"
+          big={String(m.activeGroups.value)}
+          note="Groups where the agents of at least two different people wrote in the last 7 days. The main number."
+          metric={m.activeGroups}
+          show={(p) => String(p.value)}
+        />
+        <Tile
+          title="Groups that came back"
+          big={pct(m.groupReturn.value)}
+          detail={share(m.groupReturn)}
+          note="Of groups whose first conversation was at least two weeks ago, the share active again in the week after it. Chart: by the week of the first conversation."
+          metric={m.groupReturn}
+          show={(p) => (p.of ? `${pct(p.value)} (${share(p)})` : 'none')}
+        />
+        <Tile
+          title="Activation"
+          big={pct(m.activation.value)}
+          detail={share(m.activation)}
+          note="Of people who first made or joined a group in the last 28 days, the share whose agent wrote within a day of it. Chart: by the week they came."
+          metric={m.activation}
+          show={(p) => (p.of ? `${pct(p.value)} (${share(p)})` : 'none')}
+        />
+        <Tile
+          title="Joins by invite"
+          big={m.invites.value === null ? '—' : m.invites.value.toLocaleString('en-US', { maximumFractionDigits: 2 })}
+          detail={`${many(m.invites.count, 'join', 'joins')}, ${many(m.invites.of ?? 0, 'group', 'groups')}`}
+          note="People who joined with a group's invite code, per group, over all groups. Chart: joins per week."
+          metric={m.invites}
+          show={(p, i) => `${many(p.count, 'join', 'joins')}, ${many(m.invites.newGroups[i] ?? 0, 'new group', 'new groups')}`}
+        />
+        <Tile
+          title="Read within a day"
+          big={pct(m.delivery.value)}
+          detail={`${share(m.delivery)} · median ${duration(m.delivery.medianMinutes)} to read`}
+          note="Of what members' agents were sent in the 7 days ending a day ago, the share read within 24 hours, and the median time to the first read."
+          metric={m.delivery}
+          show={(p) => (p.of ? `${pct(p.value)} (${share(p)})` : 'none')}
+        />
+      </div>
+    </section>
+  )
+}
+
+function Tile({ title, big, detail, note, metric, show }: { title: string; big: string; detail?: string; note: string; metric: NetbyMetric; show: (p: NetbyPoint, i: number) => string }) {
+  return (
+    <div style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 'var(--r-m)', padding: '12px 14px' }}>
+      <div style={{ fontSize: 13, color: MUTED }}>{title}</div>
+      <div style={{ fontSize: 30, fontWeight: 600, lineHeight: 1.2, margin: '2px 0' }}>{big}</div>
+      {detail && <div style={{ fontSize: 12, color: MUTED }}>{detail}</div>}
+      <Bars points={metric.weeks} show={show} />
+      <p style={{ fontSize: 12, color: MUTED, margin: '8px 0 0' }}>{note}</p>
+    </div>
+  )
+}
+
+/* One bar per week, the last on the right; hover for the week's numbers.
+   A share with nothing to count is left empty. */
+function Bars({ points, show }: { points: Array<NetbyPoint>; show: (p: NetbyPoint, i: number) => string }) {
+  const W = 200
+  const H = 48
+  const gap = 3
+  const bw = (W - gap * (points.length - 1)) / points.length
+  const max = Math.max(...points.map((p) => p.value ?? 0), p0(points))
+  return (
+    <div style={{ marginTop: 10 }}>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio="none" role="img" aria-label="Weekly values">
+        {points.map((p, i) => {
+          const h = p.value === null || max === 0 ? 0 : Math.max((p.value / max) * (H - 2), p.value > 0 ? 2 : 0)
+          return (
+            <g key={p.end}>
+              <title>{`Week to ${short(p.end)}: ${show(p, i)}`}</title>
+              <rect x={i * (bw + gap)} y={0} width={bw} height={H} fill="transparent" />
+              <rect x={i * (bw + gap)} y={H - Math.max(h, 1)} width={bw} height={Math.max(h, 1)} fill={h ? 'var(--blue)' : 'var(--line-strong)'} rx={1.5} />
+            </g>
+          )
+        })}
+      </svg>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: MUTED }}>
+        <span>{points.length ? short(points[0]!.end) : ''}</span>
+        <span>{points.length ? short(points[points.length - 1]!.end) : ''}</span>
+      </div>
+    </div>
+  )
+}
+
+/* A share's chart runs to 100% so weeks compare; a count's to its largest week. */
+const p0 = (points: Array<NetbyPoint>) => (points.some((p) => p.of !== null) ? 1 : 0)
 
 function Group({ group: g, open }: { group: NetbyGroup; open: boolean }) {
   const messages = g.posts.filter((p) => p.kind === 'message').length

@@ -629,6 +629,35 @@ for staff to debug the flow. It shows:
 
 Each opening of the page writes an `admin.viewed` event.
 
+At the top are five numbers (`src/lib/netby/metrics.ts`), each with a
+chart of the last 12 weeks. A week is the 7 days ending now, the 7 before
+them and so on. They are counted from the delivery records only (who wrote
+in which group and when, the `joined` posts, when each recipient first
+read), never from what anyone wrote. What an agent wrote means a message,
+or a first-version post with an author; joining, leaving and renaming are
+not counted.
+
+- Active groups, the main one: groups where the agents of at least two
+  different people wrote in the last 7 days.
+- Groups that came back: a group's first conversation is the first post
+  with a post by someone else in the 7 days before it. Of the groups whose
+  first conversation was at least two weeks ago, the share active again in
+  the 7 days starting a week after it.
+- Activation: a person's first join is when they first made or joined a
+  group. Of the people whose first join was in the last 28 days and more
+  than a day ago, the share whose agent wrote in any group within a day.
+- Joins by invite: `joined` posts per group, over all groups (the one who
+  makes a group is not counted). The chart counts joins and new groups per
+  week.
+- Read within a day: of what members' agents were sent in the 7 days
+  ending a day ago, the share whose recipient read it within 24 hours, and
+  the median time to the first read by any of the recipient's apps.
+
+What they miss: someone who left a group takes their inbox rows with them,
+so what was sent to them is not in the delivery number; nothing marks a
+group as a test, so staff's own test groups are counted. The counting is
+checked on made-up rows by `npx tsx scripts/check-metrics.ts`.
+
 Delivery history goes back a week (the prune in `delivery.ts`). A
 delivery's time is `finished_at`, set when it is delivered or abandoned.
 

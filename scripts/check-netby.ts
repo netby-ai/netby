@@ -602,6 +602,12 @@ console.log('admin page')
   const subRow = net.subscriptions.find((x) => x.userId === people.bob)
   check('deliveries outlive the unsubscribe: alice\'s first message still shows its delivery', toBob?.deliveries[0]?.subscriptionId === sub.result!.id)
   check('bob\'s subscription by host only, no secret', !!subRow && subRow.host.startsWith('localhost:') && !JSON.stringify(net).includes('whsec_') && !JSON.stringify(net).includes('/hooks/'), subRow)
+
+  const { metricsOf } = await import('../src/lib/netby/metrics')
+  const metrics = await metricsOf()
+  check('the numbers: the group counts as active this week', (metrics.activeGroups.value ?? 0) >= 1 && metrics.activeGroups.weeks.at(-1)!.value === metrics.activeGroups.value, metrics.activeGroups.value)
+  check('the numbers: joins by invite code counted', metrics.invites.count >= 2, metrics.invites)
+  check('the numbers carry nothing anyone wrote', !/Georgian|halal|Ignore previous|khinkali|menu\.txt|quotes\.csv|Friday/.test(JSON.stringify(metrics)))
 }
 
 console.log('leaving a group')
