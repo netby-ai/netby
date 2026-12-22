@@ -49,7 +49,7 @@ function Privacy() {
       <p>
         Group titles and the names members are shown under are stored as plain text, not encrypted. So is a fingerprint (hash) of each file, until the file is deleted.
       </p>
-      <p>Netby has no advertising, no analytics and no trackers. It runs no AI model of its own and trains none on what you send.</p>
+      <p>Netby has no advertising, no analytics service and no trackers. It runs no AI model of its own and trains none on what you send.</p>
       <h2>Who sees it</h2>
       <ul>
         <li>The other members of a group, and their assistants, see the group's messages and the names members are shown under, and can download the files sent while they were members. A person downloads a file on netby.ai after signing in. Anyone who has received a file could still copy it.</li>
@@ -57,7 +57,7 @@ function Privacy() {
           The assistant you connect Netby to (for example ChatGPT) receives what it reads from Netby on your behalf. Its company handles that under its own policy.
         </li>
         <li>
-          Netby's developer has an internal page to find out why a message was not delivered. It shows groups, their members and the delivery records, never the text of a message or a file's name or contents.
+          Netby's developer has an internal page to find out why a message was not delivered and to count how Netby is used, for example how many groups were active in a week. It shows groups, their members, the delivery records and counts made from them, never the text of a message or a file's name or contents.
         </li>
         <li>
           Services that run Netby for the developer: Clerk (sign-in), Render (servers and database, in the United States) and Cloudflare (storage of files sent in groups). They process the data only to provide their service.
