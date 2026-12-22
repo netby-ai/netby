@@ -3,6 +3,7 @@ import { db } from '#/db'
 import { netbyFiles, netbyPosts } from '#/db/schema'
 import { looksSealed, open, openBytes, seal, sealBytes } from '#/lib/seal'
 import { sealKey } from './config'
+import { TELEGRAM_CLIENT } from './telegram/config'
 import { AGENT_LINK_MINUTES } from './file-download'
 import { safeError } from './log'
 import { fileKey, fileStore } from './storage'
@@ -15,8 +16,8 @@ import { fileKey, fileStore } from './storage'
      file's bytes in the store. This protects a copy of the database or
      the bucket; the server itself holds the key and opens them to give
      them to the members' agents. It is not end-to-end encryption.
-   - The text is deleted once every member it was for has read it with
-     read_inbox (from any of their apps), and in any case 30 days after it
+   - The text is deleted once every member it was for has received it in
+     every app they use (READ_AT below), and in any case 30 days after it
      was sent. A file's bytes, its name and its hash are deleted once every
      member it was for has downloaded it (by the agent's link or the
      confirmation page), 15 minutes after the last download so a link in
@@ -96,9 +97,36 @@ export function openFile(bytes: Uint8Array, sealed: boolean): Buffer {
   return Buffer.from(bytes)
 }
 
-/* A recipient's inbox row counts as read when it was read before reads
-   were kept per app, or by any of their apps since. */
-const READ_AT = sql`coalesce(i.read_at, (select min(r.read_at) from inbox_reads r where r.seq = i.seq))`
+/* A recipient's inbox row counts as received once every app they use
+   with Netby has it, so one app does not take a message away from
+   another (2026-12-22). The apps a person uses are:
+
+   - each app with a live subscription to inbox.received (its OAuth
+     client id), since it will be woken and come for the message;
+   - Telegram, when they have a Telegram account (telegram/), since every
+     message is sent there;
+   - an app that subscribed before client ids were kept (a live
+     subscription with no client id): any agent's read stands for it.
+
+   With none of these (an agent that reads only when asked), the first
+   read by any app counts, as before. A row read before reads were kept per
+   app (inbox.read_at) counts as read. Its time is the last read. What
+   nobody fetches is deleted after 30 days in any case (forgetExpired). */
+const LIVE = sql`s.user_id = i.user_id and s.refresh_before > now()`
+const READ_AT = sql`coalesce(i.read_at, (
+  select case
+    when exists (
+      select 1 from subscriptions s where ${LIVE} and s.client_id is not null
+        and not exists (select 1 from inbox_reads r where r.seq = i.seq and r.client_id = s.client_id))
+      then null
+    when exists (select 1 from telegram_accounts t where t.user_id = i.user_id)
+      and not exists (select 1 from inbox_reads r where r.seq = i.seq and r.client_id = ${TELEGRAM_CLIENT})
+      then null
+    when exists (select 1 from subscriptions s where ${LIVE} and s.client_id is null)
+      and not exists (select 1 from inbox_reads r where r.seq = i.seq and r.client_id <> ${TELEGRAM_CLIENT})
+      then null
+    else (select max(r.read_at) from inbox_reads r where r.seq = i.seq)
+  end))`
 const KINDS = sql.join(CONTENT_KINDS.map((k) => sql`${k}`), sql`, `)
 
 /* Deletes the content of posts every recipient has read: all of them, or
