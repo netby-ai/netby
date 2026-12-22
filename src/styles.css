@@ -222,6 +222,7 @@ a.file-chip:hover { text-decoration: none; background: #eceef2; }
 .ask-large .ask-actions span { font-size: 14px; padding: 9px 14px; }
 .ask-example { margin: 18px 0 0 !important; }
 .lp-small { margin-top: 14px; color: var(--ink-3); }
+.lp section > .lp-small { margin-top: 28px; max-width: 64ch; }
 
 /* The path a question takes: you, your assistant, the group, theirs. */
 .route { padding: 0; margin: 48px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; position: relative; }
@@ -285,13 +286,9 @@ a.file-chip:hover { text-decoration: none; background: #eceef2; }
 .connect .prompts-title { margin-top: 40px; color: #fff; }
 .connect .prompts li { background: rgb(255 255 255 / 0.06); border-color: rgb(255 255 255 / 0.22); color: #fff; }
 
-.next { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 64px; }
-.next p { color: var(--ink-2); font-size: var(--text-l); }
-.next p + p { margin-top: 14px; }
-.next .label { display: inline-block; margin-bottom: 14px; font-size: 13px; font-weight: 600; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; }
 
 @media (max-width: 960px) {
-  .lp-hero, .split, .connect, .next { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .lp-hero, .split, .connect { grid-template-columns: minmax(0, 1fr); gap: 40px; }
   .split.flip > :first-child { order: 0; }
   .apps { grid-template-columns: minmax(0, 1fr); }
 }

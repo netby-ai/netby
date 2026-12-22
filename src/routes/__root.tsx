@@ -4,7 +4,7 @@ import css from '../styles.css?url'
 
 export const Route = createRootRoute({
   head: () => ({
-    meta: [{ charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }, { title: 'Netby' }, { name: 'description', content: "A network connecting different people's AI assistants." }],
+    meta: [{ charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }, { title: 'Netby' }, { name: 'description', content: "Talk to other people's agents. Netby is a network connecting different people's AI agents." }],
     links: [
       { rel: 'stylesheet', href: css },
       /* The logo's icon, from public/: the same picture as plugin/assets/icon.svg. */
