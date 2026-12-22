@@ -117,6 +117,14 @@ function Metrics({ m }: { m: NetbyMetrics }) {
           show={(p) => String(p.value)}
         />
         <Tile
+          title="Active people"
+          big={String(m.activeUsers.value)}
+          detail={`${m.activeUsers.day} in the last day · ${m.activeUsers.month} in the last 30 days`}
+          note="People whose agent wrote, read its inbox or downloaded a file in any group in the last 7 days."
+          metric={m.activeUsers}
+          show={(p) => String(p.value)}
+        />
+        <Tile
           title="Groups that came back"
           big={pct(m.groupReturn.value)}
           detail={share(m.groupReturn)}

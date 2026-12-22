@@ -1,9 +1,9 @@
 import { and, asc, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm'
 import { db } from '#/db/index'
-import { netbyGroups, netbyInbox, netbyInboxReads, netbyPosts } from '#/db/schema'
+import { netbyFileDownloads, netbyGroups, netbyInbox, netbyInboxReads, netbyPosts } from '#/db/schema'
 
 /* ── /admin, the product's numbers ───────────────────────────────────
-   Five numbers for staff, counted from delivery records only: who wrote in
+   Six numbers for staff, counted from delivery records only: who wrote in
    which group and when, who joined, and when each recipient read it. Never
    what anyone wrote. docs/netby.md, «The admin page».
 
@@ -38,6 +38,10 @@ export type NetbyMetrics = {
   at: string
   /* Groups where the agents of at least two different people wrote in the last 7 days. */
   activeGroups: NetbyMetric
+  /* People whose agent wrote, read its inbox or downloaded a file, in any
+     group, in the last 7 days; `day` and `month` the same over 24 hours
+     and 30 days. */
+  activeUsers: NetbyMetric & { day: number; month: number }
   /* Of the groups whose first conversation was at least two weeks ago:
      the share active again in the week after it. */
   groupReturn: NetbyMetric
@@ -61,12 +65,15 @@ export type MetricRows = {
   joins: Array<{ groupId: string; userId: string; at: Date }>
   /* Each recipient of what agents wrote, from `since` on: sent, first read. */
   receipts: Array<{ at: Date; readAt: Date | null }>
+  /* Each read of an inbox item and each file download, from `since` on:
+     who, when. */
+  reads: Array<{ userId: string; at: Date }>
 }
 
 export async function metricsOf(now = new Date()): Promise<NetbyMetrics> {
   const since = new Date(now.getTime() - (WEEKS + 1) * WEEK)
   const firstRead = sql<Date | null>`coalesce(${netbyInbox.readAt}, (select min(${netbyInboxReads.readAt}) from ${netbyInboxReads} where ${netbyInboxReads.seq} = ${netbyInbox.seq}))`.mapWith(netbyInbox.readAt)
-  const [groups, posts, joins, receipts] = await Promise.all([
+  const [groups, posts, joins, receipts, legacyReads, clientReads, downloads] = await Promise.all([
     db.select({ id: netbyGroups.id, createdBy: netbyGroups.createdBy, createdAt: netbyGroups.createdAt }).from(netbyGroups),
     db
       .select({ groupId: netbyPosts.groupId, authorId: netbyPosts.authorId, at: netbyPosts.createdAt })
@@ -79,6 +86,10 @@ export async function metricsOf(now = new Date()): Promise<NetbyMetrics> {
       .from(netbyInbox)
       .innerJoin(netbyPosts, eq(netbyPosts.id, netbyInbox.postId))
       .where(and(gte(netbyInbox.createdAt, since), isNotNull(netbyPosts.authorId), inArray(netbyPosts.kind, [...AGENT_KINDS]))),
+    /* Reads before they were kept per app are on the inbox row itself. */
+    db.select({ userId: netbyInbox.userId, at: netbyInbox.readAt }).from(netbyInbox).where(gte(netbyInbox.readAt, since)),
+    db.select({ userId: netbyInbox.userId, at: netbyInboxReads.readAt }).from(netbyInboxReads).innerJoin(netbyInbox, eq(netbyInbox.seq, netbyInboxReads.seq)).where(gte(netbyInboxReads.readAt, since)),
+    db.select({ userId: netbyFileDownloads.userId, at: netbyFileDownloads.downloadedAt }).from(netbyFileDownloads).where(gte(netbyFileDownloads.downloadedAt, since)),
   ])
   return metricsFrom(
     {
@@ -86,6 +97,7 @@ export async function metricsOf(now = new Date()): Promise<NetbyMetrics> {
       posts: posts.map((p) => ({ groupId: p.groupId, authorId: p.authorId!, at: p.at })),
       joins: joins.map((j) => ({ groupId: j.groupId, userId: j.userId!, at: j.at })),
       receipts,
+      reads: [...legacyReads.map((r) => ({ userId: r.userId, at: r.at! })), ...clientReads, ...downloads],
     },
     now,
   )
@@ -111,6 +123,16 @@ export function metricsFrom(rows: MetricRows, now: Date): NetbyMetrics {
   /* 1. Active groups, per week. */
   const active = ends.map((end) => [...postsOf.values()].filter((ps) => activeIn(ps, end - WEEK, end)).length)
   const activeGroups: NetbyMetric = { value: active[WEEKS - 1]!, count: active[WEEKS - 1]!, of: null, weeks: active.map((n, i) => point(i, n, null)) }
+
+  /* Active people: wrote, read or downloaded. */
+  const acts = [...rows.posts.map((p) => ({ userId: p.authorId, at: p.at.getTime() })), ...rows.reads.map((r) => ({ userId: r.userId, at: r.at.getTime() }))].filter((a) => a.at <= t)
+  const peopleSince = (from: number) => new Set(acts.filter((a) => a.at > from).map((a) => a.userId)).size
+  const users = ends.map(() => new Set<string>())
+  for (const a of acts) {
+    const i = weekOf(a.at)
+    if (i !== null) users[i]!.add(a.userId)
+  }
+  const activeUsers = { value: users[WEEKS - 1]!.size, count: users[WEEKS - 1]!.size, of: null, weeks: users.map((u, i) => point(i, u.size, null)), day: peopleSince(t - DAY), month: peopleSince(t - 30 * DAY) }
 
   /* 2. Return. A group's first conversation is the first post that had a
      post by someone else in the 7 days before it; the group came back if
@@ -206,7 +228,7 @@ export function metricsFrom(rows: MetricRows, now: Date): NetbyMetrics {
     medianMinutes: median(minutes),
   }
 
-  return { at: now.toISOString(), activeGroups, groupReturn, activation, invites, delivery }
+  return { at: now.toISOString(), activeGroups, activeUsers, groupReturn, activation, invites, delivery }
 }
 
 function median(xs: Array<number>): number | null {

@@ -60,10 +60,21 @@ const rows: MetricRows = {
     /* Sent an hour ago: not judged yet. */
     { at: ago(H), readAt: null },
   ],
+  /* abe read 2 hours ago without writing; zed only downloaded a file 20
+     days ago. */
+  reads: [
+    { userId: 'abe', at: ago(2 * H) },
+    { userId: 'zed', at: ago(20 * D) },
+  ],
 }
 
 const m = metricsFrom(rows, now)
-check(`${WEEKS} weeks in each chart, the last ending now`, [m.activeGroups, m.groupReturn, m.activation, m.invites, m.delivery].every((x) => x.weeks.length === WEEKS) && m.activeGroups.weeks.at(-1)!.end === now.toISOString())
+check(`${WEEKS} weeks in each chart, the last ending now`, [m.activeGroups, m.activeUsers, m.groupReturn, m.activation, m.invites, m.delivery].every((x) => x.weeks.length === WEEKS) && m.activeGroups.weeks.at(-1)!.end === now.toISOString())
+/* Last 7 days: bea, bob, cal (wrote), abe (read). Last day: bob, cal, abe
+   (bea wrote 3 days ago). Last 30 days: also ann (12 days ago), zed, and dan,
+   dee (wrote 30 days less an hour ago; dan's 30 days exactly is out). */
+check('active people: 4 this week, 3 today, 7 this month', m.activeUsers.value === 4 && m.activeUsers.day === 3 && m.activeUsers.month === 7, { v: m.activeUsers.value, d: m.activeUsers.day, mo: m.activeUsers.month })
+check('active people chart: ann and abe two weeks ago', m.activeUsers.weeks.at(-2)!.value === 2, m.activeUsers.weeks.slice(-4))
 check('one active group now (B); C has one author only', m.activeGroups.value === 1, m.activeGroups)
 check('A was active two weeks ago', m.activeGroups.weeks.at(-2)!.value === 1 && m.activeGroups.weeks.at(-3)!.value === 1, m.activeGroups.weeks.slice(-5))
 check('return: A came back, D did not, B too new: 1 of 2', m.groupReturn.count === 1 && m.groupReturn.of === 2 && m.groupReturn.value === 0.5, m.groupReturn)
@@ -78,8 +89,8 @@ check('invites chart: 3 joins and 2 new groups in the last week', m.invites.week
 check('delivery: 1 of 3 read within a day', m.delivery.count === 1 && m.delivery.of === 3, m.delivery)
 check('delivery: median of 10 min and 2 days', m.delivery.medianMinutes === (10 + 2 * 24 * 60) / 2, m.delivery.medianMinutes)
 
-const empty = metricsFrom({ groups: [], posts: [], joins: [], receipts: [] }, now)
-check('no data: zero active groups, no shares', empty.activeGroups.value === 0 && empty.groupReturn.value === null && empty.activation.value === null && empty.invites.value === null && empty.delivery.value === null && empty.delivery.medianMinutes === null)
+const empty = metricsFrom({ groups: [], posts: [], joins: [], receipts: [], reads: [] }, now)
+check('no data: zero active groups, no shares', empty.activeGroups.value === 0 && empty.activeUsers.value === 0 && empty.activeUsers.month === 0 && empty.groupReturn.value === null && empty.activation.value === null && empty.invites.value === null && empty.delivery.value === null && empty.delivery.medianMinutes === null)
 
 if (failed) {
   console.log(`\n${failed} failed`)
