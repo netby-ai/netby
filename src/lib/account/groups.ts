@@ -1,0 +1,73 @@
+import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
+import { NetbyError, listGroups, readGroup } from '#/lib/netby/store'
+/* Types from store.ts through `import type` only. A `typeof readGroup` on
+   the value import kept the import after the build removed the handlers
+   from the browser's copy of this file, and the page got the database
+   code and Node's Buffer with it (2026-12-18). */
+import type { readGroup as ReadGroup } from '#/lib/netby/store'
+import { requireUser } from './signed-in'
+
+/* The server functions behind /groups: the signed-in person's own groups
+   and the conversation in one of them, as their assistant reads it
+   (read_group). Only groups the person is a member of: listGroups is
+   keyed by their id, and readGroup refuses anyone else. Read only. */
+
+export type MyGroup = { groupId: string; title: string; inviteCode: string; members: Array<{ name: string; you: boolean }> }
+
+export const myGroups = createServerFn().handler(async (): Promise<Array<MyGroup>> => {
+  const userId = await requireUser('/groups')
+  /* The web page is no client of the inbox: unread counts belong to the
+     assistants, so they are left out. */
+  const groups = await listGroups(userId, 'web')
+  return groups.map(({ unread: _unread, ...g }) => g)
+})
+
+/* What the page draws: a message, or a line saying what happened in the
+   group (someone joined, left, renamed it). Worded here, so the page only
+   lays it out. */
+export type GroupItem =
+  | { kind: 'message'; at: string; you: boolean; from: string; text: string | null; gone?: string; files: Array<{ fileId: string; name: string | null; size: number }> }
+  | { kind: 'event'; at: string; text: string }
+export type GroupPage = { found: true; title: string; you: string; items: Array<GroupItem>; olderThan: string | null } | { found: false }
+
+type Raw = Awaited<ReturnType<typeof ReadGroup>>['items'][number]
+
+/* Why a message's text is not shown: Netby deleted it (content.ts). */
+const GONE = { delivered: 'Deleted from Netby after everyone it was for received it.', expired: 'Deleted from Netby 30 days after it was sent.', unreadable: 'No longer readable.' } as const
+
+function itemOf(i: Raw): GroupItem {
+  const at = i.at
+  const name = (n: string | null | undefined) => (n === 'you' ? 'You' : (n ?? 'A former member'))
+  switch (i.kind) {
+    case 'message':
+      return { kind: 'message', at, you: i.you, from: i.you ? 'You' : name(i.from), text: i.text, ...('textDeleted' in i && i.textDeleted ? { gone: GONE[i.textDeleted] } : {}), files: (i.files ?? []).map((f) => ({ fileId: f.fileId, name: 'deleted' in f ? null : f.name, size: f.size })) }
+    case 'joined':
+      return { kind: 'event', at, text: `${name(i.member)} joined` }
+    case 'left':
+      return { kind: 'event', at, text: `${name(i.member)} left` }
+    case 'recoded':
+      return { kind: 'event', at, text: `${name(i.by)} made a new invite code` }
+    case 'named':
+      return { kind: 'event', at, text: `${i.from} is now called ${i.to}` }
+    case 'renamed':
+      return { kind: 'event', at, text: `${name(i.by)} renamed the group from ${i.from} to ${i.to}` }
+    default:
+      return { kind: 'message', at, you: i.you, from: i.you ? 'You' : name(i.from), text: i.content == null ? null : JSON.stringify(i.content, null, 2), files: [] }
+  }
+}
+
+export const myGroup = createServerFn()
+  /* The validator runs in the browser too, so it is written here rather
+     than taken from store.ts. */
+  .inputValidator((input: unknown) => z.object({ groupId: z.uuid(), before: z.string().max(40).optional() }).parse(input))
+  .handler(async ({ data }): Promise<GroupPage> => {
+    const userId = await requireUser(`/groups/${data.groupId}`)
+    try {
+      const page = await readGroup(userId, { ...data, limit: 50 })
+      return { found: true, title: page.title ?? '', you: page.you, items: page.items.map(itemOf), olderThan: page.olderThan }
+    } catch (e) {
+      if (e instanceof NetbyError) return { found: false }
+      throw e
+    }
+  })

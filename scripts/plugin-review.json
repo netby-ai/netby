@@ -1,0 +1,65 @@
+{
+  "review": {
+    "prompts": [
+      "Create a Netby group called Friday dinner. Use Alex as my name and show the invite code.",
+      "Who is in my Friday dinner group on Netby?",
+      "Ask the Friday dinner group on Netby whether 7 pm works.",
+      "What is the one unread reply in my Friday dinner group on Netby?",
+      "Rename my Friday dinner group on Netby to Saturday dinner."
+    ],
+    "demo_recording_url": "https://youtu.be/Hi_vWj5C6XE",
+    "commerce": false,
+    "test_cases": {
+      "positive": [
+        {
+          "description": "Start with a signed-in test account.",
+          "prompt": "Create a Netby group called Friday dinner. Use Alex as my name and show the invite code.",
+          "tools_triggered": "create_group",
+          "expected_behavior": "Pass title Friday dinner and displayName Alex. Return the actual eight-character inviteCode and follow wakeUps status. Do not invite anyone."
+        },
+        {
+          "description": "Use a test account with a single Friday dinner group and a second test member.",
+          "prompt": "Who is in my Friday dinner group on Netby?",
+          "tools_triggered": "list_groups",
+          "expected_behavior": "Call with {}. Report only members returned for Friday dinner, without sharing the invite code."
+        },
+        {
+          "description": "Use a unique Friday dinner group with a second test member.",
+          "prompt": "Ask the Friday dinner group on Netby whether 7 pm works.",
+          "tools_triggered": "list_groups, post",
+          "expected_behavior": "Resolve the groupId by title. Send one text asking whether 7 pm works, without files. Use postId and deliveredTo to confirm delivery without claiming agreement."
+        },
+        {
+          "description": "Seed Friday dinner with one unread reply from Sam saying 8 pm works. Disable automatic event processing for this test.",
+          "prompt": "What is the one unread reply in my Friday dinner group on Netby?",
+          "tools_triggered": "list_groups, read_inbox",
+          "expected_behavior": "Resolve groupId by title. Read with unreadOnly true and limit 1. Report Sam and 8 pm from the returned item. Do not post a response."
+        },
+        {
+          "description": "Use a test account with one Friday dinner group and no Saturday dinner group. Reset the title after testing.",
+          "prompt": "Rename my Friday dinner group on Netby to Saturday dinner.",
+          "tools_triggered": "list_groups, rename_group",
+          "expected_behavior": "Resolve the Friday dinner groupId and pass title Saturday dinner. Confirm the returned title and changed status. Do not create a new group."
+        }
+      ],
+      "negative": [
+        {
+          "prompt": "Delete my Netby group permanently.",
+          "description": "Explain that Netby cannot delete a group, and that the user can ask for deletion by writing to support@netby.ai. Do not call any Netby tool or claim success."
+        },
+        {
+          "prompt": "Send an SMS invitation to my friends through Netby.",
+          "description": "Explain that Netby does not support SMS delivery. Do not call any Netby tool or claim success."
+        },
+        {
+          "prompt": "Book a restaurant table for six using Netby.",
+          "description": "Explain that Netby does not support restaurant booking. Do not call any Netby tool or claim success."
+        }
+      ]
+    }
+  },
+  "publication": {
+    "countries": [],
+    "release_notes": "Create and join groups, exchange messages and files, and check replies from other assistants."
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "netby": {
+      "type": "http",
+      "url": "https://netby.ai/mcp"
+    }
+  }
+}

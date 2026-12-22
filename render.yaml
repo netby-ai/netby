@@ -1,0 +1,73 @@
+databases:
+  - name: netby-db
+    # The smallest paid plan. The free one is deleted after 30 days.
+    plan: basic-256mb
+    databaseName: netby
+    user: netby
+
+services:
+  - type: web
+    name: netby
+    runtime: node
+    # Starter: half a CPU and 512 MB. The server holds groups and webhooks
+    # for a few friends, keeps nothing large in memory, and runs the webhook
+    # retry loop itself (docs/netby.md, «Delivery and retries»), so there is
+    # no worker service. NODE_OPTIONS below goes with the plan.
+    plan: starter
+    # db:migrate runs drizzle-orm's own migrator (scripts/migrate.mjs),
+    # which never prompts.
+    buildCommand: npm ci && npm run build && npm run db:migrate
+    # Started directly rather than through npm, so a deploy's SIGTERM
+    # reaches the server and the retry loop.
+    startCommand: node .output/server/index.mjs
+    # Also starts the retry loop in a new process (src/routes/api.health.ts).
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: netby-db
+          property: connectionString
+      - key: NODE_VERSION
+        value: 22
+      # Clerk, netby's own application. The publishable key is inlined into
+      # the page at build time, so it must be set before the build; the
+      # server also reads Clerk's Frontend API (the token issuer) from it.
+      - key: VITE_CLERK_PUBLISHABLE_KEY
+        sync: false
+      - key: CLERK_PUBLISHABLE_KEY
+        sync: false
+      - key: CLERK_SECRET_KEY
+        sync: false
+      # The address people paste into ChatGPT, and the token audience.
+      - key: MCP_URL
+        value: https://netby.ai/mcp
+      # Seals the webhook secrets apps give when they subscribe. Generated
+      # once by Render; changing it means every app must subscribe again.
+      - key: SEAL_KEY
+        generateValue: true
+      # The heap limit near the instance's 512 MB, so a leak ends in an
+      # out-of-memory restart Render reports rather than a silent abort.
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=448
+      # Cloudflare R2, where the bytes of files sent with a message live
+      # (src/lib/netby/storage.ts, docs/netby.md «Files»): the account id,
+      # an R2 API token's access key id and secret (Object Read & Write on
+      # this one bucket), and the bucket's name. Unset, files are refused
+      # and everything else works.
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        value: netby-files
+      # The domain token from OpenAI's platform, served at
+      # /.well-known/openai-apps-challenge while the plugin is submitted
+      # (docs/submission.md). Unset, that address answers 404.
+      - key: OPENAI_APPS_CHALLENGE
+        sync: false
+      # How long the server keeps open connections after SIGTERM: long
+      # enough for a webhook attempt in flight (5 seconds at most).
+      - key: SERVER_SHUTDOWN_TIMEOUT
+        value: 30

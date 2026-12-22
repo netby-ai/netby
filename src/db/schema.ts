@@ -1,0 +1,223 @@
+import { sql } from 'drizzle-orm'
+import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+
+/* Netby: people connect their own agents to /mcp and write to
+   their group; each message wakes the other members' agents with MCP
+   Events. docs/netby.md. The principal is a Clerk user; there are no
+   organisations. */
+
+/* What staff did, for the record: each opening of /admin is a row. */
+export const events = pgTable('events', {
+  id: uuid().defaultRandom().primaryKey(),
+  actorType: text('actor_type').$type<'user' | 'system'>().notNull(),
+  actorId: text('actor_id'),
+  type: text().notNull(),
+  payload: jsonb(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+export const netbyGroups = pgTable('groups', {
+  id: uuid().defaultRandom().primaryKey(),
+  inviteCode: text('invite_code').notNull().unique(),
+  title: text().notNull(),
+  createdBy: text('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
+export const netbyMembers = pgTable(
+  'members',
+  {
+    groupId: uuid('group_id')
+      .notNull()
+      .references(() => netbyGroups.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull(),
+    displayName: text('display_name').notNull(),
+    joinedAt: timestamp('joined_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.groupId, t.userId] }), index('members_user_idx').on(t.userId)],
+)
+
+/* Everything said in a group: a member joining, and messages, which are
+   free text a member's agent wrote. Posts of the first version (input,
+   proposal, approval, plan, and the coordinator's, with a null author)
+   stay readable.
+
+   What a member wrote (a message's text, a first-version post's content)
+   is kept sealed, `body` = { sealed }, and only until every member it was
+   for has read it, or 30 days at most; then `body` becomes {} and
+   `content_deleted_at` is set (content.ts). What stays is who wrote it,
+   to whom (the inbox rows), when, when it was delivered and its size.
+   The other kinds (joined, named...) keep their small plain body. */
+export const netbyPosts = pgTable(
+  'posts',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    groupId: uuid('group_id')
+      .notNull()
+      .references(() => netbyGroups.id, { onDelete: 'cascade' }),
+    /* Null only on the first version's coordinator posts. */
+    authorId: text('author_id'),
+    kind: text().$type<'joined' | 'left' | 'named' | 'recoded' | 'renamed' | 'message' | 'input' | 'proposal' | 'approval' | 'plan'>().notNull(),
+    body: jsonb().notNull(),
+    /* The text's length in UTF-8 bytes, for a message; kept after the text goes. */
+    size: integer(),
+    /* When the last member it was for read it; null while someone has not. */
+    deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+    /* When the content was deleted: once delivered, or 30 days after it was sent. */
+    contentDeletedAt: timestamp('content_deleted_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index('posts_group_idx').on(t.groupId, t.createdAt),
+    index('posts_content_kept_idx').on(t.createdAt).where(sql`content_deleted_at is null`),
+  ],
+)
+
+/* One row per post per member it is for. `seq` is the event's position:
+   the cursor of every subscription is a seq of its owner's inbox. */
+export const netbyInbox = pgTable(
+  'inbox',
+  {
+    seq: bigint({ mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
+    userId: text('user_id').notNull(),
+    groupId: uuid('group_id')
+      .notNull()
+      .references(() => netbyGroups.id, { onDelete: 'cascade' }),
+    postId: uuid('post_id')
+      .notNull()
+      .references(() => netbyPosts.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    readAt: timestamp('read_at', { withTimezone: true }),
+  },
+  (t) => [index('inbox_user_idx').on(t.userId, t.seq)],
+)
+
+/* Which of a person's clients (ChatGPT, Claude, Copilot: the OAuth client
+   of the token) has read an inbox item. Each client has its own unread, so
+   two agents on one account do not take each other's items. An item whose
+   `inbox.read_at` is set was read before reads were kept per client, and
+   counts as read for every client. */
+export const netbyInboxReads = pgTable(
+  'inbox_reads',
+  {
+    seq: bigint({ mode: 'number' })
+      .notNull()
+      .references(() => netbyInbox.seq, { onDelete: 'cascade' }),
+    clientId: text('client_id').notNull(),
+    readAt: timestamp('read_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.seq, t.clientId] })],
+)
+
+/* A webhook subscription (events/subscribe). The id is derived from the
+   key (user, url, name, arguments), so a refresh finds the same row. */
+export const netbySubscriptions = pgTable(
+  'subscriptions',
+  {
+    id: text().primaryKey(),
+    userId: text('user_id').notNull(),
+    /* The OAuth client that subscribed, set on every subscribe or refresh;
+       null on a row made before it was kept. */
+    clientId: text('client_id'),
+    url: text().notNull(),
+    name: text().notNull(),
+    arguments: jsonb().notNull(),
+    /* The client's whsec_ secret, sealed. The previous one is kept for a
+       few minutes after a rotation, and deliveries are signed with both. */
+    secretSealed: text('secret_sealed').notNull(),
+    previousSecretSealed: text('previous_secret_sealed'),
+    previousSecretUntil: timestamp('previous_secret_until', { withTimezone: true }),
+    refreshBefore: timestamp('refresh_before', { withTimezone: true }).notNull(),
+    lastDeliveryAt: timestamp('last_delivery_at', { withTimezone: true }),
+    lastError: text('last_error'),
+    failedSince: timestamp('failed_since', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('subscriptions_user_idx').on(t.userId)],
+)
+
+/* Callback URLs that answered the verification challenge, per user. */
+export const netbyEndpoints = pgTable(
+  'endpoints',
+  {
+    userId: text('user_id').notNull(),
+    url: text().notNull(),
+    verifiedUntil: timestamp('verified_until', { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.url] })],
+)
+
+/* The outbox: one row per event per subscription (or a control envelope).
+   Tried at once by the request that made it, retried by the worker. The
+   body is written on the first attempt and kept, so retries send the same
+   bytes under the same webhook-id. */
+export const netbyDeliveries = pgTable(
+  'deliveries',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    /* Not a foreign key: a delivery outlives its subscription (an
+       unsubscribe, or one pruned a day after it lapsed), so the admin page
+       still shows what was sent. events/unsubscribe deletes the pending
+       ones; delivery.ts abandons any whose subscription is gone. */
+    subscriptionId: text('subscription_id').notNull(),
+    webhookId: text('webhook_id').notNull(),
+    /* The inbox item delivered; null for a control envelope. */
+    seq: bigint({ mode: 'number' }),
+    body: text(),
+    status: text().$type<'pending' | 'delivered' | 'abandoned'>().notNull().default('pending'),
+    attempts: integer().notNull().default(0),
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).defaultNow().notNull(),
+    lastError: text('last_error'),
+    /* When it was delivered or abandoned: for the admin page. */
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('deliveries_due_idx').on(t.status, t.nextAttemptAt), index('deliveries_sub_idx').on(t.subscriptionId, t.status, t.seq)],
+)
+
+/* Files sent with a message (files.ts). The row is what the file is; the
+   bytes are in Cloudflare R2 under files/<group_id>/<id> (storage.ts),
+   sealed with the server's key when `sealed`. A file belongs to its post
+   and its group, and only the group's members read it. The bytes are
+   deleted once every member it was for has downloaded it, or 30 days
+   after it was sent (content.ts): then `deleted_at` is set and the name
+   and hash are blanked; the type and size stay. Deleting a group's rows
+   does not delete its objects: whatever deletes a group must delete
+   files/<group_id>/ too. */
+export const netbyFiles = pgTable(
+  'files',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    groupId: uuid('group_id')
+      .notNull()
+      .references(() => netbyGroups.id, { onDelete: 'cascade' }),
+    postId: uuid('post_id')
+      .notNull()
+      .references(() => netbyPosts.id, { onDelete: 'cascade' }),
+    uploaderId: text('uploader_id').notNull(),
+    name: text().notNull(),
+    mimeType: text('mime_type').notNull(),
+    size: integer().notNull(),
+    sha256: text().notNull(),
+    /* The object in the store is sealed (false only for a file sent
+       before files were sealed, until the sweep seals it). */
+    sealed: boolean().notNull().default(false),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('files_group_idx').on(t.groupId), index('files_post_idx').on(t.postId)],
+)
+
+/* Who has downloaded a file, by the agent's link or the person's
+   confirmation page: what decides that a file was delivered. */
+export const netbyFileDownloads = pgTable(
+  'file_downloads',
+  {
+    fileId: uuid('file_id')
+      .notNull()
+      .references(() => netbyFiles.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull(),
+    downloadedAt: timestamp('downloaded_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.fileId, t.userId] })],
+)
