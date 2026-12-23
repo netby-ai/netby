@@ -10,7 +10,13 @@
    of the ZIP.
 
    Generate the portable files in a temporary directory so the local
-   Codex package and the public listing share one source. */
+   Codex package and the public listing share one source.
+
+   plugin/ is also the Claude plugin submitted to Anthropic's directory
+   (docs/submission.md, «Claude»): .claude-plugin/plugin.json and
+   README.md are Claude's. They stay out of the ZIP, and this build checks
+   that the two manifests agree and that the Claude listing says nothing
+   about price either. */
 import { execFileSync } from 'node:child_process'
 import { cpSync, mkdtempSync, writeFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -22,6 +28,9 @@ const out = resolve(import.meta.dirname, '..', 'dist', 'netby-plugin.zip')
 const problems: Array<string> = []
 
 const MANIFEST = '.codex-plugin/plugin.json'
+const CLAUDE_MANIFEST = '.claude-plugin/plugin.json'
+/* Claude's files in plugin/, left out of the ZIP OpenAI receives. */
+const CLAUDE_ONLY = (f: string) => f === '.claude-plugin' || f.startsWith('.claude-plugin/') || f === 'README.md'
 for (const name of ['plugin.json', 'mcp.json', '.app.json']) {
   if (existsSync(join(root, name))) problems.push('Unexpected public package input: ' + name)
 }
@@ -50,6 +59,16 @@ const listingText: Array<[string, string]> = [
   ['release_notes', String(publication?.release_notes ?? metadata.release_notes ?? '')],
   ['skills/netby/SKILL.md description', skillDescription],
 ]
+/* The Claude manifest names the same plugin, version and publisher as the
+   Codex one, and its listing (description, README) has no price either. */
+const claude = JSON.parse(readFileSync(join(root, CLAUDE_MANIFEST), 'utf8'))
+for (const k of ['name', 'version'] as const) if (claude[k] !== manifest[k]) problems.push(`${CLAUDE_MANIFEST} ${k} is ${claude[k]}, ${MANIFEST} says ${manifest[k]}`)
+for (const k of ['name', 'email', 'url'] as const) if (claude.author?.[k] !== manifest.author?.[k]) problems.push(`${CLAUDE_MANIFEST} author.${k} differs from ${MANIFEST}`)
+if (claude.displayName !== ui.displayName) problems.push(`${CLAUDE_MANIFEST} displayName differs from interface.displayName`)
+if (claude.privacyPolicyUrl !== `${SITE.url}/privacy`) problems.push(`${CLAUDE_MANIFEST} privacyPolicyUrl must be ${SITE.url}/privacy`)
+if (claude.license !== 'AGPL-3.0-only') problems.push(`${CLAUDE_MANIFEST} license must be AGPL-3.0-only, the repository's`)
+listingText.push([`${CLAUDE_MANIFEST} description`, String(claude.description ?? '')])
+listingText.push(['README.md', readFileSync(join(root, 'README.md'), 'utf8')])
 for (const [where, text] of listingText) {
   const hit = PRICING.exec(text)
   if (hit) problems.push(`${where} mentions pricing or an offer ("${hit[0]}"): OpenAI's review refuses it in the listing`)
@@ -169,7 +188,7 @@ if (problems.length) {
 mkdirSync(resolve(out, '..'), { recursive: true })
 const stage = mkdtempSync(join(tmpdir(), 'netby-plugin-'))
 try {
-  cpSync(root, stage, { recursive: true })
+  cpSync(root, stage, { recursive: true, filter: (src) => src === root || !CLAUDE_ONLY(src.slice(root.length + 1)) })
   const generated = {
     'plugin.json': portable,
     /* The portable spec names the transport streamable-http; .mcp.json,
@@ -183,7 +202,7 @@ try {
   rmSync(out, { force: true })
   execFileSync('zip', ['-r', '-X', '-q', out, '.', '-x', '*.svg'], { cwd: stage })
   const listed = execFileSync('unzip', ['-Z1', out], { encoding: 'utf8' }).trim().split('\n')
-  for (const name of [...files, ...Object.keys(generated)]) {
+  for (const name of [...files.filter((f) => !CLAUDE_ONLY(f)), ...Object.keys(generated)]) {
     if (!listed.includes(name)) throw new Error('Missing ZIP entry: ' + name)
   }
   const zipped = JSON.parse(execFileSync('unzip', ['-p', out, 'mcp.json'], { encoding: 'utf8' }))
