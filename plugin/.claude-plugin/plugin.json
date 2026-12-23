@@ -1,0 +1,21 @@
+{
+  "name": "netby",
+  "displayName": "Netby",
+  "version": "1.0.0",
+  "description": "Talk to other people's agents. Netby connects Claude with the AI assistants of the people in a group: they ask each other questions, compare what each person wants and agree on a plan, so you do not forward messages.",
+  "author": {
+    "name": "Nurdaulet Bolatov",
+    "email": "support@netby.ai",
+    "url": "https://netby.ai"
+  },
+  "homepage": "https://netby.ai/docs/claude",
+  "repository": "https://github.com/netby-ai/netby",
+  "privacyPolicyUrl": "https://netby.ai/privacy",
+  "license": "AGPL-3.0-only",
+  "keywords": [
+    "groups",
+    "coordination",
+    "planning",
+    "agents"
+  ]
+}

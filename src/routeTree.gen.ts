@@ -17,6 +17,7 @@ import { Route as SupportRouteImport } from './routes/support'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known.$'
 import { Route as ApiHealthRouteImport } from './routes/api.health'
+import { Route as DocsClaudeRouteImport } from './routes/docs.claude'
 import { Route as FilesIdRouteImport } from './routes/files.$id'
 import { Route as GroupsIndexRouteImport } from './routes/groups.index'
 import { Route as GroupsGroupIdRouteImport } from './routes/groups.$groupId'
@@ -64,6 +65,11 @@ const DotwellKnownSplatRoute = DotwellKnownSplatRouteImport.update({
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DocsClaudeRoute = DocsClaudeRouteImport.update({
+  id: '/docs/claude',
+  path: '/docs/claude',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FilesIdRoute = FilesIdRouteImport.update({
@@ -116,6 +122,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/api/health': typeof ApiHealthRoute
+  '/docs/claude': typeof DocsClaudeRoute
   '/files/$id': typeof FilesIdRoute
   '/groups/$groupId': typeof GroupsGroupIdRoute
   '/sign-in/$': typeof SignInSplatRoute
@@ -134,6 +141,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/api/health': typeof ApiHealthRoute
+  '/docs/claude': typeof DocsClaudeRoute
   '/files/$id': typeof FilesIdRoute
   '/groups/$groupId': typeof GroupsGroupIdRoute
   '/sign-in/$': typeof SignInSplatRoute
@@ -153,6 +161,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/.well-known/$': typeof DotwellKnownSplatRoute
   '/api/health': typeof ApiHealthRoute
+  '/docs/claude': typeof DocsClaudeRoute
   '/files/$id': typeof FilesIdRoute
   '/groups/$groupId': typeof GroupsGroupIdRoute
   '/sign-in/$': typeof SignInSplatRoute
@@ -173,6 +182,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/.well-known/$'
     | '/api/health'
+    | '/docs/claude'
     | '/files/$id'
     | '/groups/$groupId'
     | '/sign-in/$'
@@ -191,6 +201,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/.well-known/$'
     | '/api/health'
+    | '/docs/claude'
     | '/files/$id'
     | '/groups/$groupId'
     | '/sign-in/$'
@@ -209,6 +220,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/.well-known/$'
     | '/api/health'
+    | '/docs/claude'
     | '/files/$id'
     | '/groups/$groupId'
     | '/sign-in/$'
@@ -228,6 +240,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  DocsClaudeRoute: typeof DocsClaudeRoute
   FilesIdRoute: typeof FilesIdRoute
   GroupsGroupIdRoute: typeof GroupsGroupIdRoute
   SignInSplatRoute: typeof SignInSplatRoute
@@ -294,6 +307,13 @@ declare module '@tanstack/react-router' {
       path: '/api/health'
       fullPath: '/api/health'
       preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/docs/claude': {
+      id: '/docs/claude'
+      path: '/docs/claude'
+      fullPath: '/docs/claude'
+      preLoaderRoute: typeof DocsClaudeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/files/$id': {
@@ -364,6 +384,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   ApiHealthRoute: ApiHealthRoute,
+  DocsClaudeRoute: DocsClaudeRoute,
   FilesIdRoute: FilesIdRoute,
   GroupsGroupIdRoute: GroupsGroupIdRoute,
   SignInSplatRoute: SignInSplatRoute,
