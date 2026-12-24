@@ -10,9 +10,10 @@ and `/support` have the steps with screenshots).
 ## Build the upload
 
 Run `npm run plugin` with zip and unzip installed. Upload `dist/netby-plugin.zip`.
-The build keeps the Codex files from `plugin/` and generates portable
+The build puts `plugin/` (without Claude's manifest and README) and
+`plugin-openai/` together and generates portable
 `plugin.json` and `mcp.json` at the archive root. Edit the listing once in
-`plugin/.codex-plugin/plugin.json` and the endpoint in `plugin/.mcp.json`.
+`plugin-openai/.codex-plugin/plugin.json` and the endpoint in `plugin/.mcp.json`.
 The build checks the publisher and URLs against `src/lib/site.ts`.
 
 The root `plugin.json` and `mcp.json` follow Agent Plugins 1.0.0 and name
@@ -62,7 +63,7 @@ See [OpenAI submission guidance](https://developers.openai.com/plugins/deploy/su
    netby.ai. Check `https://netby.ai/privacy`, `/terms`,
    `/support`.
 2. **The support address** is `support@netby.ai` (set up), on the pages
-   and in the package (`src/lib/site.ts`, `plugin/.codex-plugin/plugin.json`).
+   and in the package (`src/lib/site.ts`, `plugin-openai/.codex-plugin/plugin.json`).
 3. **Read the privacy policy and terms.** They name the operator in
    `src/lib/site.ts`, an individual developer, as the one who runs Netby, with no company and
    no country or governing law. A lawyer's look is worth it before the
@@ -113,7 +114,11 @@ folder belongs to the first organization that submits it):
   (`plugin/.mcp.json`) and the Netby skill
   (`plugin/skills/netby/SKILL.md`). Its Claude manifest is
   `plugin/.claude-plugin/plugin.json`; Anthropic's directory shows
-  `plugin/README.md` as its description.
+  `plugin/README.md` as its description. `plugin/` holds no image or
+  font but `.claude-plugin/icon.png`, which the directory finds by its
+  place, and no text names an image: the automated review refused the
+  first version (2026-12-24) because the folder had the Codex icons and
+  the manifest that names them, which now live in `plugin-openai/`.
 
 Once both are submitted, pair them on the connector's page.
 
@@ -162,7 +167,7 @@ claude.com/docs/connectors/building/authentication.
 - Documentation URL: `https://netby.ai/docs/claude`
 - Privacy policy URL: `https://netby.ai/privacy`
 - Support contact: `support@netby.ai`
-- Icon: `plugin/assets/icon.png` (or the 512 px icon from the logo files)
+- Icon: `plugin-openai/assets/icon.png` (or the 512 px icon from the logo files)
 - URL slug: `netby` (permanent once published)
 
 **Use cases.**

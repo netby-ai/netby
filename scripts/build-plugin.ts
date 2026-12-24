@@ -1,5 +1,5 @@
 /* Builds the ZIP uploaded to OpenAI's platform (Plugins → Upload new or
-   existing plugin) from plugin/: docs/submission.md.
+   existing plugin) from plugin/ and plugin-openai/: docs/submission.md.
 
    npx tsx scripts/build-plugin.ts   → dist/netby-plugin.zip
 
@@ -16,14 +16,19 @@
    (docs/submission.md, «Claude»): .claude-plugin/plugin.json and
    README.md are Claude's. They stay out of the ZIP, and this build checks
    that the two manifests agree and that the Claude listing says nothing
-   about price either. */
+   about price either. Anthropic's directory refuses a new plugin with any
+   image other than its icon, and the icon too when a file names it
+   (automated review, 2026-12-24), so the Codex manifest and the images it
+   names live in plugin-openai/: the ZIP is the two folders together, as
+   plugin/ alone was before. */
 import { execFileSync } from 'node:child_process'
 import { cpSync, mkdtempSync, writeFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { SITE } from '../src/lib/site'
 
-const root = resolve(import.meta.dirname, '..', 'plugin')
+const source = resolve(import.meta.dirname, '..', 'plugin')
+const openaiSource = resolve(import.meta.dirname, '..', 'plugin-openai')
 const out = resolve(import.meta.dirname, '..', 'dist', 'netby-plugin.zip')
 const problems: Array<string> = []
 
@@ -32,8 +37,32 @@ const CLAUDE_MANIFEST = '.claude-plugin/plugin.json'
 /* Claude's files in plugin/, left out of the ZIP OpenAI receives. */
 const CLAUDE_ONLY = (f: string) => f === '.claude-plugin' || f.startsWith('.claude-plugin/') || f === 'README.md'
 for (const name of ['plugin.json', 'mcp.json', '.app.json']) {
-  if (existsSync(join(root, name))) problems.push('Unexpected public package input: ' + name)
+  for (const dir of [source, openaiSource]) if (existsSync(join(dir, name))) problems.push('Unexpected public package input: ' + name)
 }
+/* The Claude plugin holds no image or font but its icon, which the
+   directory finds by its place, .claude-plugin/icon.png, and no text in
+   it names an image (plugin-openai/ has the Codex ones). */
+const IMAGE = /\.(png|jpe?g|gif|webp|svg|ico|bmp|avif|woff2?|ttf|otf)$/i
+const claudeFiles: Array<string> = []
+const walkClaude = (dir: string) => {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name)
+    if (statSync(p).isDirectory()) walkClaude(p)
+    else claudeFiles.push(p.slice(source.length + 1))
+  }
+}
+walkClaude(source)
+for (const f of claudeFiles) {
+  if (f === '.claude-plugin/icon.png') continue
+  if (IMAGE.test(f)) problems.push(`plugin/${f} is an image or font: Anthropic's directory refuses it; it belongs in plugin-openai/`)
+  else if (/\.(png|jpe?g|gif|webp|svg|ico)\b|assets\//i.test(readFileSync(join(source, f), 'utf8'))) problems.push(`plugin/${f} names an image: Anthropic's directory refuses the plugin for it`)
+}
+/* The package as OpenAI receives it: plugin/ without Claude's files, with
+   plugin-openai/ on top. Every check below reads it. */
+const root = mkdtempSync(join(tmpdir(), 'netby-plugin-src-'))
+process.on('exit', () => rmSync(root, { recursive: true, force: true }))
+cpSync(source, root, { recursive: true, filter: (src) => src === source || !CLAUDE_ONLY(src.slice(source.length + 1)) })
+cpSync(openaiSource, root, { recursive: true })
 const manifest = JSON.parse(readFileSync(join(root, MANIFEST), 'utf8'))
 const ui = manifest.interface ?? {}
 const metadataPath = resolve(import.meta.dirname, 'plugin-review.json')
@@ -61,14 +90,14 @@ const listingText: Array<[string, string]> = [
 ]
 /* The Claude manifest names the same plugin, version and publisher as the
    Codex one, and its listing (description, README) has no price either. */
-const claude = JSON.parse(readFileSync(join(root, CLAUDE_MANIFEST), 'utf8'))
+const claude = JSON.parse(readFileSync(join(source, CLAUDE_MANIFEST), 'utf8'))
 for (const k of ['name', 'version'] as const) if (claude[k] !== manifest[k]) problems.push(`${CLAUDE_MANIFEST} ${k} is ${claude[k]}, ${MANIFEST} says ${manifest[k]}`)
 for (const k of ['name', 'email', 'url'] as const) if (claude.author?.[k] !== manifest.author?.[k]) problems.push(`${CLAUDE_MANIFEST} author.${k} differs from ${MANIFEST}`)
 if (claude.displayName !== ui.displayName) problems.push(`${CLAUDE_MANIFEST} displayName differs from interface.displayName`)
 if (claude.privacyPolicyUrl !== `${SITE.url}/privacy`) problems.push(`${CLAUDE_MANIFEST} privacyPolicyUrl must be ${SITE.url}/privacy`)
 if (claude.license !== 'AGPL-3.0-only') problems.push(`${CLAUDE_MANIFEST} license must be AGPL-3.0-only, the repository's`)
 listingText.push([`${CLAUDE_MANIFEST} description`, String(claude.description ?? '')])
-listingText.push(['README.md', readFileSync(join(root, 'README.md'), 'utf8')])
+listingText.push(['README.md', readFileSync(join(source, 'README.md'), 'utf8')])
 for (const [where, text] of listingText) {
   const hit = PRICING.exec(text)
   if (hit) problems.push(`${where} mentions pricing or an offer ("${hit[0]}"): OpenAI's review refuses it in the listing`)
@@ -188,7 +217,7 @@ if (problems.length) {
 mkdirSync(resolve(out, '..'), { recursive: true })
 const stage = mkdtempSync(join(tmpdir(), 'netby-plugin-'))
 try {
-  cpSync(root, stage, { recursive: true, filter: (src) => src === root || !CLAUDE_ONLY(src.slice(root.length + 1)) })
+  cpSync(root, stage, { recursive: true })
   const generated = {
     'plugin.json': portable,
     /* The portable spec names the transport streamable-http; .mcp.json,
@@ -202,7 +231,7 @@ try {
   rmSync(out, { force: true })
   execFileSync('zip', ['-r', '-X', '-q', out, '.', '-x', '*.svg'], { cwd: stage })
   const listed = execFileSync('unzip', ['-Z1', out], { encoding: 'utf8' }).trim().split('\n')
-  for (const name of [...files.filter((f) => !CLAUDE_ONLY(f)), ...Object.keys(generated)]) {
+  for (const name of [...files, ...Object.keys(generated)]) {
     if (!listed.includes(name)) throw new Error('Missing ZIP entry: ' + name)
   }
   const zipped = JSON.parse(execFileSync('unzip', ['-p', out, 'mcp.json'], { encoding: 'utf8' }))
