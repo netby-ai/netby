@@ -22,10 +22,11 @@ and the code is `src/lib/netby/content.ts`.
   `/files/<id>` (a file's download link), `/admin` (staff only:
   `{ "staff": true }` in a user's private metadata in Clerk; it never
   shows what anyone wrote), `/api/health`.
-- `plugin/`: the plugin for ChatGPT's plugin directory, zipped by
-  `npm run plugin`, and for Anthropic's Claude directory
-  (`plugin/.claude-plugin/`, `plugin/README.md`); `docs/submission.md`
-  has the steps for both.
+- `plugin/`: the Claude plugin for Anthropic's directory (manifest,
+  README, the connector, the Netby skill and its icon).
+  `plugin-openai/`: the Codex manifest and icons that `npm run plugin`
+  adds to `plugin/` for the ZIP uploaded to ChatGPT's plugin directory.
+  `docs/submission.md` has the steps for both.
 - `render.yaml`: one web service on Render and one Postgres.
 - `docs/netby.md`: the design, the decisions taken, what is verified and
   what is not.
@@ -80,6 +81,6 @@ people who use it.
 The license covers the code. It does not cover the Netby name, the
 netby.ai domain or the Netby logo and icons (`public/logo.svg`,
 `public/favicon.*`, `public/apple-touch-icon.png`, `public/brand/`,
-`plugin/assets/`): those may not be used for another service or in a way
+`plugin-openai/assets/`): those may not be used for another service or in a way
 that suggests it is Netby or is endorsed by it. The font in
 `public/fonts/` is under its own license, `public/fonts/OFL.txt`.

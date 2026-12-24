@@ -60,5 +60,4 @@ its own. Sign-in goes through Clerk.
 
 The plugin's files are licensed under the GNU Affero General Public
 License, version 3 only, like the rest of the repository (`LICENSE` at
-the repository root). The license does not cover the Netby name or the
-icons in `assets/`.
+the repository root). The license does not cover the Netby name or logo.

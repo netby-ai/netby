@@ -16,6 +16,9 @@ before changing `src/lib/netby/`. After a change there run
 - The privacy policy (`src/components/LegalPage.tsx`) says what is kept
   and who reads it. A new table, a new kind of data or a new reader of
   members' messages changes it in the same commit, with the date in `src/lib/site.ts`.
-- After changing `plugin/` or `src/lib/site.ts`, run `npm run plugin`.
+- After changing `plugin/`, `plugin-openai/` or `src/lib/site.ts`, run `npm run plugin`.
+  `plugin/` is the Claude plugin: no image or font in it but
+  `.claude-plugin/icon.png`, and no text in it that names an image, or
+  Anthropic's directory refuses it.
 - Netby is English only. Text a person reads is plain English: say what happens, no selling, no
   exclamation marks.
