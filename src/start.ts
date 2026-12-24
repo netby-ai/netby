@@ -1,4 +1,3 @@
-import { clerkMiddleware } from '@clerk/tanstack-react-start/server'
 import { createCsrfMiddleware, createStart } from '@tanstack/react-start'
 
 /* Nothing server-only may be imported here: this module is also served to
@@ -11,5 +10,5 @@ const csrfMiddleware = createCsrfMiddleware({
 })
 
 export const startInstance = createStart(() => ({
-  requestMiddleware: [csrfMiddleware, clerkMiddleware({ signInUrl: '/sign-in', signUpUrl: '/sign-up' })],
+  requestMiddleware: [csrfMiddleware],
 }))

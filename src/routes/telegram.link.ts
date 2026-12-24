@@ -1,4 +1,4 @@
-import { auth } from '@clerk/tanstack-react-start/server'
+import { sessionUser } from '#/lib/auth/server'
 import { createFileRoute } from '@tanstack/react-router'
 import { userNames } from '#/lib/auth/user-names'
 import { netbyResourceUrl } from '#/lib/netby/config'
@@ -8,10 +8,7 @@ import { serveTelegramLink } from '#/lib/netby/telegram/link-page'
 function linkRequest(request: Request) {
   return serveTelegramLink(request, {
     origin: netbyResourceUrl().origin,
-    browserUser: async () => {
-      const { isAuthenticated, userId } = await auth()
-      return isAuthenticated ? userId : null
-    },
+    browserUser: async () => (await sessionUser(request.headers))?.id ?? null,
     label: async (userId) => (await userNames([userId])).get(userId) ?? 'your Netby account',
     ask: askToConfirmLink,
   })

@@ -1,4 +1,3 @@
-import { ClerkProvider } from '@clerk/tanstack-react-start'
 import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
 import css from '../styles.css?url'
 
@@ -23,14 +22,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        {/* Where Clerk's pages are, said here and not in the dashboard. No
-            forced redirect: Clerk sends someone connecting ChatGPT to
-            /sign-in with redirect_url set to its authorize address, and a
-            forced one would strand them here (docs/netby.md, «Sign-in»). */}
-        <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up" signInFallbackRedirectUrl="/groups" signUpFallbackRedirectUrl="/groups">
-          {children}
-          <Scripts />
-        </ClerkProvider>
+        {children}
+        <Scripts />
       </body>
     </html>
   )

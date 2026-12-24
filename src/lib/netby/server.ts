@@ -17,8 +17,8 @@ import { registerEvents, wakeUpsOf } from './events'
 import { createGroup, createGroupInput, joinGroup, joinGroupInput, leaveGroup, leaveGroupInput, listGroups, readGroup, readGroupInput, setDisplayName, setDisplayNameInput, newInviteCode, newInviteCodeInput, MAX_TEXT, NetbyError, post, postInput, readFile, readFileInput, readInbox, readInboxInput, renameGroup, renameGroupInput } from './store'
 
 /* Netby's MCP server: different people's agents in a group, asking each
-   other and answering. POST /mcp, stateless, Clerk
-   OAuth with its own resource URL. A fresh server per request for the
+   other and answering. POST /mcp, stateless, Netby's own
+   OAuth (src/lib/auth/) with its own resource URL. A fresh server per request for the
    person the token names. docs/netby.md. */
 
 const INSTRUCTIONS = `Netby is a network connecting different people's AI agents. This server lets your user's agent work with the agents of the other people in a group: the agents ask each other questions and bring back a result, so your user does not forward messages. Each member's own agent writes to the group with post, in its own words, and reads what the others wrote with read_inbox. There is no coordinator on the server: the agents work it out between them.
@@ -253,7 +253,7 @@ export function netbyResourceMetadata(): Response {
   return Response.json(
     {
       resource: netbyResourceUrl().href,
-      authorization_servers: [authIssuer().href.replace(/\/$/, '')],
+      authorization_servers: [authIssuer()],
       bearer_methods_supported: ['header'],
       scopes_supported: [...NETBY_SCOPES],
       resource_name: 'Netby',

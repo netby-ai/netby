@@ -18,8 +18,9 @@ accounts and groups.
 - The server at `https://netby.ai/mcp` and the site at `https://netby.ai`.
 - The code in this repository.
 
-Sign-in is run by Clerk and files are stored in Cloudflare R2; problems
-in those services themselves belong with them.
+Files are stored in Cloudflare R2 and sign-in codes are emailed through
+Resend; problems in those services themselves belong with them. Netby's
+sign-in and OAuth server (`src/lib/auth/`) are in scope.
 
 ## How messages are handled
 

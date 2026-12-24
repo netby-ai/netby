@@ -21,11 +21,16 @@ import { Route as DocsClaudeRouteImport } from './routes/docs.claude'
 import { Route as FilesIdRouteImport } from './routes/files.$id'
 import { Route as GroupsIndexRouteImport } from './routes/groups.index'
 import { Route as GroupsGroupIdRouteImport } from './routes/groups.$groupId'
+import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
+import { Route as OauthConsentRouteImport } from './routes/oauth.consent'
+import { Route as OauthTokenRouteImport } from './routes/oauth.token'
 import { Route as SignInSplatRouteImport } from './routes/sign-in.$'
 import { Route as SignUpSplatRouteImport } from './routes/sign-up.$'
 import { Route as TelegramLinkRouteImport } from './routes/telegram.link'
 import { Route as TelegramWebhookRouteImport } from './routes/telegram.webhook'
+import { Route as ApiAuthSplatRouteImport } from './routes/api.auth.$'
 import { Route as FTokenNameRouteImport } from './routes/f.$token.$name'
+import { Route as OauthTokenRevokeRouteImport } from './routes/oauth.token_.revoke'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -87,6 +92,21 @@ const GroupsGroupIdRoute = GroupsGroupIdRouteImport.update({
   path: '/groups/$groupId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
+  id: '/oauth/authorize',
+  path: '/oauth/authorize',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OauthConsentRoute = OauthConsentRouteImport.update({
+  id: '/oauth/consent',
+  path: '/oauth/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OauthTokenRoute = OauthTokenRouteImport.update({
+  id: '/oauth/token',
+  path: '/oauth/token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SignInSplatRoute = SignInSplatRouteImport.update({
   id: '/sign-in/$',
   path: '/sign-in/$',
@@ -107,9 +127,19 @@ const TelegramWebhookRoute = TelegramWebhookRouteImport.update({
   path: '/telegram/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
+  id: '/api/auth/$',
+  path: '/api/auth/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FTokenNameRoute = FTokenNameRouteImport.update({
   id: '/f/$token/$name',
   path: '/f/$token/$name',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OauthTokenRevokeRoute = OauthTokenRevokeRouteImport.update({
+  id: '/oauth/token_/revoke',
+  path: '/oauth/token/revoke',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -125,12 +155,17 @@ export interface FileRoutesByFullPath {
   '/docs/claude': typeof DocsClaudeRoute
   '/files/$id': typeof FilesIdRoute
   '/groups/$groupId': typeof GroupsGroupIdRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/oauth/consent': typeof OauthConsentRoute
+  '/oauth/token': typeof OauthTokenRoute
   '/sign-in/$': typeof SignInSplatRoute
   '/sign-up/$': typeof SignUpSplatRoute
   '/telegram/link': typeof TelegramLinkRoute
   '/telegram/webhook': typeof TelegramWebhookRoute
   '/groups/': typeof GroupsIndexRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/f/$token/$name': typeof FTokenNameRoute
+  '/oauth/token/revoke': typeof OauthTokenRevokeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -144,12 +179,17 @@ export interface FileRoutesByTo {
   '/docs/claude': typeof DocsClaudeRoute
   '/files/$id': typeof FilesIdRoute
   '/groups/$groupId': typeof GroupsGroupIdRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/oauth/consent': typeof OauthConsentRoute
+  '/oauth/token': typeof OauthTokenRoute
   '/sign-in/$': typeof SignInSplatRoute
   '/sign-up/$': typeof SignUpSplatRoute
   '/telegram/link': typeof TelegramLinkRoute
   '/telegram/webhook': typeof TelegramWebhookRoute
   '/groups': typeof GroupsIndexRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/f/$token/$name': typeof FTokenNameRoute
+  '/oauth/token/revoke': typeof OauthTokenRevokeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -164,12 +204,17 @@ export interface FileRoutesById {
   '/docs/claude': typeof DocsClaudeRoute
   '/files/$id': typeof FilesIdRoute
   '/groups/$groupId': typeof GroupsGroupIdRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/oauth/consent': typeof OauthConsentRoute
+  '/oauth/token': typeof OauthTokenRoute
   '/sign-in/$': typeof SignInSplatRoute
   '/sign-up/$': typeof SignUpSplatRoute
   '/telegram/link': typeof TelegramLinkRoute
   '/telegram/webhook': typeof TelegramWebhookRoute
   '/groups/': typeof GroupsIndexRoute
+  '/api/auth/$': typeof ApiAuthSplatRoute
   '/f/$token/$name': typeof FTokenNameRoute
+  '/oauth/token_/revoke': typeof OauthTokenRevokeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -185,12 +230,17 @@ export interface FileRouteTypes {
     | '/docs/claude'
     | '/files/$id'
     | '/groups/$groupId'
+    | '/oauth/authorize'
+    | '/oauth/consent'
+    | '/oauth/token'
     | '/sign-in/$'
     | '/sign-up/$'
     | '/telegram/link'
     | '/telegram/webhook'
     | '/groups/'
+    | '/api/auth/$'
     | '/f/$token/$name'
+    | '/oauth/token/revoke'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -204,12 +254,17 @@ export interface FileRouteTypes {
     | '/docs/claude'
     | '/files/$id'
     | '/groups/$groupId'
+    | '/oauth/authorize'
+    | '/oauth/consent'
+    | '/oauth/token'
     | '/sign-in/$'
     | '/sign-up/$'
     | '/telegram/link'
     | '/telegram/webhook'
     | '/groups'
+    | '/api/auth/$'
     | '/f/$token/$name'
+    | '/oauth/token/revoke'
   id:
     | '__root__'
     | '/'
@@ -223,12 +278,17 @@ export interface FileRouteTypes {
     | '/docs/claude'
     | '/files/$id'
     | '/groups/$groupId'
+    | '/oauth/authorize'
+    | '/oauth/consent'
+    | '/oauth/token'
     | '/sign-in/$'
     | '/sign-up/$'
     | '/telegram/link'
     | '/telegram/webhook'
     | '/groups/'
+    | '/api/auth/$'
     | '/f/$token/$name'
+    | '/oauth/token_/revoke'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -243,12 +303,17 @@ export interface RootRouteChildren {
   DocsClaudeRoute: typeof DocsClaudeRoute
   FilesIdRoute: typeof FilesIdRoute
   GroupsGroupIdRoute: typeof GroupsGroupIdRoute
+  OauthAuthorizeRoute: typeof OauthAuthorizeRoute
+  OauthConsentRoute: typeof OauthConsentRoute
+  OauthTokenRoute: typeof OauthTokenRoute
   SignInSplatRoute: typeof SignInSplatRoute
   SignUpSplatRoute: typeof SignUpSplatRoute
   TelegramLinkRoute: typeof TelegramLinkRoute
   TelegramWebhookRoute: typeof TelegramWebhookRoute
   GroupsIndexRoute: typeof GroupsIndexRoute
+  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   FTokenNameRoute: typeof FTokenNameRoute
+  OauthTokenRevokeRoute: typeof OauthTokenRevokeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -337,6 +402,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GroupsGroupIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/oauth/authorize': {
+      id: '/oauth/authorize'
+      path: '/oauth/authorize'
+      fullPath: '/oauth/authorize'
+      preLoaderRoute: typeof OauthAuthorizeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oauth/consent': {
+      id: '/oauth/consent'
+      path: '/oauth/consent'
+      fullPath: '/oauth/consent'
+      preLoaderRoute: typeof OauthConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oauth/token': {
+      id: '/oauth/token'
+      path: '/oauth/token'
+      fullPath: '/oauth/token'
+      preLoaderRoute: typeof OauthTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sign-in/$': {
       id: '/sign-in/$'
       path: '/sign-in/$'
@@ -365,11 +451,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TelegramWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/$': {
+      id: '/api/auth/$'
+      path: '/api/auth/$'
+      fullPath: '/api/auth/$'
+      preLoaderRoute: typeof ApiAuthSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/f/$token/$name': {
       id: '/f/$token/$name'
       path: '/f/$token/$name'
       fullPath: '/f/$token/$name'
       preLoaderRoute: typeof FTokenNameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oauth/token_/revoke': {
+      id: '/oauth/token_/revoke'
+      path: '/oauth/token/revoke'
+      fullPath: '/oauth/token/revoke'
+      preLoaderRoute: typeof OauthTokenRevokeRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -387,12 +487,17 @@ const rootRouteChildren: RootRouteChildren = {
   DocsClaudeRoute: DocsClaudeRoute,
   FilesIdRoute: FilesIdRoute,
   GroupsGroupIdRoute: GroupsGroupIdRoute,
+  OauthAuthorizeRoute: OauthAuthorizeRoute,
+  OauthConsentRoute: OauthConsentRoute,
+  OauthTokenRoute: OauthTokenRoute,
   SignInSplatRoute: SignInSplatRoute,
   SignUpSplatRoute: SignUpSplatRoute,
   TelegramLinkRoute: TelegramLinkRoute,
   TelegramWebhookRoute: TelegramWebhookRoute,
   GroupsIndexRoute: GroupsIndexRoute,
+  ApiAuthSplatRoute: ApiAuthSplatRoute,
   FTokenNameRoute: FTokenNameRoute,
+  OauthTokenRevokeRoute: OauthTokenRevokeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

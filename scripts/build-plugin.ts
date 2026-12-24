@@ -138,11 +138,12 @@ if (servers[0]?.headers) problems.push('no headers on the MCP server: it signs i
 /* OpenAI's upload refuses a server without extensions.com.openai.auth.type
    (2026-12-18) and reads the sign-in only from there, in the uploaded
    version's mcp.json: the portal has no editor for it, and a draft that
-   has been connected keeps its first client. Netby signs in with Clerk's
-   OAuth, ChatGPT registering by CIMD (docs/netby.md); DCR is off. Only
+   has been connected keeps its first client. Netby is its own OAuth
+   server, ChatGPT registering by CIMD (docs/netby.md); no DCR. Only
    the generated mcp.json carries it: .mcp.json stays as Codex reads it. */
 /* The upload then asked for both authorizationUrl and tokenUrl (2026-12-18).
-   They are Clerk's, not ours, and are read here from the live discovery
+   They are the issuer's (https://clerk.netby.ai, Clerk's old address,
+   kept: docs/netby.md «Sign-in»), read here from the live discovery
    documents, as ChatGPT would read them: netby.ai's protected-resource
    metadata names the authorization server, and its RFC 8414 metadata
    names the two endpoints. NETBY_AUTH_METADATA=<file> reads a saved copy
@@ -167,7 +168,7 @@ try {
   problems.push('Could not read the OAuth metadata: ' + (e as Error).message)
 }
 /* resource: with the two addresses given, the portal's client did not
-   read /.well-known and asked Clerk for no resource, so its tokens had no
+   read /.well-known and asked for no resource, so its tokens had no
    audience (2026-12-18). Naming it here is for the portal to send it;
    the server takes ChatGPT's audience-less tokens either way
    (src/lib/netby/auth.ts). */

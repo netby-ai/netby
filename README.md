@@ -16,12 +16,14 @@ and the code is `src/lib/netby/content.ts`.
 ## What is where
 
 - `src/lib/netby/`: the MCP server, its tools and events, the webhook
-  outbox and retries, sign-in through Clerk.
+  outbox and retries.
+- `src/lib/auth/`: Netby's own sign-in and OAuth authorization server
+  (Better Auth, in the same database).
 - `src/routes/`: `/mcp`, the OAuth metadata under `/.well-known/`, the
   front page, `/privacy`, `/terms` and `/support`,
   `/files/<id>` (a file's download link), `/admin` (staff only:
-  `{ "staff": true }` in a user's private metadata in Clerk; it never
-  shows what anyone wrote), `/api/health`.
+  `auth_users.staff`, set by hand in the database; it never shows what
+  anyone wrote), `/api/health`.
 - `plugin/`: the Claude plugin for Anthropic's directory (manifest,
   README, the connector, the Netby skill and its icon).
   `plugin-openai/`: the Codex manifest and icons that `npm run plugin`
@@ -33,12 +35,13 @@ and the code is `src/lib/netby/content.ts`.
 
 ## Running it
 
-You need Node 22, npm 10, Postgres, and a Clerk application (Clerk signs
-people in and is the OAuth server for `/mcp`).
+You need Node 22, npm 10 and Postgres. Netby signs people in and is the
+OAuth server for `/mcp` itself; Google's sign-in and emailed codes need
+their keys (`.env.example`), a password works without them.
 
 ```sh
 npm install
-cp .env.example .env.local   # fill in DATABASE_URL, the Clerk keys and SEAL_KEY
+cp .env.example .env.local   # fill in DATABASE_URL, SEAL_KEY and AUTH_BASE_URL
 npm run db:migrate
 npm run dev                  # http://localhost:3000
 ```

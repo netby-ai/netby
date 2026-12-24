@@ -1,9 +1,9 @@
 # Brand images
 
 Rendered from `public/logo.svg` and `public/favicon.svg` (Chromium,
-transparent background). Uploaded by hand to Clerk → Customization →
-Branding for the sign-in at accounts.netby.ai; nothing in the app links
-to them.
+transparent background). They were uploaded by hand to Clerk's branding
+for its sign-in pages, used until Netby ran its own sign-in (December
+2026); nothing in the app links to them.
 
 | File | Size | For |
 | --- | --- | --- |
