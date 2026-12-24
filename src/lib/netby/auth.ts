@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { clerkClient } from '@clerk/tanstack-react-start/server'
 import { OAuthError, OAuthErrorCode, type AuthInfo, type OAuthTokenVerifier } from '@modelcontextprotocol/server'
+import { noteApp } from './apps'
 import { netbyResourceUrl } from './config'
 
 /* Who is calling /mcp: a Clerk user, from an OAuth access token whose
@@ -62,6 +63,8 @@ async function verifyWithClerk(token: string): Promise<AuthInfo> {
   }
   /* Once per token a minute: who connected, with which client. */
   console.log('netby auth: accepted', JSON.stringify({ client: t.clientId, aud: t.aud ?? null, scopes: t.scopes ?? [] }))
+  /* Which apps the person uses, for My agents (apps.ts). */
+  await noteApp(t.subject, t.clientId)
   return {
     token,
     clientId: t.clientId,

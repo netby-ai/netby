@@ -111,9 +111,10 @@ export function openFile(bytes: Uint8Array, sealed: boolean): Buffer {
    With none of these (an agent that reads only when asked), the first
    read by any app counts, as before. A row read before reads were kept per
    app (inbox.read_at) counts as read. Its time is the last read. What
-   nobody fetches is deleted after 30 days in any case (forgetExpired). */
+   nobody fetches is deleted after 30 days in any case (forgetExpired).
+   My agents has its own rule, READ_BY_OWN_APPS below. */
 const LIVE = sql`s.user_id = i.user_id and s.refresh_before > now()`
-const READ_AT = sql`coalesce(i.read_at, (
+const READ_BY_OTHERS = sql`coalesce(i.read_at, (
   select case
     when exists (
       select 1 from subscriptions s where ${LIVE} and s.client_id is not null
@@ -127,6 +128,30 @@ const READ_AT = sql`coalesce(i.read_at, (
       then null
     else (select max(r.read_at) from inbox_reads r where r.seq = i.seq)
   end))`
+
+/* In My agents (store.ts) the reader is the writer's own other apps, so
+   the row waits for every app the person used in the last 30 days
+   (`apps`, written as tokens are accepted), each app with a live
+   subscription, and Telegram when they have it. The app that wrote it
+   has it already: its read is marked when it is posted. An app that only
+   reads when asked counts here too, since it is the point of the space
+   that Claude sees what dots or Telegram put there. */
+const READ_BY_OWN_APPS = sql`(
+  select case
+    when exists (
+      select 1 from apps a where a.user_id = i.user_id and a.last_seen_at > now() - ${`${KEEP_DAYS} days`}::interval
+        and not exists (select 1 from inbox_reads r where r.seq = i.seq and r.client_id = a.client_id))
+      then null
+    when exists (
+      select 1 from subscriptions s where ${LIVE} and s.client_id is not null
+        and not exists (select 1 from inbox_reads r where r.seq = i.seq and r.client_id = s.client_id))
+      then null
+    when exists (select 1 from telegram_accounts t where t.user_id = i.user_id)
+      and not exists (select 1 from inbox_reads r where r.seq = i.seq and r.client_id = ${TELEGRAM_CLIENT})
+      then null
+    else (select max(r.read_at) from inbox_reads r where r.seq = i.seq)
+  end)`
+const READ_AT = sql`(case when exists (select 1 from groups g where g.id = i.group_id and g.personal_of is not null) then ${READ_BY_OWN_APPS} else ${READ_BY_OTHERS} end)`
 const KINDS = sql.join(CONTENT_KINDS.map((k) => sql`${k}`), sql`, `)
 
 /* Deletes the content of posts every recipient has read: all of them, or

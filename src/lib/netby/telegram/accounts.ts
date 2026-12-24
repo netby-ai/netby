@@ -118,8 +118,9 @@ export async function mergeAccount(from: string, to: string, more?: (tx: Tx) => 
       await tx.delete(netbyMembers).where(and(eq(netbyMembers.userId, from), inArray(netbyMembers.groupId, shared)))
     }
     await tx.update(netbyPosts).set({ authorId: to }).where(eq(netbyPosts.authorId, from))
-    /* What `from` wrote was in `to`'s inbox: one's own posts never are. */
-    await tx.execute(sql`delete from inbox i using posts p where i.post_id = p.id and i.user_id = ${to} and p.author_id = ${to}`)
+    /* What `from` wrote was in `to`'s inbox: one's own posts never are,
+       but in My agents, where they are the point (store.ts). */
+    await tx.execute(sql`delete from inbox i using posts p, groups g where i.post_id = p.id and g.id = p.group_id and g.personal_of is null and i.user_id = ${to} and p.author_id = ${to}`)
     await tx.update(netbyMembers).set({ userId: to }).where(eq(netbyMembers.userId, from))
     await tx.update(netbyInbox).set({ userId: to }).where(eq(netbyInbox.userId, from))
     await tx.update(netbyFiles).set({ uploaderId: to }).where(eq(netbyFiles.uploaderId, from))

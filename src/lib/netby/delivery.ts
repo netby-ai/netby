@@ -1,6 +1,6 @@
 import { and, eq, gt, inArray, isNotNull, lt, sql } from 'drizzle-orm'
 import { db } from '#/db'
-import { netbyDeliveries, netbyInbox, netbySubscriptions } from '#/db/schema'
+import { netbyDeliveries, netbyInbox, netbyPosts, netbySubscriptions } from '#/db/schema'
 import { open } from '#/lib/seal'
 import { sealKey } from './config'
 import { sweepContent } from './content'
@@ -35,7 +35,7 @@ export function decodeCursor(cursor: unknown): number | null {
   return m ? Number(m[1]) : null
 }
 
-type LiveSub = { id: string; userId: string; url: string; arguments: unknown; refreshBefore: Date }
+type LiveSub = { id: string; userId: string; url: string; arguments: unknown; refreshBefore: Date; clientId?: string | null }
 
 const hasGroupId = (args: unknown) => !!(args as { groupId?: string } | null)?.groupId
 
@@ -66,12 +66,25 @@ export async function enqueueForInbox(rows: Array<InboxRow>): Promise<void> {
   const users = [...new Set(rows.map((r) => r.userId))]
   const subs = oneSubscriptionPerUrl(
     await db
-      .select({ id: netbySubscriptions.id, userId: netbySubscriptions.userId, url: netbySubscriptions.url, arguments: netbySubscriptions.arguments, refreshBefore: netbySubscriptions.refreshBefore })
+      .select({ id: netbySubscriptions.id, userId: netbySubscriptions.userId, url: netbySubscriptions.url, arguments: netbySubscriptions.arguments, refreshBefore: netbySubscriptions.refreshBefore, clientId: netbySubscriptions.clientId })
       .from(netbySubscriptions)
       .where(and(inArray(netbySubscriptions.userId, users), gt(netbySubscriptions.refreshBefore, new Date()))),
   )
+  /* A row that is the person's own post (My agents, store.ts) does not
+     wake the app that wrote it. */
+  const own = new Map(
+    (
+      await db
+        .select({ seq: netbyInbox.seq, clientId: netbyPosts.clientId })
+        .from(netbyInbox)
+        .innerJoin(netbyPosts, eq(netbyPosts.id, netbyInbox.postId))
+        .where(and(inArray(netbyInbox.seq, rows.map((r) => r.seq)), eq(netbyPosts.authorId, netbyInbox.userId)))
+    ).map((r) => [r.seq, r.clientId]),
+  )
   const values = rows.flatMap((r) =>
-    subs.filter((s) => s.userId === r.userId).map((s) => ({ subscriptionId: s.id, webhookId: newWebhookId(), seq: r.seq })),
+    subs
+      .filter((s) => s.userId === r.userId && !(own.has(r.seq) && own.get(r.seq) != null && own.get(r.seq) === s.clientId))
+      .map((s) => ({ subscriptionId: s.id, webhookId: newWebhookId(), seq: r.seq })),
   )
   if (!values.length) return
   await db.insert(netbyDeliveries).values(values)

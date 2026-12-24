@@ -21,6 +21,11 @@ export const netbyGroups = pgTable('groups', {
   inviteCode: text('invite_code').notNull().unique(),
   title: text().notNull(),
   createdBy: text('created_by').notNull(),
+  /* Set on a person's "My agents" space: the group only they are in,
+     where their own apps (dots, Claude, Telegram...) write to each other
+     (store.ts, docs/netby.md «My agents»). One per account. Its invite
+     code lets nobody in. */
+  personalOf: text('personal_of').unique(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
@@ -66,6 +71,11 @@ export const netbyPosts = pgTable(
        Null for what an agent wrote. Agents are shown it, so they can tell
        a person's own words from another agent's. */
     via: text().$type<'telegram'>(),
+    /* The app that wrote it, for a message: the OAuth client of the token
+       (an agent) or 'telegram'. Shown only in My agents, where all the
+       writers are the same person and the app is what tells them apart;
+       never to other members. Null before 2026-12-24. */
+    clientId: text('client_id'),
     /* When the last member it was for read it; null while someone has not. */
     deliveredAt: timestamp('delivered_at', { withTimezone: true }),
     /* When the content was deleted: once delivered, or 30 days after it was sent. */
@@ -112,6 +122,22 @@ export const netbyInboxReads = pgTable(
     readAt: timestamp('read_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.seq, t.clientId] })],
+)
+
+/* Which apps a person has connected to Netby (the OAuth client of the
+   token), and when each last called it: written when a token is first
+   accepted, about once a minute while an app is in use (auth.ts). A
+   message in My agents waits for every app used in the last 30 days.
+   Ids and times only. */
+export const netbyApps = pgTable(
+  'apps',
+  {
+    userId: text('user_id').notNull(),
+    clientId: text('client_id').notNull(),
+    firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).defaultNow().notNull(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.clientId] })],
 )
 
 /* A webhook subscription (events/subscribe). The id is derived from the
