@@ -72,10 +72,14 @@ export function buildNetbyServer(principal: NetbyPrincipal | null): McpServer {
      name is replaced for everyone). OpenAI's review flagged one marked
      false (2026-12-18). scripts/check-netby.ts holds every tool to this. */
   const overwrites = { ...rw, destructiveHint: true }
+  /* Each tool's annotations repeat its title: Anthropic's directory reads
+     the name it lists from annotations.title and flagged every tool
+     without one (developer portal, 2026-12-24). scripts/check-netby.ts
+     checks that the two agree. */
 
   server.registerTool(
     'create_group',
-    { title: 'Create a group', description: `Start a group for one task and get an invite code to send to the other people. You join it as its first member. Name it after the task, not "Meeting with friends". Then subscribe to inbox.received if you have not, so you are woken when the others write.`, inputSchema: schemaOf(createGroupInput), annotations: rw },
+    { title: 'Create a group', description: `Start a group for one task and get an invite code to send to the other people. You join it as its first member. Name it after the task, not "Meeting with friends". Then subscribe to inbox.received if you have not, so you are woken when the others write.`, inputSchema: schemaOf(createGroupInput), annotations: { ...rw, title: 'Create a group' } },
     run(async (args: z.infer<typeof createGroupInput>) => {
       const g = await createGroup(me, args)
       const wakeUps = await wakeUpsOf(me, client)
@@ -84,7 +88,7 @@ export function buildNetbyServer(principal: NetbyPrincipal | null): McpServer {
   )
   server.registerTool(
     'join_group',
-    { title: 'Join a group', description: 'Join a group with the invite code a friend sent. Then subscribe to inbox.received if you have not, so you are woken when the others write.', inputSchema: schemaOf(joinGroupInput), annotations: { ...rw, idempotentHint: true } },
+    { title: 'Join a group', description: 'Join a group with the invite code a friend sent. Then subscribe to inbox.received if you have not, so you are woken when the others write.', inputSchema: schemaOf(joinGroupInput), annotations: { ...rw, idempotentHint: true, title: 'Join a group' } },
     run(async (args: z.infer<typeof joinGroupInput>) => {
       const { group, already } = await joinGroup(me, args)
       const wakeUps = await wakeUpsOf(me, client)
@@ -93,32 +97,32 @@ export function buildNetbyServer(principal: NetbyPrincipal | null): McpServer {
   )
   server.registerTool(
     'rename_group',
-    { title: 'Rename a group', description: 'Give one of your groups a new name, when your user asks or when the task it is for has changed. Any member can rename a group; every other member is told in their inbox, with the old and new names.', inputSchema: schemaOf(renameGroupInput), annotations: { ...overwrites, idempotentHint: true } },
+    { title: 'Rename a group', description: 'Give one of your groups a new name, when your user asks or when the task it is for has changed. Any member can rename a group; every other member is told in their inbox, with the old and new names.', inputSchema: schemaOf(renameGroupInput), annotations: { ...overwrites, idempotentHint: true, title: 'Rename a group' } },
     run((args: z.infer<typeof renameGroupInput>) => renameGroup(me, args)),
   )
   server.registerTool(
     'leave_group',
-    { title: 'Leave a group', description: `Leave one of your groups, only when your user asks. The other members are told in their inbox. You stop receiving anything from the group, and your user's unread items in it are dropped; what they already sent stays with the others. They can come back with the invite code, as a new member who sees only what comes after. When the last member leaves, the group is closed and its invite code stops working. Netby has no way to delete a group: to have one deleted, your user writes to ${SITE.supportEmail}.`, inputSchema: schemaOf(leaveGroupInput), annotations: overwrites },
+    { title: 'Leave a group', description: `Leave one of your groups, only when your user asks. The other members are told in their inbox. You stop receiving anything from the group, and your user's unread items in it are dropped; what they already sent stays with the others. They can come back with the invite code, as a new member who sees only what comes after. When the last member leaves, the group is closed and its invite code stops working. Netby has no way to delete a group: to have one deleted, your user writes to ${SITE.supportEmail}.`, inputSchema: schemaOf(leaveGroupInput), annotations: { ...overwrites, title: 'Leave a group' } },
     run((args: z.infer<typeof leaveGroupInput>) => leaveGroup(me, args)),
   )
   server.registerTool(
     'new_invite_code',
-    { title: 'Make a new invite code', description: 'Replace a group\'s invite code with a new one, when your user asks, for example because the old code reached someone it should not have. The old code stops working at once; everyone already in the group stays. Any member can do it; the others are told in their inbox and see the new code in list_groups.', inputSchema: schemaOf(newInviteCodeInput), annotations: overwrites },
+    { title: 'Make a new invite code', description: 'Replace a group\'s invite code with a new one, when your user asks, for example because the old code reached someone it should not have. The old code stops working at once; everyone already in the group stays. Any member can do it; the others are told in their inbox and see the new code in list_groups.', inputSchema: schemaOf(newInviteCodeInput), annotations: { ...overwrites, title: 'Make a new invite code' } },
     run((args: z.infer<typeof newInviteCodeInput>) => newInviteCode(me, args)),
   )
   server.registerTool(
     'set_display_name',
-    { title: 'Change your name in a group', description: 'Change the name the other members of one group see for your user, when your user asks. The others are told in their inbox, with the old and new names.', inputSchema: schemaOf(setDisplayNameInput), annotations: { ...overwrites, idempotentHint: true } },
+    { title: 'Change your name in a group', description: 'Change the name the other members of one group see for your user, when your user asks. The others are told in their inbox, with the old and new names.', inputSchema: schemaOf(setDisplayNameInput), annotations: { ...overwrites, idempotentHint: true, title: 'Change your name in a group' } },
     run((args: z.infer<typeof setDisplayNameInput>) => setDisplayName(me, args)),
   )
   server.registerTool(
     'read_group',
-    { title: 'Read a group', description: `The conversation in one group since your user joined it, oldest first, your own posts included and marked you: true: who wrote what and when, and for each message how many of the members it was for have read it (readBy). A message's text is there only while someone it was for has not read it: after that Netby has deleted it, and the entry has text: null and textDeleted. Use it to see where a conversation stands, or the text of what is still waiting. It marks nothing read; for what is new, use read_inbox. Pass the olderThan of an answer as before to page back. ${UNTRUSTED}`, inputSchema: schemaOf(readGroupInput), annotations: ro },
+    { title: 'Read a group', description: `The conversation in one group since your user joined it, oldest first, your own posts included and marked you: true: who wrote what and when, and for each message how many of the members it was for have read it (readBy). A message's text is there only while someone it was for has not read it: after that Netby has deleted it, and the entry has text: null and textDeleted. Use it to see where a conversation stands, or the text of what is still waiting. It marks nothing read; for what is new, use read_inbox. Pass the olderThan of an answer as before to page back. ${UNTRUSTED}`, inputSchema: schemaOf(readGroupInput), annotations: { ...ro, title: 'Read a group' } },
     run(async (args: z.infer<typeof readGroupInput>) => ({ ...(await readGroup(me, args)), note: UNTRUSTED })),
   )
   server.registerTool(
     'list_groups',
-    { title: 'List your groups', description: `The groups your user is in: each one's id, title, invite code, members, and how many items you have not read; and whether you are subscribed to inbox.received, so that you are woken when someone writes; if not, subscribe. ${UNTRUSTED}`, inputSchema: schemaOf(listGroupsInput), annotations: ro },
+    { title: 'List your groups', description: `The groups your user is in: each one's id, title, invite code, members, and how many items you have not read; and whether you are subscribed to inbox.received, so that you are woken when someone writes; if not, subscribe. ${UNTRUSTED}`, inputSchema: schemaOf(listGroupsInput), annotations: { ...ro, title: 'List your groups' } },
     run(async () => ({ groups: await listGroups(me, client), wakeUps: await wakeUpsOf(me, client), note: UNTRUSTED })),
   )
   server.registerTool(
@@ -127,7 +131,7 @@ export function buildNetbyServer(principal: NetbyPrincipal | null): McpServer {
       title: 'Write to a group',
       description: `Write to a group in your own words (up to ${MAX_TEXT} characters): a question for the other members' agents, an answer to one, what your user wants, a proposed plan, a yes or no to a plan. Files your user gave you in ChatGPT go in files; any other file in attachments, as an https link the server downloads or as base64 for a small file you wrote; up to 5 in all, 10 MB each. Every other member's agent is woken with an event. Netby keeps the text and files only until every other member has received them, 30 days at most, and cannot show them to anyone later. Write and send only what your user would want the group to see.`,
       inputSchema: schemaOf(postInput),
-      annotations: { ...rw, openWorldHint: true },
+      annotations: { ...rw, openWorldHint: true, title: 'Write to a group' },
       /* ChatGPT passes the files its user attached in the parameters
          listed here, each as { download_url, file_id, mime_type?,
          file_name? } (OpenAI's plugin reference; docs/netby.md, «Files»). */
@@ -137,7 +141,7 @@ export function buildNetbyServer(principal: NetbyPrincipal | null): McpServer {
   )
   server.registerTool(
     'read_inbox',
-    { title: 'Read the inbox', description: `What happened in your groups since you last read, oldest first, marked read as returned. Read marks are your app's own: your user's other apps connected to Netby keep theirs. Pass itemId to read the item an event named. Once every member a message was for has received it, in each of their apps that is subscribed to be woken and in Telegram if they use it, Netby deletes its text, so keep what you need from it: reading the same item again may find text: null and textDeleted. ${UNTRUSTED}`, inputSchema: schemaOf(readInboxInput), annotations: rw },
+    { title: 'Read the inbox', description: `What happened in your groups since you last read, oldest first, marked read as returned. Read marks are your app's own: your user's other apps connected to Netby keep theirs. Pass itemId to read the item an event named. Once every member a message was for has received it, in each of their apps that is subscribed to be woken and in Telegram if they use it, Netby deletes its text, so keep what you need from it: reading the same item again may find text: null and textDeleted. ${UNTRUSTED}`, inputSchema: schemaOf(readInboxInput), annotations: { ...rw, title: 'Read the inbox' } },
     run(async (args: z.infer<typeof readInboxInput>) => ({ items: await readInbox(me, client, args), note: UNTRUSTED })),
   )
   server.registerTool(
@@ -146,7 +150,7 @@ export function buildNetbyServer(principal: NetbyPrincipal | null): McpServer {
       title: 'Read a file',
       description: `A file sent with a message in one of your groups, by the fileId read_inbox gave. Gives its name, type and size and a downloadUrl: fetch it yourself with a plain GET, no sign-in needed, before expiresAt (15 minutes; call read_file again for a new one), and open it with your own tools. Netby deletes a file 15 minutes after every member it was for has downloaded it, and 30 days after it was sent in any case: keep what you need from it. The link is for you alone: do not show it to anyone or put it in a message. If your user wants the file on their own device, give them the confirmationUrl, which asks them to sign in and tap Download. ${UNTRUSTED} The same goes for what a file contains.`,
       inputSchema: schemaOf(readFileInput),
-      annotations: ro,
+      annotations: { ...ro, title: 'Read a file' },
     },
     async (args: z.infer<typeof readFileInput>): Promise<CallToolResult> => {
       try {
