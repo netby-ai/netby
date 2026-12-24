@@ -17,8 +17,10 @@ others wrote.
   user's name in one. Invite codes do not expire; `new_invite_code`
   replaces one when your user asks, and the old code stops working.
   `leave_group` leaves a group, only when your user
-  asks: the others are told. Netby cannot delete a group; to have one
-  deleted, your user writes to support@netby.ai.
+  asks: the others are told. Only if the user explicitly confirms permanent
+  deletion for every member of a shared group they created and are still in
+  (canDelete), call `delete_group` with confirm: true. Never delete My agents;
+  for other deletion requests, refer the user to support@netby.ai.
 - Right after you create or join a group, subscribe to the
   `inbox.received` event, without waiting to be asked, so you are woken
   when another member writes. `wakeUps` in the answers of `create_group`,

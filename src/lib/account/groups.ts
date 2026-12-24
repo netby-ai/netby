@@ -1,6 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
-import { NetbyError, listGroups, readGroup } from '#/lib/netby/store'
+import { NetbyError, deleteGroup, listGroups, readGroup } from '#/lib/netby/store'
 /* Types from store.ts through `import type` only. A `typeof readGroup` on
    the value import kept the import after the build removed the handlers
    from the browser's copy of this file, and the page got the database
@@ -12,9 +12,9 @@ import { requireUser } from './signed-in'
 /* The server functions behind /groups: the signed-in person's own groups
    and the conversation in one of them, as their assistant reads it
    (read_group). Only groups the person is a member of: listGroups is
-   keyed by their id, and readGroup refuses anyone else. Read only. */
+   keyed by their id, and readGroup refuses anyone else. Deletion checks the creator on the server. */
 
-export type MyGroup = { groupId: string; title: string; inviteCode: string | null; myAgents?: true; members: Array<{ name: string; you: boolean }> }
+export type MyGroup = { groupId: string; title: string; inviteCode: string | null; myAgents?: true; canDelete: boolean; members: Array<{ name: string; you: boolean }> }
 
 export const myGroups = createServerFn().handler(async (): Promise<Array<MyGroup>> => {
   const userId = await requireUser('/groups')
@@ -39,7 +39,7 @@ export const myTelegram = createServerFn().handler(async (): Promise<MyTelegram>
 export type GroupItem =
   | { kind: 'message'; at: string; you: boolean; from: string; byHand?: boolean; text: string | null; gone?: string; files: Array<{ fileId: string; name: string | null; size: number }> }
   | { kind: 'event'; at: string; text: string }
-export type GroupPage = { found: true; title: string; you: string; items: Array<GroupItem>; olderThan: string | null } | { found: false }
+export type GroupPage = { found: true; title: string; you: string; canDelete: boolean; items: Array<GroupItem>; olderThan: string | null } | { found: false }
 
 type Raw = Awaited<ReturnType<typeof ReadGroup>>['items'][number]
 
@@ -77,9 +77,23 @@ export const myGroup = createServerFn()
     const userId = await requireUser(`/groups/${data.groupId}`)
     try {
       const page = await readGroup(userId, { ...data, limit: 50 })
-      return { found: true, title: page.title ?? '', you: page.you, items: page.items.map(itemOf), olderThan: page.olderThan }
+      return { found: true, title: page.title ?? '', you: page.you, canDelete: page.canDelete, items: page.items.map(itemOf), olderThan: page.olderThan }
     } catch (e) {
       if (e instanceof NetbyError) return { found: false }
+      throw e
+    }
+  })
+
+/* POST-only server function; auth and ownership are checked again at deletion. */
+export const deleteMyGroup = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => z.object({ groupId: z.uuid(), confirm: z.literal(true) }).parse(input))
+  .handler(async ({ data }): Promise<{ deleted: boolean; error?: string }> => {
+    const userId = await requireUser(`/groups/${data.groupId}`)
+    try {
+      await deleteGroup(userId, data)
+      return { deleted: true }
+    } catch (e) {
+      if (e instanceof NetbyError) return { deleted: false, error: e.message }
       throw e
     }
   })

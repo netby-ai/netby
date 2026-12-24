@@ -2,7 +2,7 @@ import { createHash, randomInt } from 'node:crypto'
 import { and, asc, desc, eq, gt, gte, inArray, isNull, notExists, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '#/db'
-import { netbyDeliveries, netbyFiles, netbyGroups, netbyInbox, netbyInboxReads, netbyMembers, netbyPosts, netbySubscriptions } from '#/db/schema'
+import { netbyDeliveries, netbyFiles, netbyGroupPurges, netbyGroups, netbyInbox, netbyInboxReads, netbyMembers, netbyPosts, netbySubscriptions } from '#/db/schema'
 import { appName } from './apps'
 import { contentOf, forgetDelivered, GONE_NOTE, sealContent, sealName, textSize } from './content'
 import { enqueueForInbox } from './delivery'
@@ -66,6 +66,11 @@ export const newInviteCodeInput = z.object({
 
 export const leaveGroupInput = z.object({
   groupId: z.uuid().describe('The groupId of the group to leave, from list_groups'),
+})
+
+export const deleteGroupInput = z.object({
+  groupId: z.uuid().describe('The groupId of the group your user created, from list_groups'),
+  confirm: z.literal(true).describe('True only when your user explicitly confirms permanent deletion for every member'),
 })
 
 export const joinGroupInput = z.object({
@@ -266,7 +271,7 @@ export async function joinGroup(userId: string, args: z.infer<typeof joinGroupIn
    come back with the invite code as a new member, who sees only what comes
    after. When the last member leaves, the group is closed, not deleted:
    it stays as it was, and its invite code no longer lets anyone in, since
-   codes do not expire. A group is deleted only by support, on request. */
+   codes do not expire. The group creator can delete it while a member. */
 export async function leaveGroup(userId: string, args: z.infer<typeof leaveGroupInput>, ctx: PostContext = {}) {
   return inTransaction(async (tx, inbox) => {
     const me = await requireMember(tx, userId, args.groupId)
@@ -292,8 +297,30 @@ export async function leaveGroup(userId: string, args: z.infer<typeof leaveGroup
   })
 }
 
+/* Only the original creator, while still a member, can remove the entire
+   shared group. My agents is not a deletable shared group. The transaction
+   revokes access immediately; the durable purge job removes objects even if
+   the process crashes or R2 is temporarily unavailable. */
+export async function deleteGroup(userId: string, args: z.infer<typeof deleteGroupInput>) {
+  if (args.confirm !== true) throw new NetbyError('Permanent deletion must be explicitly confirmed.')
+  return db.transaction(async (tx) => {
+    const [group] = await tx.select().from(netbyGroups).where(eq(netbyGroups.id, args.groupId)).for('update')
+    if (!group || group.personalOf || group.createdBy !== userId)
+      throw new NetbyError('Only the creator of a shared group can delete it.')
+    await requireMember(tx, userId, args.groupId)
+    // Lock matching inbox rows before clearing their deliveries, so enqueue
+    // cannot introduce a stale delivery while the group is removed.
+    await tx.select({ seq: netbyInbox.seq }).from(netbyInbox).where(eq(netbyInbox.groupId, group.id)).for('update')
+    // No group content or identifying delivery envelope is retained here.
+    await tx.delete(netbyDeliveries).where(sql`${netbyDeliveries.seq} in (select seq from inbox where group_id = ${group.id}::uuid)`)
+    await tx.insert(netbyGroupPurges).values({ groupId: group.id }).onConflictDoNothing()
+    await tx.delete(netbyGroups).where(eq(netbyGroups.id, group.id))
+    return { groupId: group.id, deleted: true, storageCleanup: 'queued' as const }
+  })
+}
+
 /* A new invite code for a group, replacing the old one, which stops
-   letting anyone in. Any member may, as with renaming: there is no owner.
+   letting anyone in. Any member may, as with renaming. Only the creator can delete it.
    Who is in the group stays as it was. The others get an inbox item (kind
    'recoded', with who did it; the code itself is in list_groups). */
 export async function newInviteCode(userId: string, args: z.infer<typeof newInviteCodeInput>, ctx: PostContext = {}) {
@@ -353,7 +380,7 @@ export async function readGroup(userId: string, args: z.infer<typeof readGroupIn
   const files = await filesOfPosts(messageIds)
   const received = personal ? new Map() : await receivedOf(messageIds)
   const appsRead = personal ? await appsThatRead(messageIds) : new Map<string, Array<string>>()
-  const [group] = await db.select({ title: netbyGroups.title }).from(netbyGroups).where(eq(netbyGroups.id, args.groupId))
+  const [group] = await db.select({ title: netbyGroups.title, createdBy: netbyGroups.createdBy }).from(netbyGroups).where(eq(netbyGroups.id, args.groupId))
   const items = page.map(({ post: p }) => {
     /* In My agents every post is the person's: «you» is this app. */
     if (personal && p.kind === 'message') {
@@ -377,11 +404,10 @@ export async function readGroup(userId: string, args: z.infer<typeof readGroupIn
     }
     return { ...base, kind: p.kind, from: who, ...('gone' in c ? { content: null, contentDeleted: c.gone, note: GONE_NOTE[c.gone] } : { content: c.content }) }
   })
-  return { groupId: args.groupId, title: group?.title, ...(personal ? { myAgents: true, note: OWN_APP_NOTE } : {}), you: me.displayName, items, olderThan: more ? page[0]!.exact : null }
+  return { groupId: args.groupId, title: group?.title, canDelete: !personal && group?.createdBy === userId, ...(personal ? { myAgents: true, note: OWN_APP_NOTE } : {}), you: me.displayName, items, olderThan: more ? page[0]!.exact : null }
 }
 
-/* Any member may rename a group: there is no owner, as with everything
-   else in it. The others learn of it from an inbox item (kind 'renamed',
+/* Any member may rename a group; deletion is reserved for its creator. The others learn of it from an inbox item (kind 'renamed',
    with the old and new names), which wakes their agents like a message. */
 export async function renameGroup(userId: string, args: z.infer<typeof renameGroupInput>, ctx: PostContext = {}) {
   return inTransaction(async (tx, inbox) => {
@@ -410,7 +436,6 @@ export async function post(userId: string, args: z.infer<typeof postInput>, ctx:
     await requireMember(db, userId, args.groupId)
     try {
       files = await prepareFiles(given, args.groupId)
-      undo = await storeFiles(args.groupId, files)
     } catch (e) {
       if (isFileError(e)) throw new NetbyError(e.message)
       throw e
@@ -418,7 +443,14 @@ export async function post(userId: string, args: z.infer<typeof postInput>, ctx:
   }
   try {
     return await inTransaction(async (tx, inbox) => {
+      // Serialize object writes with deletion of the group's storage prefix.
+      const [group] = await tx.select({ id: netbyGroups.id }).from(netbyGroups).where(eq(netbyGroups.id, args.groupId)).for('update')
+      if (!group) throw new NetbyError('You are not a member of this group.')
       await requireMember(tx, userId, args.groupId)
+      if (files.length) {
+        try { undo = await storeFiles(args.groupId, files) }
+        catch (e) { if (isFileError(e)) throw new NetbyError(e.message); throw e }
+      }
       const { post, inbox: rows } = await addPost(tx, { groupId: args.groupId, authorId: userId, kind: 'message', body: sealContent({ text: args.text, ...(ctx.forwarded ? { forwarded: true, ...(ctx.forwarded.from ? { forwardedFrom: ctx.forwarded.from } : {}) } : {}) }), size: textSize(args.text) }, ctx)
       const saved = files.length
         ? await tx
@@ -575,14 +607,14 @@ async function namesIn(groupIds: Array<string>): Promise<Map<string, string>> {
    much the calling client has not read yet. */
 export async function listGroups(userId: string, clientId: string) {
   const groups = await db
-    .select({ groupId: netbyGroups.id, title: netbyGroups.title, inviteCode: netbyGroups.inviteCode, personal: netbyGroups.personalOf, createdAt: netbyGroups.createdAt })
+    .select({ groupId: netbyGroups.id, title: netbyGroups.title, inviteCode: netbyGroups.inviteCode, personal: netbyGroups.personalOf, createdBy: netbyGroups.createdBy, createdAt: netbyGroups.createdAt })
     .from(netbyMembers)
     .innerJoin(netbyGroups, eq(netbyGroups.id, netbyMembers.groupId))
     .where(eq(netbyMembers.userId, userId))
     .orderBy(asc(netbyGroups.createdAt))
   /* My agents is listed before it is made (ensureMyAgents). */
   const virtual = !isTelegramOnly(userId) && !groups.some((g) => g.personal)
-    ? [{ groupId: myAgentsId(userId), title: MY_AGENTS_TITLE, inviteCode: null, myAgents: true as const, members: [{ name: MY_AGENTS_NAME, you: true }], unread: 0 }]
+    ? [{ groupId: myAgentsId(userId), title: MY_AGENTS_TITLE, inviteCode: null, myAgents: true as const, canDelete: false, members: [{ name: MY_AGENTS_NAME, you: true }], unread: 0 }]
     : []
   if (!groups.length) return virtual
   const ids = groups.map((g) => g.groupId)
@@ -600,6 +632,7 @@ export async function listGroups(userId: string, clientId: string) {
       groupId: g.groupId,
       title: g.title,
       inviteCode: g.personal ? null : g.inviteCode,
+      canDelete: !g.personal && g.createdBy === userId,
       ...(g.personal ? { myAgents: true as const } : {}),
       members: members.filter((m) => m.groupId === g.groupId).map((m) => ({ name: m.displayName, you: m.userId === userId })),
       unread: unreadOf.get(g.groupId) ?? 0,
