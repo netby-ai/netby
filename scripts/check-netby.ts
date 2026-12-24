@@ -276,6 +276,10 @@ console.log('capabilities')
     const got = [a.readOnlyHint, a.destructiveHint, a.idempotentHint, a.openWorldHint]
     check(`${t.name}: annotations ${JSON.stringify(HINTS[t.name] ?? 'missing from HINTS')}`, JSON.stringify(got) === JSON.stringify(HINTS[t.name]), got)
   }
+  /* Anthropic's directory lists a tool by annotations.title. */
+  for (const t of tools as Array<{ name: string; title?: string; annotations?: { title?: string } }>) {
+    check(`${t.name}: annotations.title is its title`, !!t.title && t.annotations?.title === t.title, { title: t.title, annotations: t.annotations?.title })
+  }
   check('posting can fetch external attachments', tools.find(t => t.name === 'post')?.annotations?.openWorldHint === true)
   const postTool = tools.find((t: { name: string }) => t.name === 'post') as { inputSchema: any; _meta?: any } | undefined
   const fileItem = postTool?.inputSchema?.properties?.files?.items
