@@ -1,6 +1,7 @@
 import { and, asc, eq, gt, inArray, lt, sql } from 'drizzle-orm'
 import { db } from '#/db'
 import { netbyFiles, netbyGroups, netbyInbox, netbyInboxReads, netbyMembers, netbyPosts, netbySubscriptions, telegramAccounts, telegramChatMembers, telegramChats, telegramMessages, telegramSends, telegramUpdates } from '#/db/schema'
+import { appName } from '../apps'
 import { contentOf, forgetDelivered, GONE_NOTE, openName, recordDownload } from '../content'
 import { fileBytes } from '../files'
 import { safeError } from '../log'
@@ -46,6 +47,13 @@ export async function enqueueTelegram(rows: Array<InboxRow>): Promise<boolean> {
       : [],
   )
   const accountOf = new Map(accounts.map((a) => [a.userId, a]))
+  /* Rows Telegram already has: a message the person wrote or forwarded
+     in Telegram into My agents (store.ts), marked read by it when posted. */
+  const had = new Set(
+    accounts.length
+      ? (await db.select({ seq: netbyInboxReads.seq }).from(netbyInboxReads).where(and(inArray(netbyInboxReads.seq, items.map((i) => i.seq)), eq(netbyInboxReads.clientId, TELEGRAM_CLIENT)))).map((r) => r.seq)
+      : [],
+  )
   const postIds = [...new Set(items.map((i) => i.postId))]
   const already = new Set(
     chats.length
@@ -63,7 +71,7 @@ export async function enqueueTelegram(rows: Array<InboxRow>): Promise<boolean> {
       if (seenInChat) s.seqs.push(i.seq)
       toChat.set(i.postId, s)
     }
-    if (account && !seenInChat) values.push({ postId: i.postId, chatId: account.telegramUserId, seqs: [i.seq] })
+    if (account && !seenInChat && !had.has(i.seq)) values.push({ postId: i.postId, chatId: account.telegramUserId, seqs: [i.seq] })
   }
   values.push(...toChat.values())
   if (!values.length) return false
@@ -100,9 +108,9 @@ async function attempt(s: Send): Promise<void> {
   if (!telegramEnabled()) return finish(s, 'abandoned', 'off')
   const [p] = await db.select().from(netbyPosts).where(eq(netbyPosts.id, s.postId))
   if (!p) return finish(s, 'abandoned', 'gone')
-  const [group] = await db.select({ title: netbyGroups.title }).from(netbyGroups).where(eq(netbyGroups.id, p.groupId))
+  const [group] = await db.select({ title: netbyGroups.title, personalOf: netbyGroups.personalOf }).from(netbyGroups).where(eq(netbyGroups.id, p.groupId))
   const names = new Map((await db.select().from(netbyMembers).where(eq(netbyMembers.groupId, p.groupId))).map((m) => [m.userId, m.displayName]))
-  const message = render(p, { names, groupTitle: group?.title ?? 'A group', groupChat: s.chatId < 0 })
+  const message = render(p, { names, groupTitle: group?.title ?? 'A group', groupChat: s.chatId < 0, myAgents: !!group?.personalOf })
   let messageId = s.messageId
   if (messageId == null) {
     const r = await tg<TgMessage>('sendMessage', { chat_id: s.chatId, text: message.text, entities: message.entities, link_preview_options: { is_disabled: true } })
@@ -164,10 +172,11 @@ type Entity = { type: 'bold' | 'italic'; offset: number; length: number }
 /* What a post looks like in Telegram: a bold first line with who wrote
    it (and, in a private chat, which group), then the text. An agent's
    message says it is the agent's; one typed in Telegram is the person's.
+   In My agents, where every writer is the person, it names their app.
    Plain text with entities, so nothing in it is read as markup. */
 export function render(
-  p: Pick<typeof netbyPosts.$inferSelect, 'kind' | 'authorId' | 'body' | 'via' | 'deliveredAt' | 'contentDeletedAt'>,
-  ctx: { names: Map<string, string>; groupTitle: string; groupChat: boolean },
+  p: Pick<typeof netbyPosts.$inferSelect, 'kind' | 'authorId' | 'body' | 'via' | 'deliveredAt' | 'contentDeletedAt'> & { clientId?: string | null },
+  ctx: { names: Map<string, string>; groupTitle: string; groupChat: boolean; myAgents?: boolean },
 ): { text: string; entities: Array<Entity> } {
   const who = p.authorId ? (ctx.names.get(p.authorId) ?? 'A former member') : 'Netby'
   const body = p.body as Record<string, string | undefined>
@@ -185,7 +194,7 @@ export function render(
     case 'recoded':
       return line(`${who} made a new invite code; the old one no longer works.`)
   }
-  const head = `${where}${p.kind === 'message' && p.via === 'telegram' ? who : `${who}'s agent`}`
+  const head = ctx.myAgents ? `${where}Your ${appName(p.clientId ?? (p.via === 'telegram' ? TELEGRAM_CLIENT : null))}` : `${where}${p.kind === 'message' && p.via === 'telegram' ? who : `${who}'s agent`}`
   const c = contentOf(p)
   let text: string
   if ('gone' in c) text = GONE_NOTE[c.gone]

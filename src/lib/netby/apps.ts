@@ -1,0 +1,38 @@
+import { sql } from 'drizzle-orm'
+import { db } from '#/db'
+import { safeError } from './log'
+import { TELEGRAM_CLIENT } from './telegram/config'
+
+/* A person's apps: the OAuth clients they connected Netby to, and
+   Telegram. docs/netby.md, «My agents». */
+
+/* That an app of this person called Netby now. auth.ts calls it when it
+   accepts a token, which it does about once a minute per token, so this
+   is one small write a minute per app in use. Never fails the request. */
+export async function noteApp(userId: string, clientId: string): Promise<void> {
+  if (!clientId || clientId === TELEGRAM_CLIENT) return
+  try {
+    await db.execute(sql`
+      insert into apps (user_id, client_id) values (${userId}, ${clientId})
+      on conflict (user_id, client_id) do update set last_seen_at = now()`)
+  } catch (e) {
+    console.error('netby apps:', safeError(e))
+  }
+}
+
+/* An app as a person would name it. The client id is all the server
+   knows: Claude's apps (claude.ai, Claude Duet, the desktop and phone
+   apps) share one, and so do ChatGPT's (dots runs in ChatGPT). */
+export function appName(clientId: string | null | undefined): string {
+  if (!clientId) return 'an app'
+  if (clientId === TELEGRAM_CLIENT) return 'Telegram'
+  let host: string
+  try {
+    host = new URL(clientId).hostname.toLowerCase()
+  } catch {
+    return 'an app'
+  }
+  if (host === 'claude.ai' || host.endsWith('.claude.ai') || host === 'claude.com' || host.endsWith('.claude.com')) return 'Claude'
+  if (host === 'chatgpt.com' || host.endsWith('.chatgpt.com') || host === 'openai.com' || host.endsWith('.openai.com')) return 'ChatGPT'
+  return host.replace(/^www\./, '')
+}

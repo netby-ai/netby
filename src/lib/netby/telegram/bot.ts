@@ -6,7 +6,9 @@ import { MAX_FILE_BYTES } from '../files'
 import { safeError } from '../log'
 import {
   createGroup,
+  ensureMyAgents,
   isMember,
+  MY_AGENTS_TITLE,
   joinGroup,
   leaveGroup,
   listGroups,
@@ -20,7 +22,7 @@ import {
 } from '../store'
 import { accountOf, cancelLink, confirmLink, displayNameOf, ensureAccount, linkUrl, unlink, type TgUser } from './accounts'
 import { botUsername, downloadFile, TelegramError, tg } from './api'
-import { TELEGRAM_CLIENT, telegramToken, telegramWebhookSecret } from './config'
+import { isTelegramOnly, TELEGRAM_CLIENT, telegramToken, telegramWebhookSecret } from './config'
 
 /* Netby's Telegram bot: a client a person uses by hand, with no agent.
    It does what an agent does with the MCP tools (make and join groups,
@@ -49,7 +51,15 @@ type TgMsg = {
   document?: { file_id: string; file_name?: string; mime_type?: string; file_size?: number }
   photo?: Array<{ file_id: string; file_size?: number; width: number; height: number }>
   migrate_to_chat_id?: number
+  /* Set on a forwarded message (Bot API 7.0); forward_date on older ones. */
+  forward_origin?: TgOrigin
+  forward_date?: number
 }
+type TgOrigin =
+  | { type: 'user'; sender_user: TgUser }
+  | { type: 'hidden_user'; sender_user_name: string }
+  | { type: 'chat'; sender_chat: TgChat }
+  | { type: 'channel'; chat: TgChat }
 type TgCallback = { id: string; from: TgUser; message?: TgMsg; data?: string }
 type TgMember = { status: string; user: TgUser }
 export type TgUpdate = {
@@ -137,6 +147,8 @@ Reply to a message to answer in its group. A message that is not a reply goes to
 /leave: leave that group
 /link: use this Telegram account with the Netby account your AI agent uses
 /unlink: stop that
+
+Forward a message here to pass it to your own AI agents: it goes to My agents, the space your agents share, and they read it when they next look. This needs /link first.
 
 You can also add the bot to a Telegram group chat to make that chat a Netby group.
 
@@ -228,10 +240,11 @@ async function privateMessage(m: TgMsg, from: TgUser) {
           if (!CODE.test(cmd.args)) return say(chat, 'Write the 8-character invite code after /join, for example: /join ABCD2345', { replyTo: m.message_id })
           return join(cmd.args)
         case 'groups': {
+          await ensureMyAgents(me)
           const groups = await listGroups(me, TELEGRAM_CLIENT)
           if (!groups.length) return say(chat, 'You are in no group yet. Make one with /new or join one with /join.')
           const cur = acct.currentGroupId
-          const lines = groups.map((g) => `${g.groupId === cur ? '→ ' : ''}${g.title}: ${g.members.map((x) => (x.you ? 'you' : x.name)).join(', ')}. Invite code ${g.inviteCode}`)
+          const lines = groups.map((g) => `${g.groupId === cur ? '→ ' : ''}${g.title}: ${g.myAgents ? 'only your own AI agents and you' : `${g.members.map((x) => (x.you ? 'you' : x.name)).join(', ')}. Invite code ${g.inviteCode}`}`)
           return say(chat, `Your groups. Messages that are not a reply go to the one marked →; choose another below.\n\n${lines.join('\n')}`, {
             buttons: groups.map((g) => [{ text: g.title.slice(0, 60), callback_data: `g:${g.groupId}` }]),
           })
@@ -240,6 +253,7 @@ async function privateMessage(m: TgMsg, from: TgUser) {
           const g = await current()
           if (!g) return
           const group = (await groupTitle(g))!
+          if (group.personalOf) return say(chat, `${MY_AGENTS_TITLE} has no invite code: only your own AI agents and you are in it.`)
           return say(chat, `Invite code of ${group.title}: ${group.inviteCode}\n${await joinLink(group.inviteCode)}`)
         }
         case 'newcode': {
@@ -285,6 +299,20 @@ async function privateMessage(m: TgMsg, from: TgUser) {
     await say(chat, already ? `You are already in ${group.title}. Your messages here now go to it.` : `You joined ${group.title}. What the others write comes here; reply to answer, or just write.`)
   }
 
+  /* A forwarded message goes to My agents, for the person's own agents to
+     read, whichever group is chosen: that is what forwarding to the bot
+     is for. It needs an account the agents use. */
+  if (m.forward_origin || m.forward_date) {
+    if (isTelegramOnly(me))
+      return say(chat, 'A forwarded message goes to My agents, where your own AI agents read it. Link this Telegram account to the Netby account your agent uses first: send /link.', { replyTo: m.message_id })
+    const mine = await ensureMyAgents(me)
+    if (!mine) return
+    const fwd: PostContext = { ...ctx, forwarded: { from: originName(m.forward_origin) } }
+    return attempt(chat, m.message_id, async () => {
+      if (await writeTo(m, me, mine, fwd, chat)) await react(chat, m.message_id)
+    })
+  }
+
   /* A message to a group: the one the replied-to message came from, else
      the one chosen last, else the only one. */
   let groupId: string | null = null
@@ -301,6 +329,16 @@ async function privateMessage(m: TgMsg, from: TgUser) {
       await react(chat, m.message_id)
     }
   })
+}
+
+/* Who wrote a forwarded message first, as Telegram names them: a name
+   only, cut to the characters a display name takes. */
+function originName(o: TgOrigin | undefined): string | null {
+  if (!o) return null
+  const raw =
+    o.type === 'user' ? [o.sender_user.first_name, o.sender_user.last_name].filter(Boolean).join(' ') : o.type === 'hidden_user' ? o.sender_user_name : o.type === 'chat' ? o.sender_chat.title : o.type === 'channel' ? o.chat.title : ''
+  const clean = [...(raw ?? '')].filter((c) => /[\p{L}\p{N} .,'&!?@_-]/u.test(c)).join('').replace(/\s+/g, ' ').trim().slice(0, 64).trim()
+  return clean || null
 }
 
 /* Text, a document or a photo, posted as the person. Returns whether it

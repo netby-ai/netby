@@ -122,7 +122,7 @@ export function registerEvents(server: McpServer, principal: NetbyPrincipal) {
     const limit = Math.min(50, Math.max(1, typeof p.maxEvents === 'number' ? p.maxEvents : 50))
     const since = typeof p.maxAgeMs === 'number' ? new Date(Date.now() - p.maxAgeMs) : undefined
     const truncated = since ? await olderSkipped(principal.userId, from, since) : false
-    const rows = (await inboxAfter(principal.userId, from, { since, limit: limit + 1 })).filter((r) => r.seq <= head)
+    const rows = (await inboxAfter(principal.userId, from, { since, limit: limit + 1, clientId: principal.clientId })).filter((r) => r.seq <= head)
     const hasMore = rows.length > limit
     const batch = rows.slice(0, limit)
     return {
@@ -202,7 +202,7 @@ export function registerEvents(server: McpServer, principal: NetbyPrincipal) {
       if (from !== null) {
         const since = typeof p.maxAgeMs === 'number' ? new Date(Date.now() - p.maxAgeMs) : undefined
         truncated = since ? await olderSkipped(principal.userId, from, since) : false
-        const rows = await inboxAfter(principal.userId, from, { since, limit: MAX_REPLAY + 1 })
+        const rows = await inboxAfter(principal.userId, from, { since, limit: MAX_REPLAY + 1, clientId: principal.clientId })
         if (rows.length > MAX_REPLAY) truncated = true
         else await enqueueReplay(id, rows.map((r) => r.seq))
       } else if (p.cursor != null) truncated = true

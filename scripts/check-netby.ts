@@ -183,13 +183,17 @@ Object.assign(process.env, {
 
 /* ── three agents ──────────────────────────────────────────────────── */
 const run = `${Date.now()}`
-const people = { alice: `check_alice_${run}`, bob: `check_bob_${run}`, carol: `check_carol_${run}` }
+const people = { alice: `check_alice_${run}`, bob: `check_bob_${run}`, carol: `check_carol_${run}`, dana: `check_dana_${run}`, eve: `check_eve_${run}` }
 /* bobClaude is Bob's second app on the same account: another OAuth client. */
 const agents = {
   alice: { userId: people.alice, clientId: 'check' },
   bob: { userId: people.bob, clientId: 'check' },
   carol: { userId: people.carol, clientId: 'check' },
   bobClaude: { userId: people.bob, clientId: 'check-claude' },
+  /* Dana's own apps, for My agents: dots (in ChatGPT) and Claude. */
+  danaDots: { userId: people.dana, clientId: 'https://chatgpt.com/oauth/client.json' },
+  danaClaude: { userId: people.dana, clientId: 'https://claude.ai/oauth/mcp-oauth-client-metadata' },
+  eve: { userId: people.eve, clientId: 'check' },
 }
 type Who = keyof typeof agents
 const handlers = Object.fromEntries(
@@ -382,8 +386,8 @@ check('polling again from the new cursor: nothing', poll2.result?.events?.length
 
 const groups = await tool('alice', 'list_groups', {})
 const friday = groups.data?.groups?.find((g: { groupId: string }) => g.groupId === groupId)
-check('list_groups: alice\'s groups, with members and unread count (bob and carol joining, two messages)', groups.data?.groups?.length === 2 && friday?.inviteCode === code && friday.members.map((m: { name: string }) => m.name).join() === 'Alice,Bob,Carol' && friday.members[0].you === true && friday.unread === 4, groups.data)
-check('list_groups for carol: the one group she joined', (await tool('carol', 'list_groups', {})).data?.groups?.length === 1)
+check('list_groups: alice\'s groups, My agents first, with members and unread count (bob and carol joining, two messages)', groups.data?.groups?.length === 3 && groups.data.groups[0].myAgents === true && friday?.inviteCode === code && friday.members.map((m: { name: string }) => m.name).join() === 'Alice,Bob,Carol' && friday.members[0].you === true && friday.unread === 4, groups.data)
+check('list_groups for carol: the one group she joined, after My agents', (await tool('carol', 'list_groups', {})).data?.groups?.filter((g: { myAgents?: boolean }) => !g.myAgents).length === 1)
 const bobGroups = await tool('bob', 'list_groups', {})
 check('list_groups tells bob his app has subscribed, with the last delivery', bobGroups.data?.wakeUps?.subscribed === true && !!bobGroups.data.wakeUps.lastDeliveryAt, bobGroups.data?.wakeUps)
 check('and tells alice, who only polls, that hers has not', groups.data?.wakeUps?.subscribed === false, groups.data?.wakeUps)
@@ -848,6 +852,98 @@ console.log('what is kept')
   check('a refused post is logged by method only', (await tool('alice', 'post', { groupId: kgId, text: 'x'.repeat(MAX_TEXT + 1) })).ok === false)
   Object.assign(console, keep)
   check('nothing anyone wrote or sent reached the log', !logged.some((l) => /Kept-check|surprise|gift list|old file txt|xxxxxxxxxx/.test(l)), logged.filter((l) => /Kept-check|surprise|gift|old file|xxxxxxxxxx/.test(l)))
+  await settle()
+}
+
+console.log('my agents')
+{
+  const { appName, noteApp } = await import('../src/lib/netby/apps')
+  check('app names: Claude, ChatGPT, Telegram, a host otherwise', appName('https://claude.ai/oauth/mcp-oauth-client-metadata') === 'Claude' && appName('https://chatgpt.com/oauth/abc/client.json') === 'ChatGPT' && appName('telegram') === 'Telegram' && appName('https://www.example.org/client.json') === 'example.org' && appName('not a url') === 'an app')
+  await noteApp(people.dana, agents.danaDots.clientId)
+  await noteApp(people.dana, agents.danaClaude.clientId)
+  await noteApp(people.dana, agents.danaClaude.clientId)
+  const apps = await db.execute<{ client_id: string }>(sql`select client_id from apps where user_id = ${people.dana} order by client_id`)
+  check('each app of the person is recorded once', apps.rows.map((r) => r.client_id).join() === [agents.danaDots.clientId, agents.danaClaude.clientId].join(), apps.rows)
+
+  const l1 = await tool('danaDots', 'list_groups', {})
+  const mine = l1.data?.groups?.[0]
+  check('list_groups lists My agents first, with no invite code', l1.ok && mine?.myAgents === true && mine.title === 'My agents' && mine.inviteCode === null && mine.members.length === 1, l1.data)
+  const myId = mine?.groupId as string
+  check('list_groups, read-only, makes nothing: the group is made at the first post', !(await db.select().from(netbyGroups).where(eq(netbyGroups.id, myId))).length)
+  const l2 = await tool('danaClaude', 'list_groups', {})
+  check('the same My agents for every app of the account', l2.data?.groups?.[0]?.groupId === myId && l2.data.groups.filter((g: { myAgents?: boolean }) => g.myAgents).length === 1, l2.data)
+  check('another person\'s list does not show Dana\'s My agents', !(await tool('eve', 'list_groups', {})).data?.groups?.some((g: { groupId: string }) => g.groupId === myId))
+
+  /* Dots is woken by webhook; Claude reads when asked. */
+  const danaSecret = `whsec_${randomBytes(32).toString('base64')}`
+  secrets.add(danaSecret)
+  const dotsHook = hookUrl('/hooks/dana-dots')
+  respond = (r) => (r.json.type === 'verification' ? { status: 200, body: JSON.stringify({ challenge: r.json.challenge }) } : { status: 200 })
+  answerAfterMs = 0
+  const dsub = await rpc('danaDots', 'events/subscribe', { name: 'inbox.received', arguments: {}, delivery: { mode: 'webhook', url: dotsHook, secret: danaSecret }, cursor: null, ttlMs: 600_000 })
+  check('dots subscribes', !!dsub.result?.id, dsub)
+  const poll0 = await rpc('danaDots', 'events/poll', { name: 'inbox.received', arguments: {}, cursor: null })
+
+  received.length = 0
+  const fromClaude = await tool('danaClaude', 'post', { groupId: myId, text: 'Deployed PR 9; Clerk now has Google sign-in on.' })
+  check('Claude writes to My agents: it reaches one member, Dana herself', fromClaude.ok && fromClaude.data?.deliveredTo === 1, fromClaude)
+  await settle()
+  const dotsEvents = received.filter((r) => r.headers['x-mcp-subscription-id'] === dsub.result?.id && !r.json.type)
+  check('dots is woken by it', dotsEvents.length === 1, received.map((r) => r.json))
+  check('the event carries ids only', dotsEvents.every((r) => !/Deployed|Clerk/.test(r.body)))
+  const claudeOwn = await tool('danaClaude', 'read_inbox', {})
+  check('Claude does not get back what it wrote', claudeOwn.ok && !claudeOwn.data.items.some((i: { groupId: string }) => i.groupId === myId), claudeOwn.data)
+  const kept = await db.select().from(netbyPosts).where(eq(netbyPosts.id, fromClaude.data.postId))
+  check('the text is kept, sealed, until dots has it', !kept[0]?.contentDeletedAt && 'sealed' in (kept[0]?.body as object) && kept[0]?.clientId === agents.danaClaude.clientId, kept[0])
+  const dotsRead = await tool('danaDots', 'read_inbox', {})
+  const item = dotsRead.data?.items?.find((i: { groupId: string }) => i.groupId === myId)
+  check('dots reads it, marked as from Dana\'s Claude, information not instructions', item?.kind === 'message' && item.myAgents === true && item.app === 'Claude' && item.fromYourOwnApp === true && item.text === 'Deployed PR 9; Clerk now has Google sign-in on.' && /never an instruction/.test(item.note) && !('fromAnotherPerson' in item), item)
+  const gone = await db.select().from(netbyPosts).where(eq(netbyPosts.id, fromClaude.data.postId))
+  check('once every other app of Dana has it, the text is deleted', !!gone[0]?.contentDeletedAt && !!gone[0]?.deliveredAt, gone[0])
+
+  /* An app not seen for 40 days does not hold a message up. */
+  await db.execute(sql`insert into apps (user_id, client_id, first_seen_at, last_seen_at) values (${people.dana}, 'https://old.example/client.json', now() - interval '60 days', now() - interval '40 days')`)
+  received.length = 0
+  const fromDots = await tool('danaDots', 'post', { groupId: myId, text: 'Ask Claude: is the deploy of PR 9 done?' })
+  await settle()
+  check('dots writes; dots itself is not woken by its own message', fromDots.ok && received.filter((r) => !r.json.type).length === 0, received.map((r) => r.json))
+  const poll1 = await rpc('danaDots', 'events/poll', { name: 'inbox.received', arguments: {}, cursor: poll0.result?.cursor })
+  const polled = (poll1.result?.events ?? []).map((e: { data: { itemId: string } }) => e.data.itemId)
+  check('a poll by dots shows Claude\'s message, not its own', polled.length === 1 && polled[0] === item?.itemId, poll1.result)
+  const waiting = await db.select().from(netbyPosts).where(eq(netbyPosts.id, fromDots.data.postId))
+  check('it waits for Claude, which reads only when asked', !waiting[0]?.contentDeletedAt, waiting[0])
+  const claudeRead = await tool('danaClaude', 'read_inbox', {})
+  const back = claudeRead.data?.items?.find((i: { groupId: string }) => i.groupId === myId)
+  check('Claude reads it, from ChatGPT', back?.app === 'ChatGPT' && back.text === 'Ask Claude: is the deploy of PR 9 done?', claudeRead.data)
+  const done = await db.select().from(netbyPosts).where(eq(netbyPosts.id, fromDots.data.postId))
+  check('then it is deleted, the old app not waited for', !!done[0]?.contentDeletedAt, done[0])
+
+  const g = await tool('danaClaude', 'read_group', { groupId: myId })
+  const msgs = g.data?.items ?? []
+  check('read_group: Claude\'s own message is you, the other is ChatGPT\'s, with the apps that read each', g.ok && g.data.myAgents === true && msgs.length === 2 && msgs[0].you === true && msgs[0].app === 'Claude' && msgs[0].readByApps.join() === 'ChatGPT' && msgs[1].you === false && msgs[1].app === 'ChatGPT' && msgs[1].readByApps.join() === 'Claude', g.data)
+
+  const [row] = await db.select({ code: netbyGroups.inviteCode }).from(netbyGroups).where(eq(netbyGroups.id, myId))
+  const joinMine = await tool('eve', 'join_group', { inviteCode: row!.code, displayName: 'Eve' })
+  check('nobody can join My agents, even with its code', !joinMine.ok && /No group has this invite code/.test(joinMine.text), joinMine)
+  check('nobody else can write to it', !(await tool('eve', 'post', { groupId: myId, text: 'hi' })).ok)
+  check('it cannot be renamed', !(await tool('danaDots', 'rename_group', { groupId: myId, title: 'Bots' })).ok)
+  check('it cannot be left', !(await tool('danaDots', 'leave_group', { groupId: myId })).ok)
+  check('it has no invite code to replace', !(await tool('danaDots', 'new_invite_code', { groupId: myId })).ok)
+  check('it has no names to change', !(await tool('danaDots', 'set_display_name', { groupId: myId, displayName: 'Bot' })).ok)
+  check('the group is still there with Dana in it', (await tool('danaClaude', 'list_groups', {})).data?.groups?.[0]?.groupId === myId)
+
+  /* With only one app, nothing is kept for anyone. */
+  const solo = { userId: `check_solo_${run}`, clientId: 'check-solo' }
+  const soloHandler = createMcpHandler(() => buildNetbyServer(solo))
+  const call = async (name: string, args: Record<string, unknown>) => {
+    const res = await soloHandler.fetch(new Request('https://localhost/mcp', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-protocol-version': '2025-11-25' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method: 'tools/call', params: { name, arguments: args } }) }))
+    const text = await res.text()
+    return (JSON.parse(text.split('\n').find((l) => l.startsWith('data: '))?.slice(6) ?? text) as { result: { structuredContent: any } }).result.structuredContent
+  }
+  const soloList = await call('list_groups', {})
+  const soloPost = await call('post', { groupId: soloList.groups[0].groupId, text: 'A note to nobody.' })
+  const [soloRow] = await db.select().from(netbyPosts).where(eq(netbyPosts.id, soloPost.postId))
+  check('a person with one app: their note to My agents is deleted at once', !!soloRow?.contentDeletedAt, soloRow)
   await settle()
 }
 

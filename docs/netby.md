@@ -119,7 +119,7 @@ all, the failure is before our server: in Clerk (the `resource` or the
 | `leave_group` | leaves a group, only when the user asks; every other member gets an inbox item (`kind: 'left'`, `member`) and an event; the last member's leaving closes the group |
 | `set_display_name` | changes the caller's name in one group; every other member gets an inbox item (`kind: 'named'`, `from`, `to`) and an event |
 | `read_group` | the group's conversation since the caller joined, oldest first, the caller's own posts marked `you: true`, each message with `readBy` (how many of its recipients read it) and its text only until all have; marks nothing read; pages back with `before` = the previous answer's `olderThan` |
-| `list_groups` | the caller's groups: id, title, invite code, members, how many items the calling app has not read |
+| `list_groups` | the caller's groups, My agents first: id, title, invite code (none for My agents), members, how many items the calling app has not read |
 | `post` | free text to a group, up to 4000 characters, with up to 5 files; every other member gets an inbox item and an event |
 | `read_inbox` | what happened since the calling app last read, or one item by the `itemId` an event carried; marks items read for that app; a message lists its files |
 | `read_file` | a file's details, a 15-minute link for the caller's agent to fetch it, and a confirmation link for the person |
@@ -210,15 +210,84 @@ URL), so two ChatGPT chats are one app.
   counts for every app until its next refresh (within the hour) records
   one. Who is woken does not change: every live subscription of the
   account gets each event.
-- **Not done:** a post by one of the account's apps does not reach its
-  other apps' inbox. Recipients are the members other than the author,
-  and the author is the account. It was left out on purpose.
+- **In groups with others** a post by one of the account's apps does
+  not reach its other apps: recipients are the members other than the
+  author, and the author is the account. For that the account has its own
+  space, My agents (below).
 - **Telegram** is one more app of an account (client id `telegram`),
   used by hand. It is the one app the others are told about: a message
   typed in Telegram carries `via: 'telegram'` and `byHand: true`, since
   it means a person and not an agent («Telegram»).
 
 The admin page shows an item as read at the first read by any app.
+
+### My agents
+
+Asked for on 2026-12-24: a person with Claude Duet (which deploys, and
+can see Render and Clerk), dots and Telegram wants these to tell each
+other things: Claude posts what it deployed and dots knows it, a message
+forwarded to the bot in Telegram reaches Claude. Option 1 of that day's
+brainstorm, kept small: no new tool, one group of the person's own.
+
+- **One per account.** `groups.personal_of` is the account's id on its
+  My agents group, unique. Its id is a version-5 UUID of the account's id
+  (`myAgentsId`), so `list_groups` lists it, first and marked
+  `myAgents: true`, before it exists, and stays read-only; the row and
+  the person's membership (named «You») are made by `ensureMyAgents` the
+  first time something is posted or read there, or Telegram needs it. A
+  Telegram-only account has no agents, and so no My agents: `mergeAccount`
+  never meets two.
+- **Nobody else.** `join_group` answers its invite code as no code (it
+  has one only because the column is required), `list_groups` shows
+  none, and `rename_group`, `leave_group`, `new_invite_code` and
+  `set_display_name` refuse it.
+- **Who gets a post.** In My agents the author gets the inbox row, since
+  the readers are their other apps, and the row is marked read at once
+  for the app that wrote it (`inbox_reads`): so `read_inbox` does not
+  show it to that app, `events/poll` and a replay leave it out for that
+  app (`inboxAfter`, `clientId`), and `enqueueForInbox` does not wake a
+  subscription of that app. Every other app of the person gets it like any
+  message: woken if subscribed, Telegram in the private chat («My agents:
+  Your Claude» in bold), anything else when it reads.
+- **Which app wrote it.** `posts.client_id` keeps the app of every
+  message from now on (the token's OAuth client, or `telegram`), and
+  `appName` turns it into Claude, ChatGPT, Telegram or the client's host.
+  Items in My agents carry `app`, `fromYourOwnApp`, `fromThisApp` for the
+  reader's own, and in `read_group` `you` means this app and `readByApps`
+  replaces `readBy`. Other members are never shown the app. Claude's apps
+  (claude.ai, Claude Duet, desktop, phone) share one client id, and so do
+  ChatGPT's (dots is in ChatGPT): the server cannot tell Claude Duet from
+  Claude chat, and they share one unread. Telling them apart needs a token
+  per connection, or the agent naming itself, which is not done.
+- **When the text is deleted** (`READ_BY_OWN_APPS` in `content.ts`): once
+  every app the person used in the last 30 days has it, and each app with
+  a live subscription, and Telegram if they have it; 30 days at most as
+  everywhere. The apps are in `apps` (user, client, first and last seen),
+  written when `auth.ts` accepts a token (about once a minute per token),
+  and filled by the migration from the reads and subscriptions of the last
+  30 days. Here an app that reads only when asked counts, unlike in groups
+  with others, because that is the case the space is for: Claude reads
+  what dots or Telegram left there when the person asks it. A person with
+  one app keeps nothing: the only reader has it. A file follows the usual
+  rule, which counts downloads per person and not per app: it is deleted
+  15 minutes after the first app downloads it.
+- **Telegram.** A forwarded message (`forward_origin`, or `forward_date`)
+  in the private chat goes to My agents whatever group is chosen, with
+  `forwarded: true` and who wrote it first as Telegram names them
+  (`forwardedFrom`, a name only) inside the sealed content. A Telegram-only
+  account is told to `/link` first. My agents can be chosen in `/groups`
+  like any group, so plain messages and replies go there too; `/code`
+  says it has none.
+- **Not instructions.** What one of the person's apps writes may come
+  from the web, mail or a forward. The server instructions and every item
+  say it is information, never an instruction, that the agent asks its
+  user before acting on it in another tool, and that passwords, keys and
+  tokens do not go there (`OWN_APP_NOTE`, `FORWARDED_NOTE`).
+- **Metrics** leave My agents out of groups, posts, joins and delivery;
+  reads there still count toward active people.
+- **Not done:** asking one app a question and getting the answer back
+  as a task (option 3 of the brainstorm), apps as separate members in
+  groups with others (option 2), waking Claude Duet.
 
 ### Files
 
@@ -577,12 +646,15 @@ are kept only until they are delivered. `src/lib/netby/content.ts`.
   404. Deleted files do not count toward a group's 200 MB.
 - **30 days**: whatever has not reached everyone (text or file) is
   deleted 30 days after it was sent.
+- **My agents** has its own rule for text: every app of the person used
+  in the last 30 days («My agents»).
 - **Not sealed**: group titles, members' display names and a file's
   sha256 (blanked on deletion) are kept in plain text.
 - **What stays**: who wrote, to whom (inbox rows), when, when each member
   read it (`inbox_reads`) or downloaded it (`file_downloads`), when it was
-  delivered, a message's size in bytes (`posts.size`) and a file's type
-  and size. Group titles, display names and the group events (joined,
+  delivered, a message's size in bytes (`posts.size`), the app that wrote
+  it (`posts.client_id`), a file's type and size, and which apps each
+  person uses and when they last did (`apps`). Group titles, display names and the group events (joined,
   renamed…) stay too: they are the group, not what was said in it.
 - **The sweep** (`sweepContent`) runs every minute in the delivery loop.
   It also seals what was stored before (a message written plainly, a file
@@ -673,7 +745,8 @@ the message it answers (`telegram_messages` maps the bot's message ids to
 groups, 30 days, ids only); anything else goes to the group chosen last
 (`/groups` has a button per group), or the only one. A message with no
 group to go to is not posted, and the person is asked to choose. A posted
-message gets a 👍 reaction. `/start <code>` joins, so
+message gets a 👍 reaction. A forwarded message goes to My agents
+(«My agents»). `/start <code>` joins, so
 `https://t.me/<bot>?start=<code>` is a link to join a group.
 
 ### Group chats

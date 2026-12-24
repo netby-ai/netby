@@ -84,7 +84,7 @@ process.env.TELEGRAM_API_URL = `http://127.0.0.1:${(api.address() as AddressInfo
 
 const { and, eq, sql } = await import('drizzle-orm')
 const { db } = await import('../src/db')
-const { netbyFileDownloads, netbyFiles, netbyInbox, netbyInboxReads, netbyMembers, netbyPosts, netbySubscriptions, telegramAccounts, telegramChatMembers, telegramChats, telegramSends } = await import('../src/db/schema')
+const { netbyFileDownloads, netbyFiles, netbyGroups, netbyInbox, netbyInboxReads, netbyMembers, netbyPosts, netbySubscriptions, telegramAccounts, telegramChatMembers, telegramChats, telegramSends } = await import('../src/db/schema')
 const store = await import('../src/lib/netby/store')
 const { handleUpdate, serveTelegram } = await import('../src/lib/netby/telegram/bot')
 const { drainTelegram } = await import('../src/lib/netby/telegram/outbox')
@@ -442,6 +442,48 @@ console.log('an agent and Telegram')
   await db.delete(netbySubscriptions).where(eq(netbySubscriptions.id, `sub_check_${run}`))
 }
 
+/* ── My agents: forwarding to one's own agents ─────────────────────── */
+console.log('my agents')
+{
+  const { noteApp } = await import('../src/lib/netby/apps')
+  const claude = 'https://claude.ai/oauth/mcp-oauth-client-metadata'
+  calls.length = 0
+  await send(text(BOB, 'forwarded words from Bob', { forward_origin: { type: 'user', sender_user: { id: 5, first_name: 'Mark' } }, forward_date: 1 }))
+  check('a forward from Telegram alone is not posted; it asks to /link first', (lastTo(BOB) ?? '').includes('/link') && !(await db.select().from(netbyGroups).where(eq(netbyGroups.personalOf, `telegram:${BOB}`))).length)
+
+  /* Carol's account has Claude, which reads when asked. */
+  await noteApp(CAROL, claude)
+  calls.length = 0
+  const words = `forwarded words ${randomBytes(4).toString('hex')}`
+  await send(text(CAROL_TG, words, { forward_origin: { type: 'user', sender_user: { id: 6, first_name: 'Mark', last_name: 'Lee <b>' } }, forward_date: 1 }))
+  await drainAll()
+  const [mine] = await db.select().from(netbyGroups).where(eq(netbyGroups.personalOf, CAROL))
+  const [fwd] = mine ? await db.select().from(netbyPosts).where(and(eq(netbyPosts.groupId, mine.id), eq(netbyPosts.kind, 'message'))) : []
+  check('a forward from a linked Telegram goes to My agents, marked as from Telegram', !!fwd && fwd.via === 'telegram' && fwd.clientId === 'telegram' && calls.some((c) => c.method === 'setMessageReaction'), fwd)
+  check('it is not sent back to Telegram', !sentTo(CAROL_TG).some((c) => String(c.body.text).includes(words)))
+  check('it is kept until Claude has it', !!fwd && !fwd.contentDeletedAt)
+  const read = await store.readInbox(CAROL, claude, store.readInboxInput.parse({}))
+  const item = read.find((i) => i.groupId === mine?.id) as Record<string, unknown> | undefined
+  check("Claude reads it: from Telegram, forwarded, with who wrote it first", item?.app === 'Telegram' && item.forwarded === true && item.forwardedFrom === 'Mark Lee b' && item.text === words && item.fromYourOwnApp === true, item)
+  check('then it is deleted', !!(await db.select().from(netbyPosts).where(eq(netbyPosts.id, fwd!.id)))[0]!.contentDeletedAt)
+
+  calls.length = 0
+  const note = `agent note ${randomBytes(4).toString('hex')}`
+  await store.post(CAROL, { groupId: mine!.id, text: note }, { clientId: claude })
+  await drainAll()
+  check('what Claude writes in My agents comes to her Telegram, as from her Claude', (lastTo(CAROL_TG) ?? '').startsWith(`My agents: Your Claude\n${note}`), lastTo(CAROL_TG))
+  await send(text(CAROL_TG, '/groups'))
+  check('/groups lists My agents, with no invite code', /My agents: only your own AI agents and you\n/.test(lastTo(CAROL_TG) ?? '') || /My agents: only your own AI agents and you$/m.test(lastTo(CAROL_TG) ?? ''), lastTo(CAROL_TG))
+  await handleUpdate({ update_id: ++updateId, callback_query: { id: 'cb5', from: people[CAROL_TG]!, data: `g:${mine!.id}`, message: { message_id: 9, chat: { id: CAROL_TG, type: 'private' } } } })
+  await send(text(CAROL_TG, '/code'))
+  check('/code in My agents: it has none', (lastTo(CAROL_TG) ?? '').includes('has no invite code'), lastTo(CAROL_TG))
+  await send(text(CAROL_TG, '/rename Bots'))
+  check('/rename in My agents is refused', (lastTo(CAROL_TG) ?? '').includes('My agents is one person'), lastTo(CAROL_TG))
+  await send(text(CAROL_TG, 'a plain note to my agents'))
+  const plain = await store.readInbox(CAROL, claude, store.readInboxInput.parse({}))
+  check('a plain message with My agents chosen goes there too, typed by hand', plain.some((i) => i.groupId === mine!.id && 'text' in i && i.text === 'a plain note to my agents' && !('forwarded' in i)), plain)
+}
+
 /* ── leaving ───────────────────────────────────────────────────────── */
 console.log('leaving')
 {
@@ -459,9 +501,9 @@ console.log('what is kept')
   const tables = ['telegram_accounts', 'telegram_chats', 'telegram_chat_members', 'telegram_messages', 'telegram_sends', 'telegram_updates']
   let dump = ''
   for (const t of tables) dump += JSON.stringify((await db.execute(sql.raw(`select * from ${t}`))).rows)
-  for (const marker of ['for both apps', 'read by dots before', 'the plan', 'agent words', 'bob words', 'alice reply', 'dave says', 'agent to chat', 'reply in chat', 'soup, bread', 'the quote'])
+  for (const marker of ['forwarded words', 'agent note', 'for both apps', 'read by dots before', 'the plan', 'agent words', 'bob words', 'alice reply', 'dave says', 'agent to chat', 'reply in chat', 'soup, bread', 'the quote'])
     check(`not in the Telegram tables: ${marker}`, !dump.includes(marker))
-  for (const marker of ['for both apps', 'read by dots before', 'the plan', 'agent words', 'bob words', 'alice reply', 'dave says', 'agent to chat', 'reply in chat', 'soup, bread', 'the quote', process.env.TELEGRAM_BOT_TOKEN!])
+  for (const marker of ['forwarded words', 'agent note', 'for both apps', 'read by dots before', 'the plan', 'agent words', 'bob words', 'alice reply', 'dave says', 'agent to chat', 'reply in chat', 'soup, bread', 'the quote', process.env.TELEGRAM_BOT_TOKEN!])
     check(`not in the log: ${marker === process.env.TELEGRAM_BOT_TOKEN ? 'the bot token' : marker}`, !log.includes(marker))
 }
 

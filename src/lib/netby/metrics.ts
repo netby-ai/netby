@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { db } from '#/db/index'
 import { netbyFileDownloads, netbyGroups, netbyInbox, netbyInboxReads, netbyPosts } from '#/db/schema'
 
@@ -11,7 +11,9 @@ import { netbyFileDownloads, netbyGroups, netbyInbox, netbyInboxReads, netbyPost
    point of a chart is today's number and no week is half over. What counts
    as something an agent wrote: a message, or a first-version post with an
    author (the coordinator's had none). Joining, leaving and renaming do not
-   count.
+   count. My agents (a person's own apps writing to each other) is left out
+   of groups, posts, joins and delivery: it is not people working together.
+   Reads in it still count toward active people.
 
    Server only, like network.ts: called from the server function in
    admin.ts. `metricsFrom` is the counting, with no database, so
@@ -73,19 +75,21 @@ export type MetricRows = {
 export async function metricsOf(now = new Date()): Promise<NetbyMetrics> {
   const since = new Date(now.getTime() - (WEEKS + 1) * WEEK)
   const firstRead = sql<Date | null>`coalesce(${netbyInbox.readAt}, (select min(${netbyInboxReads.readAt}) from ${netbyInboxReads} where ${netbyInboxReads.seq} = ${netbyInbox.seq}))`.mapWith(netbyInbox.readAt)
+  /* Not a post in someone's My agents. */
+  const notMine = sql`not exists (select 1 from groups g where g.id = ${netbyPosts.groupId} and g.personal_of is not null)`
   const [groups, posts, joins, receipts, legacyReads, clientReads, downloads] = await Promise.all([
-    db.select({ id: netbyGroups.id, createdBy: netbyGroups.createdBy, createdAt: netbyGroups.createdAt }).from(netbyGroups),
+    db.select({ id: netbyGroups.id, createdBy: netbyGroups.createdBy, createdAt: netbyGroups.createdAt }).from(netbyGroups).where(isNull(netbyGroups.personalOf)),
     db
       .select({ groupId: netbyPosts.groupId, authorId: netbyPosts.authorId, at: netbyPosts.createdAt })
       .from(netbyPosts)
-      .where(and(isNotNull(netbyPosts.authorId), inArray(netbyPosts.kind, [...AGENT_KINDS])))
+      .where(and(isNotNull(netbyPosts.authorId), inArray(netbyPosts.kind, [...AGENT_KINDS]), notMine))
       .orderBy(asc(netbyPosts.createdAt)),
     db.select({ groupId: netbyPosts.groupId, userId: netbyPosts.authorId, at: netbyPosts.createdAt }).from(netbyPosts).where(and(eq(netbyPosts.kind, 'joined'), isNotNull(netbyPosts.authorId))),
     db
       .select({ at: netbyInbox.createdAt, readAt: firstRead })
       .from(netbyInbox)
       .innerJoin(netbyPosts, eq(netbyPosts.id, netbyInbox.postId))
-      .where(and(gte(netbyInbox.createdAt, since), isNotNull(netbyPosts.authorId), inArray(netbyPosts.kind, [...AGENT_KINDS]))),
+      .where(and(gte(netbyInbox.createdAt, since), isNotNull(netbyPosts.authorId), inArray(netbyPosts.kind, [...AGENT_KINDS]), notMine)),
     /* Reads before they were kept per app are on the inbox row itself. */
     db.select({ userId: netbyInbox.userId, at: netbyInbox.readAt }).from(netbyInbox).where(gte(netbyInbox.readAt, since)),
     db.select({ userId: netbyInbox.userId, at: netbyInboxReads.readAt }).from(netbyInboxReads).innerJoin(netbyInbox, eq(netbyInbox.seq, netbyInboxReads.seq)).where(gte(netbyInboxReads.readAt, since)),

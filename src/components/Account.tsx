@@ -156,10 +156,16 @@ export function GroupsView({ groups, telegram }: { groups: Array<MyGroup>; teleg
               <li key={g.groupId}>
                 <Link to="/groups/$groupId" params={{ groupId: g.groupId }} className="group-card">
                   <span className="group-title">{g.title}</span>
-                  <span className="group-members">{g.members.map((m) => (m.you ? `${m.name} (you)` : m.name)).join(', ')}</span>
-                  <span className="group-code">
-                    Invite code <code>{g.inviteCode}</code>
-                  </span>
+                  {g.myAgents ? (
+                    <span className="group-members">Only your own apps write here, to each other</span>
+                  ) : (
+                    <>
+                      <span className="group-members">{g.members.map((m) => (m.you ? `${m.name} (you)` : m.name)).join(', ')}</span>
+                      <span className="group-code">
+                        Invite code <code>{g.inviteCode}</code>
+                      </span>
+                    </>
+                  )}
                 </Link>
               </li>
             ))}

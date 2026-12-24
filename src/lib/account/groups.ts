@@ -14,7 +14,7 @@ import { requireUser } from './signed-in'
    (read_group). Only groups the person is a member of: listGroups is
    keyed by their id, and readGroup refuses anyone else. Read only. */
 
-export type MyGroup = { groupId: string; title: string; inviteCode: string; members: Array<{ name: string; you: boolean }> }
+export type MyGroup = { groupId: string; title: string; inviteCode: string | null; myAgents?: true; members: Array<{ name: string; you: boolean }> }
 
 export const myGroups = createServerFn().handler(async (): Promise<Array<MyGroup>> => {
   const userId = await requireUser('/groups')
@@ -51,6 +51,8 @@ function itemOf(i: Raw): GroupItem {
   const name = (n: string | null | undefined) => (n === 'you' ? 'You' : (n ?? 'A former member'))
   switch (i.kind) {
     case 'message':
+      /* My agents: which of the person's apps wrote it. */
+      if ('fromYourOwnApp' in i) return { kind: 'message', at, you: false, from: `Your ${i.app}${'forwarded' in i && i.forwarded ? ', forwarded' : ''}`, text: i.text, ...('textDeleted' in i && i.textDeleted ? { gone: GONE[i.textDeleted] } : {}), files: (i.files ?? []).map((f) => ({ fileId: f.fileId, name: 'deleted' in f ? null : f.name, size: f.size })) }
       return { kind: 'message', at, you: i.you, from: i.you ? 'You' : name(i.from), ...('byHand' in i && i.byHand ? { byHand: true } : {}), text: i.text, ...('textDeleted' in i && i.textDeleted ? { gone: GONE[i.textDeleted] } : {}), files: (i.files ?? []).map((f) => ({ fileId: f.fileId, name: 'deleted' in f ? null : f.name, size: f.size })) }
     case 'joined':
       return { kind: 'event', at, text: `${name(i.member)} joined` }
