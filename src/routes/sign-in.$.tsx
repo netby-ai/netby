@@ -3,9 +3,11 @@ import { useState } from 'react'
 import { Site } from '#/components/Site'
 import { authClient } from '#/lib/auth/client'
 import { signInMethods } from '#/lib/auth/methods'
+import { signInStep } from '#/lib/auth/sign-in-step'
 
-/* Signing in to Netby (docs/netby.md, «Sign-in»): Google, a code sent by
-   email, or a password for the accounts that have one. The same page
+/* Signing in to Netby (docs/netby.md, «Sign-in»): Google, or the email
+   address first and then, as on Clerk's page, a password for an account
+   that has one or a code sent by email for any other. The same page
    serves an agent's connection: Netby's authorization server sends the
    person here with its signed request in the address, and once they are
    signed in it carries on to the agent: authClient adds the request to
@@ -34,7 +36,7 @@ function go(data: unknown) {
 
 function SignInPage() {
   const methods = Route.useLoaderData()
-  const [mode, setMode] = useState<'start' | 'code'>('start')
+  const [mode, setMode] = useState<'start' | 'password' | 'code'>('start')
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
@@ -61,16 +63,36 @@ function SignInPage() {
     if (!res.error) go(res.data)
   }
 
-  /* With a password: sign in with it. Without one: email a code. */
-  async function startWithEmail(e: React.FormEvent) {
-    e.preventDefault()
-    if (password) {
-      const res = await run(() => authClient.signIn.email({ email, password }), 'The address or the password is not right.')
-      if (!res.error) go(res.data)
-      return
-    }
+  async function sendCode() {
     const res = await run(() => authClient.emailOtp.sendVerificationOtp({ email, type: 'sign-in' }), 'The code could not be sent. Check the address and try again.')
     if (!res.error) setMode('code')
+  }
+
+  /* The first step, as Clerk's page had it: the address, then a password
+     box if the account has a password, otherwise a code by email. */
+  async function continueWithEmail(e: React.FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    let step: Awaited<ReturnType<typeof signInStep>>
+    try {
+      step = await signInStep({ data: { email } })
+    } catch {
+      setBusy(false)
+      setError('Something went wrong. Try again.')
+      return
+    }
+    setBusy(false)
+    if ('tooMany' in step) return setError('Too many tries. Wait a minute and try again.')
+    if (step.password) return setMode('password')
+    if (methods.emailCode) return sendCode()
+    setError(methods.google ? 'This address has no password. Continue with Google.' : 'This address has no password.')
+  }
+
+  async function withPassword(e: React.FormEvent) {
+    e.preventDefault()
+    const res = await run(() => authClient.signIn.email({ email, password }), 'The password is not right.')
+    if (!res.error) go(res.data)
   }
 
   async function checkCode(e: React.FormEvent) {
@@ -91,25 +113,41 @@ function SignInPage() {
                   Continue with Google
                 </button>
               )}
-              {/* One form, the password box shown from the start, as Clerk's
-                  page had it: people with a password (the accounts carried
-                  over from Clerk, the reviewers' account) type it here;
-                  without one, the same button emails a code. The page never
-                  says whether an address has a password. */}
-              <form onSubmit={startWithEmail} className="auth-form">
+              <form onSubmit={continueWithEmail} className="auth-form">
                 <label>
                   Email address
                   <input type="email" required autoComplete="username email" value={email} onChange={(e) => setEmail(e.target.value)} />
                 </label>
-                <label>
-                  {methods.emailCode ? 'Password, if you have one' : 'Password'}
-                  <input type="password" required={!methods.emailCode} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-                </label>
-                <button type="submit" className="btn btn-primary auth-wide" disabled={busy || !email || (!methods.emailCode && !password)}>
-                  {password || !methods.emailCode ? 'Sign in' : 'Email me a code'}
+                <button type="submit" className="btn btn-primary auth-wide" disabled={busy || !email}>
+                  Continue
                 </button>
               </form>
             </>
+          )}
+          {mode === 'password' && (
+            <form onSubmit={withPassword} className="auth-form">
+              <p>{email}</p>
+              <label>
+                Password
+                <input type="password" required autoFocus autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              </label>
+              <button type="submit" className="btn btn-primary auth-wide" disabled={busy || !password}>
+                Sign in
+              </button>
+              <p className="muted">
+                {methods.emailCode && (
+                  <>
+                    <button type="button" className="link-button" disabled={busy} onClick={() => sendCode()}>
+                      Email me a code instead
+                    </button>
+                    {' · '}
+                  </>
+                )}
+                <button type="button" className="link-button" onClick={() => { setPassword(''); setMode('start') }}>
+                  Use another address
+                </button>
+              </p>
+            </form>
           )}
           {mode === 'code' && (
             <form onSubmit={checkCode} className="auth-form">

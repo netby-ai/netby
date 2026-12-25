@@ -85,9 +85,9 @@ See [OpenAI submission guidance](https://developers.openai.com/plugins/deploy/su
    shows it, then press verify.
 7. **The reviewers' account.** The reviewers sign in with no email or SMS
    codes, magic links or second factor. Netby's sign-in takes a password
-   for an account that has one (the password box on the sign-in page,
-   under the email address), with no second factor and no emailed code on
-   a new device:
+   for an account that has one (type the address, press Continue, and the
+   page asks for the password), with no second factor and no emailed code
+   on a new device:
    - the reviewers' account was carried over from Clerk with its password
      (src/lib/auth/import.ts); nobody new signs up with a password,
      so a new reviewers' account needs a password digest written by hand;
