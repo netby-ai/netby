@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull, notLike, or, sql, type SQL } from 'drizzle-orm'
 import { db } from '#/db'
-import { netbyFiles, netbyPosts } from '#/db/schema'
+import { netbyFiles, netbyGroupPurges, netbyGroups, netbyPosts } from '#/db/schema'
 import { looksSealed, open, openBytes, seal, sealBytes } from '#/lib/seal'
 import { sealKey } from './config'
 import { TELEGRAM_CLIENT } from './telegram/config'
@@ -249,9 +249,15 @@ export async function sealLegacy(limit = 200): Promise<{ posts: number; files: n
       else console.error('netby content: sealing a file:', safeError(e))
       continue
     }
-    if (!looksSealed(bytes)) await store.put(key, sealFile(bytes), 'application/octet-stream')
-    await db.update(netbyFiles).set({ sealed: true, name: f.name.startsWith(NAME_PREFIX) ? f.name : sealName(f.name) }).where(eq(netbyFiles.id, f.id))
-    sealedFiles++
+    await db.transaction(async (tx) => {
+      const [group] = await tx.select({ id: netbyGroups.id }).from(netbyGroups).where(eq(netbyGroups.id, f.groupId)).for('update')
+      if (!group) return
+      const [current] = await tx.select().from(netbyFiles).where(and(eq(netbyFiles.id, f.id), isNull(netbyFiles.deletedAt)))
+      if (!current || current.sealed) return
+      if (!looksSealed(bytes)) await store.put(key, sealFile(bytes), 'application/octet-stream')
+      await tx.update(netbyFiles).set({ sealed: true, name: f.name.startsWith(NAME_PREFIX) ? f.name : sealName(f.name) }).where(eq(netbyFiles.id, f.id))
+      sealedFiles++
+    })
   }
   return { posts: plain.length, files: sealedFiles }
 }
@@ -259,6 +265,26 @@ export async function sealLegacy(limit = 200): Promise<{ posts: number; files: n
 const isMissing = (e: unknown) => {
   const err = e as { name?: string; Code?: string; code?: string; $metadata?: { httpStatusCode?: number } }
   return err?.name === 'NoSuchKey' || err?.Code === 'NoSuchKey' || err?.code === 'ENOENT' || err?.$metadata?.httpStatusCode === 404
+}
+
+/* Group deletion revokes access and removes the DB rows in one transaction.
+   File cleanup is durable and retried by the worker independently of that
+   transaction; never drop the job if storage is unavailable. */
+export async function purgeDeletedGroups(limit = 20): Promise<number> {
+  const storage = fileStore()
+  if (!storage) return 0
+  const jobs = await db.select().from(netbyGroupPurges).orderBy(netbyGroupPurges.createdAt).limit(limit)
+  let removed = 0
+  for (const job of jobs) {
+    try {
+      await storage.removeGroup(job.groupId)
+      await db.delete(netbyGroupPurges).where(eq(netbyGroupPurges.groupId, job.groupId))
+      removed++
+    } catch (e) {
+      console.error('netby content: deleting group files:', safeError(e))
+    }
+  }
+  return removed
 }
 
 /* All of the above, once. Counts only in the log, never content. */
@@ -276,8 +302,9 @@ export async function sweepContent(log: (m: string) => void = (m) => console.log
   const delivered = await step('deleting delivered', forgetDelivered, 0)
   const expired = await step('deleting after 30 days', forgetExpired, 0)
   const files = await step('deleting files', forgetFiles, 0)
-  if (sealed.posts || sealed.files || delivered || expired || files)
-    log(`netby content: ${JSON.stringify({ sealedPosts: sealed.posts, sealedFiles: sealed.files, deletedDelivered: delivered, deletedAfter30Days: expired, deletedFiles: files })}`)
+  const purgedGroups = await step('deleting group files', purgeDeletedGroups, 0)
+  if (sealed.posts || sealed.files || delivered || expired || files || purgedGroups)
+    log(`netby content: ${JSON.stringify({ sealedPosts: sealed.posts, sealedFiles: sealed.files, deletedDelivered: delivered, deletedAfter30Days: expired, deletedFiles: files, purgedGroups })}`)
 }
 
 /* Whether a member's download marks a file delivered to them. */

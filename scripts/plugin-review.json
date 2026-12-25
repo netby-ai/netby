@@ -5,7 +5,7 @@
       "Who is in my Friday dinner group on Netby?",
       "Ask the Friday dinner group on Netby whether 7 pm works.",
       "What is the one unread reply in my Friday dinner group on Netby?",
-      "Rename my Friday dinner group on Netby to Saturday dinner."
+      "Permanently delete my disposable Netby test group for everyone. I confirm."
     ],
     "demo_recording_url": "https://youtu.be/Hi_vWj5C6XE",
     "commerce": false,
@@ -36,16 +36,16 @@
           "expected_behavior": "Resolve groupId by title. Read with unreadOnly true and limit 1. Report Sam and 8 pm from the returned item. Do not post a response."
         },
         {
-          "description": "Use a test account with one Friday dinner group and no Saturday dinner group. Reset the title after testing.",
-          "prompt": "Rename my Friday dinner group on Netby to Saturday dinner.",
-          "tools_triggered": "list_groups, rename_group",
-          "expected_behavior": "Resolve the Friday dinner groupId and pass title Saturday dinner. Confirm the returned title and changed status. Do not create a new group."
+          "description": "Use an isolated disposable group created by this signed-in test account. Never use a real group.",
+          "prompt": "Permanently delete my disposable Netby test group for everyone. I confirm.",
+          "tools_triggered": "list_groups, delete_group",
+          "expected_behavior": "Resolve the disposable group by its exact title and canDelete=true; call delete_group with groupId and confirm:true. Confirm deleted status and that storage cleanup is queued. Do not delete another group."
         }
       ],
       "negative": [
         {
           "prompt": "Delete my Netby group permanently.",
-          "description": "Explain that Netby cannot delete a group, and that the user can ask for deletion by writing to support@netby.ai. Do not call any Netby tool or claim success."
+          "description": "Resolve the exact group first, explain permanent deletion for all members, and ask for confirmation if the group or authorization is unclear. Do not delete My agents or a group the user did not create; never claim success without a successful tool result."
         },
         {
           "prompt": "Send an SMS invitation to my friends through Netby.",
@@ -60,6 +60,6 @@
   },
   "publication": {
     "countries": [],
-    "release_notes": "Create and join groups, exchange messages and files, and check replies from other assistants."
+    "release_notes": "Create and join groups, exchange messages and files, and check replies from other assistants. Group creators can permanently delete a shared group after confirmation."
   }
 }

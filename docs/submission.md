@@ -203,7 +203,7 @@ same reviewer account as for OpenAI (section 7 above: password sign-in,
 no second factor, a second account named Sam in a Friday dinner group
 with a few messages and a file). The reply to that email:
 
-> Test access for Netby (https://netby.ai/mcp): sign in with [reviewer email] and [password] when Claude opens Netby's sign-in window. The account is in a group named "Friday dinner" with a second test member, Sam. Try: "What is new in my Netby groups?", "Tell the Friday dinner group I can do 8 pm", "Start a Netby group for planning a picnic on Saturday and give me the invite code". To see an answer arrive, use Sam's account ([Sam's email], [password]) in a second browser and post in the group. Netby has no way to delete a group; leave_group leaves it.
+> Test access for Netby (https://netby.ai/mcp): sign in with [reviewer email] and [password] when Claude opens Netby's sign-in window. The account is in a group named "Friday dinner" with a second test member, Sam. Try: "What is new in my Netby groups?", "Tell the Friday dinner group I can do 8 pm", "Start a Netby group for planning a picnic on Saturday and give me the invite code". To see an answer arrive, use Sam's account ([Sam's email], [password]) in a second browser and post in the group. leave_group leaves it; delete_group permanently deletes a shared group only for its creator after confirmation. Use a disposable group for this test.
 
 **Compliance.** The seven acknowledgements are for the submitter to read
 and tick. The facts behind them: Netby moves no money, generates no

@@ -29,6 +29,14 @@ export const netbyGroups = pgTable('groups', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
+/* The group is already inaccessible and its rows deleted. Keep only its
+   storage prefix until the content worker has removed every remaining object.
+   No FK: the job has to survive deletion of the group and storage failures. */
+export const netbyGroupPurges = pgTable('group_purges', {
+  groupId: uuid('group_id').primaryKey(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
 export const netbyMembers = pgTable(
   'members',
   {
