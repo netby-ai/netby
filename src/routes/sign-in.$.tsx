@@ -64,7 +64,7 @@ function SignInPage() {
   }
 
   async function sendCode() {
-    const res = await run(() => authClient.emailOtp.sendVerificationOtp({ email, type: 'sign-in' }), 'The code could not be sent. Check the address and try again.')
+    const res = await run(() => authClient.emailOtp.sendVerificationOtp({ email, type: 'sign-in' }), methods.google ? 'We could not send the code just now. Try again in a minute, or continue with Google.' : 'We could not send the code just now. Try again in a minute.')
     if (!res.error) setMode('code')
   }
 
