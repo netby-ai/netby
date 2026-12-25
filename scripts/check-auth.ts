@@ -35,6 +35,8 @@ const { forwardToProvider, issuerMetadata } = await import('../src/lib/auth/issu
 const { importAccount } = await import('../src/lib/auth/import')
 const { netbyVerifier, netbyPrincipalOf } = await import('../src/lib/netby/auth')
 const { netbyResourceMetadata } = await import('../src/lib/netby/server')
+const { parseSearch, stringifySearch } = await import('../src/lib/search')
+const { defaultParseSearch, defaultStringifySearch } = await import('@tanstack/router-core')
 
 let failed = 0
 function check(name: string, ok: boolean, detail?: unknown) {
@@ -114,6 +116,28 @@ async function connect(client: (typeof CLIENTS)[keyof typeof CLIENTS], opts: { r
 async function consent(toConsent: URL, accept: boolean) {
   const res = await auth().handler(new Request(`${SITE}/api/auth/oauth2/consent`, { method: 'POST', headers: { 'content-type': 'application/json', cookie, origin: SITE }, body: JSON.stringify({ accept, oauth_query: toConsent.search.slice(1) }) }))
   return new URL(((await res.json()) as { url: string }).url)
+}
+
+/* ── signing in on the way to an agent ─────────────────────────────
+   The person is not signed in: authorize sends them to /sign-in with a
+   signed query, the page loads (the router reads and writes its address
+   back), and the sign-in call carries that query, as authClient does.
+   The answer must name the agent's next step, the consent page, not the
+   groups page. */
+async function signInOnTheWay(search: string) {
+  const res = await auth().handler(new Request(`${SITE}/api/auth/sign-in/email`, { method: 'POST', headers: { 'content-type': 'application/json', origin: SITE }, body: JSON.stringify({ email, password, oauth_query: search.replace(/^\?/, '') }) }))
+  return { status: res.status, body: (await res.json().catch(() => null)) as { url?: string } | null }
+}
+console.log('signing in on the way to an agent')
+{
+  const c = await connect(CLIENTS.claude)
+  const loaded = new URL(c.toSignIn).search
+  const kept = stringifySearch(parseSearch(loaded))
+  check("the page's address stays as authorize sent it", JSON.stringify([...new URLSearchParams(kept)]) === JSON.stringify([...new URLSearchParams(loaded)]), kept)
+  const on = await signInOnTheWay(kept)
+  check('signing in there goes on to the consent page', on.status === 200 && typeof on.body?.url === 'string' && new URL(on.body.url, SITE).pathname === '/oauth/consent', on)
+  const rewritten = defaultStringifySearch(defaultParseSearch(loaded))
+  check("the router's default would have broken it (why src/lib/search.ts exists)", rewritten !== loaded && (await signInOnTheWay(rewritten)).status !== 200, rewritten)
 }
 
 for (const client of Object.values(CLIENTS)) {
