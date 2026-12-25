@@ -36,9 +36,8 @@ services:
         value: https://clerk.netby.ai
       - key: AUTH_BASE_URL
         value: https://netby.ai
-      # «Continue with Google»: Netby's Google Cloud OAuth client, the one
-      # Clerk used, with https://netby.ai/api/auth/callback/google added as
-      # a redirect URI.
+      # «Continue with Google»: Netby's Google Cloud OAuth client, with
+      # https://netby.ai/api/auth/callback/google as its redirect URI.
       - key: GOOGLE_AUTH_CLIENT_ID
         sync: false
       - key: GOOGLE_AUTH_CLIENT_SECRET
@@ -46,10 +45,6 @@ services:
       # Sign-in codes by email, through Resend, from signin@netby.ai
       # (netby.ai verified in Resend). Unset, that way is off.
       - key: RESEND_API_KEY
-        sync: false
-      # Only while accounts move off Clerk: /mcp still takes Clerk's tokens.
-      # Remove after the move (docs/netby.md, «Leaving Clerk»).
-      - key: CLERK_SECRET_KEY
         sync: false
       # The address people paste into ChatGPT, and the token audience.
       - key: MCP_URL

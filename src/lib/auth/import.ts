@@ -3,7 +3,8 @@ import { sql } from 'drizzle-orm'
 import { db } from '#/db'
 
 /* Server only: writes one account carried over from Clerk into Netby's own
-   tables (scripts/import-clerk-users.ts; the check script uses it too).
+   tables. It carried the accounts over when Netby left Clerk (December
+   2026, with a script since removed); the check script still uses it.
    The id stays Clerk's (user_...), so every Netby table that names the
    person keeps working. Idempotent: running it twice changes nothing.
 
