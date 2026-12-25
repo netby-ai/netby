@@ -34,7 +34,7 @@ function go(data: unknown) {
 
 function SignInPage() {
   const methods = Route.useLoaderData()
-  const [mode, setMode] = useState<'start' | 'code' | 'password'>('start')
+  const [mode, setMode] = useState<'start' | 'code'>('start')
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
@@ -61,8 +61,14 @@ function SignInPage() {
     if (!res.error) go(res.data)
   }
 
-  async function sendCode(e: React.FormEvent) {
+  /* With a password: sign in with it. Without one: email a code. */
+  async function startWithEmail(e: React.FormEvent) {
     e.preventDefault()
+    if (password) {
+      const res = await run(() => authClient.signIn.email({ email, password }), 'The address or the password is not right.')
+      if (!res.error) go(res.data)
+      return
+    }
     const res = await run(() => authClient.emailOtp.sendVerificationOtp({ email, type: 'sign-in' }), 'The code could not be sent. Check the address and try again.')
     if (!res.error) setMode('code')
   }
@@ -70,12 +76,6 @@ function SignInPage() {
   async function checkCode(e: React.FormEvent) {
     e.preventDefault()
     const res = await run(() => authClient.signIn.emailOtp({ email, otp: code.trim() }), 'That code did not work. Check it, or ask for a new one.')
-    if (!res.error) go(res.data)
-  }
-
-  async function withPassword(e: React.FormEvent) {
-    e.preventDefault()
-    const res = await run(() => authClient.signIn.email({ email, password }), 'The address or the password is not right.')
     if (!res.error) go(res.data)
   }
 
@@ -91,22 +91,24 @@ function SignInPage() {
                   Continue with Google
                 </button>
               )}
-              {methods.emailCode && (
-                <form onSubmit={sendCode} className="auth-form">
-                  <label>
-                    Email address
-                    <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-                  </label>
-                  <button type="submit" className="btn btn-primary auth-wide" disabled={busy || !email}>
-                    Email me a code
-                  </button>
-                </form>
-              )}
-              <p className="muted">
-                <button type="button" className="link-button" onClick={() => setMode('password')}>
-                  Sign in with a password
+              {/* One form, the password box shown from the start, as Clerk's
+                  page had it: people with a password (the accounts carried
+                  over from Clerk, the reviewers' account) type it here;
+                  without one, the same button emails a code. The page never
+                  says whether an address has a password. */}
+              <form onSubmit={startWithEmail} className="auth-form">
+                <label>
+                  Email address
+                  <input type="email" required autoComplete="username email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                </label>
+                <label>
+                  {methods.emailCode ? 'Password, if you have one' : 'Password'}
+                  <input type="password" required={!methods.emailCode} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                </label>
+                <button type="submit" className="btn btn-primary auth-wide" disabled={busy || !email || (!methods.emailCode && !password)}>
+                  {password || !methods.emailCode ? 'Sign in' : 'Email me a code'}
                 </button>
-              </p>
+              </form>
             </>
           )}
           {mode === 'code' && (
@@ -122,26 +124,6 @@ function SignInPage() {
               <p className="muted">
                 <button type="button" className="link-button" onClick={() => setMode('start')}>
                   Use another address
-                </button>
-              </p>
-            </form>
-          )}
-          {mode === 'password' && (
-            <form onSubmit={withPassword} className="auth-form">
-              <label>
-                Email address
-                <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-              </label>
-              <label>
-                Password
-                <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-              </label>
-              <button type="submit" className="btn btn-primary auth-wide" disabled={busy || !email || !password}>
-                Sign in
-              </button>
-              <p className="muted">
-                <button type="button" className="link-button" onClick={() => setMode('start')}>
-                  Other ways to sign in
                 </button>
               </p>
             </form>
