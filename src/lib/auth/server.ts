@@ -10,7 +10,7 @@ import { db } from '#/db'
 import * as schema from '#/db/schema'
 import { netbyResourceUrl } from '#/lib/netby/config'
 import { AUTH_BASE_PATH, authBaseUrl, authIssuer, ISSUER_PATHS, USER_ID_PREFIX } from './config'
-import { sendSignInCode } from './mail'
+import { codeMail, sendSignInCode } from './mail'
 
 /* Server only: Netby's own sign-in and OAuth authorization server, Better
    Auth in the app's own database (docs/netby.md, «Sign-in»). Never import
@@ -144,9 +144,15 @@ function createAuth() {
     plugins: [
       emailOTP({
         sendVerificationOTP: async ({ email, otp }) => {
-          /* Not awaited: how long the send takes would tell whether the
-             address has an account. */
-          void sendSignInCode(email, otp)
+          /* Awaited, so the page can say when the email did not go
+             (codeMail, mail.ts). A code is sent to every address, new ones
+             included (signing in with a code makes the account), so how
+             long the send takes says nothing about whether the address has
+             an account. */
+          if (!(await sendSignInCode(email, otp))) {
+            const sent = codeMail.getStore()
+            if (sent) sent.failed = true
+          }
         },
         otpLength: 6,
         expiresIn: 10 * 60,

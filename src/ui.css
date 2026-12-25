@@ -1,0 +1,201 @@
+/* Netby's design system: tokens and the parts every page is built from.
+   docs/design.md says what each part is for; /design shows them all.
+
+   Two kinds of page use this file. The React pages load it through
+   styles.css; the plain HTML pages with no script (an invite link, a file,
+   their errors: src/lib/netby/html-page.ts) inline it whole, so both look
+   the same from one source. A page adds no colour, size, radius or gap of
+   its own: when a page needs one, it becomes a token here. */
+
+@font-face {
+  font-family: 'Instrument Sans';
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  src: url('/fonts/instrument-sans.woff2') format('woff2');
+}
+
+:root {
+  /* Colour. Ink from the wordmark, blue from the mark (public/logo.svg). */
+  --ink: #14161c;
+  --ink-2: #4a4f5c;
+  --ink-3: #6b7180;
+  --ink-hover: #2a2e38;
+  --blue: #2b5bff;
+  --blue-text: #1f47d6;
+  --blue-wash: #eef2ff;
+  --ground: #f5f6f8;
+  --ground-2: #eceef2;
+  --surface: #ffffff;
+  --line: rgb(20 22 28 / 0.1);
+  --line-strong: rgb(20 22 28 / 0.18);
+  --flag: #b42318;
+  --flag-hover: #912018;
+  --flag-wash: #fef3f2;
+  --ok: #067647;
+  --ok-wash: #ecfdf3;
+
+  --font: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Type: eight sizes, nothing in between. */
+  --text-xs: 12px;   /* labels, dates, chart axes */
+  --text-s: 14px;    /* notes under a control, meta */
+  --text-m: 16px;    /* body, controls */
+  --text-l: 18px;    /* the lede under a title */
+  --text-h3: 20px;   /* a heading inside a page or a card */
+  --text-title: 24px;  /* a card's title: sign-in, an invitation */
+  --text-h2: clamp(28px, 4vw, 40px);  /* a page's title, a section */
+  --text-h1: clamp(40px, 6.4vw, 72px);  /* the front page's opening only */
+
+  /* Space: a 4px step. */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+  --s-9: 96px;
+
+  /* Radius: four, by size of the thing. */
+  --r-xs: 6px;   /* code, chips, tags */
+  --r-s: 10px;   /* buttons, fields */
+  --r-m: 16px;   /* cards, windows */
+  --r-l: 24px;   /* large panels */
+
+  /* Controls: one height, so a button and a field next to it line up, and
+     a finger can hit them (44px). */
+  --control: 44px;
+  --control-l: 48px;
+  --control-s: 36px;
+
+  --shadow-card: 0 1px 2px rgb(20 22 28 / 0.04), 0 8px 24px rgb(20 22 28 / 0.06);
+  --shadow-window: 0 0 0 1px rgb(20 22 28 / 0.08), 0 2px 6px rgb(20 22 28 / 0.06), 0 24px 60px rgb(20 22 28 / 0.12);
+  --focus: 0 0 0 3px color-mix(in srgb, var(--blue) 30%, transparent);
+
+  --page: 1120px;
+  --prose: 680px;
+  --narrow: 440px;
+}
+
+/* ---- Base --------------------------------------------------------------- */
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+html, body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--font); font-size: var(--text-m); line-height: 1.55; }
+h1, h2, h3 { margin: 0; letter-spacing: -0.02em; line-height: 1.2; font-weight: 650; text-wrap: balance; }
+p { margin: 0; text-wrap: pretty; }
+a { color: var(--blue-text); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+code { font-family: var(--mono); font-size: 0.92em; }
+img { max-width: 100%; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
+
+.muted { color: var(--ink-3); font-size: var(--text-s); }
+.label { font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); }
+.stack { display: grid; gap: var(--s-4); }
+.stack-s { display: grid; gap: var(--s-2); }
+
+/* ---- Buttons -------------------------------------------------------------
+   .btn is the plain one; .btn-primary is the screen's main action, and a
+   screen has one. .btn-danger is for an act that deletes for good. Sizes: .btn-s in the header, .btn-l for the main action
+   of a card (.btn-large, the front page's name for it). .btn-text looks like a link. .btn-block fills its column. A button is never greyed out to
+   say «fill the form first»: it stays pressable and the form says what is
+   missing. */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+  min-height: var(--control); padding: 0 var(--s-4); border-radius: var(--r-s);
+  font: inherit; font-size: var(--text-m); font-weight: 600; line-height: 1.2; text-decoration: none; text-align: center;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); cursor: pointer;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+.btn:hover { border-color: var(--ink); text-decoration: none; }
+.btn:disabled, .btn[aria-busy='true'] { opacity: 0.55; cursor: progress; }
+.btn-primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+.btn-primary:hover { background: var(--ink-hover); border-color: var(--ink-hover); }
+.btn-danger { background: var(--flag); color: #fff; border-color: var(--flag); }
+.btn-danger:hover { background: var(--flag-hover); border-color: var(--flag-hover); }
+.btn-text { background: transparent; border-color: transparent; color: var(--blue-text); padding: 0 var(--s-2); }
+.btn-text:hover { border-color: transparent; text-decoration: underline; }
+.btn-s { min-height: var(--control-s); padding: 0 var(--s-3); }
+.btn-l, .btn-large { min-height: var(--control-l); padding: 0 var(--s-5); }
+.btn-block { display: flex; width: 100%; }
+.btn svg { width: 18px; height: 18px; flex: none; }
+.link-button { font: inherit; font-size: inherit; background: none; border: 0; padding: 0; color: var(--blue-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* ---- Fields --------------------------------------------------------------
+   A label above, the box, then a note or an error under it. */
+
+.field { display: grid; gap: 6px; }
+.field > span:first-child, .field-label { font-size: var(--text-s); font-weight: 600; color: var(--ink); }
+.input, .field input, .field textarea {
+  width: 100%; min-height: var(--control); padding: 10px 14px;
+  font: inherit; font-size: var(--text-m); color: var(--ink);
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-s);
+}
+.field textarea { min-height: 96px; resize: vertical; }
+.input:focus, .field input:focus, .field textarea:focus { outline: none; border-color: var(--blue); box-shadow: var(--focus); }
+.field input[aria-invalid='true'] { border-color: var(--flag); }
+.field-note { font-size: var(--text-s); color: var(--ink-3); }
+
+/* ---- Cards --------------------------------------------------------------- */
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); box-shadow: var(--shadow-card); padding: var(--s-6); }
+.card-title { font-size: var(--text-title); }
+.card-lede { color: var(--ink-2); }
+/* One card in the middle of the page: sign-in, an app's consent, an
+   invitation, a file. */
+.center { width: 100%; max-width: calc(var(--narrow) + 2 * var(--s-4)); margin: 0 auto; padding: var(--s-7) var(--s-4) 0; }
+
+/* ---- Notices: an error or a done thing, said in a sentence. ------------- */
+
+.notice { padding: var(--s-3) var(--s-4); border-radius: var(--r-s); font-size: var(--text-s); background: var(--ground); color: var(--ink-2); }
+.notice-error { background: var(--flag-wash); color: var(--flag); }
+.notice-ok { background: var(--ok-wash); color: var(--ok); }
+
+/* ---- «or» between two ways ------------------------------------------------ */
+
+.or { display: flex; align-items: center; gap: var(--s-3); color: var(--ink-3); font-size: var(--text-s); }
+.or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+
+/* ---- Something to copy ----------------------------------------------------
+   On a page with no script a tap selects all of it (user-select: all); on
+   a React page a Copy button sits next to it. */
+
+.copy { display: flex; gap: var(--s-2); align-items: stretch; }
+.copy-text { flex: 1; min-width: 0; display: flex; align-items: center; min-height: var(--control); padding: 10px 14px; font-family: var(--mono); font-size: var(--text-s); line-height: 1.45; background: var(--ground); border: 1px solid var(--line); border-radius: var(--r-s); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+
+/* ---- Choices: ways to do one thing, one row each --------------------------
+   The way most people want comes first and carries the primary button. */
+
+.choices { display: grid; gap: var(--s-3); margin: 0; padding: 0; list-style: none; }
+.choice { display: grid; gap: var(--s-3); padding: var(--s-4); border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface); }
+.choice-head { display: flex; align-items: flex-start; gap: var(--s-3); }
+.choice-icon { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--ground); color: var(--ink-2); }
+.choice-icon svg { width: 18px; height: 18px; }
+.choice-title { font-weight: 650; }
+.choice-text { font-size: var(--text-s); color: var(--ink-3); }
+
+/* ---- People --------------------------------------------------------------- */
+
+.face { width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; font-size: var(--text-xs); font-weight: 700; color: #fff; background: var(--ink-3); flex: none; }
+.face-1 { background: #0f7a5f; } .face-2 { background: #b3410e; } .face-3 { background: var(--blue); } .face-4 { background: #7a3fb0; }
+.faces { display: flex; align-items: center; gap: var(--s-2); font-size: var(--text-s); color: var(--ink-2); }
+.faces > span:not(.face) { margin-left: var(--s-1); }
+.faces .face + .face { margin-left: -10px; box-shadow: 0 0 0 2px var(--surface); }
+
+/* ---- A number with its name (/admin) -------------------------------------- */
+
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); padding: var(--s-3) var(--s-4); }
+.stat-name { font-size: var(--text-s); color: var(--ink-3); }
+.stat-value { font-size: 32px; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; margin: 2px 0; }
+.stat-detail { font-size: var(--text-xs); color: var(--ink-3); }
+
+@media (max-width: 767px) {
+  .card { padding: var(--s-5) var(--s-4); }
+  .center { padding-top: var(--s-5); }
+  .choice { padding: var(--s-3); }
+}

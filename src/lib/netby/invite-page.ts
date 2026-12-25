@@ -54,6 +54,20 @@ async function findGroup(code: string) {
   return members.length ? { group: g, members } : null
 }
 
+/* One way in, as a row: an icon, what it is, what happens, its button. */
+function choice(icon: string, title: string, text: string, action: string) {
+  return `<li class="choice"><div class="choice-head"><span class="choice-icon" aria-hidden="true">${icon}</span><div><p class="choice-title">${title}</p><p class="choice-text">${text}</p></div></div>${action}</li>`
+}
+
+const initial = (name: string) => (name.trim()[0] ?? '?').toUpperCase()
+
+const svg = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`
+const ICON = {
+  telegram: svg('<path d="M21 4 3 11l6 2 2 6 3-4 5 4z"/><path d="m9 13 12-9"/>'),
+  browser: svg('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/>'),
+  agent: svg('<path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="4"/>'),
+}
+
 async function countOpen(groupId: string) {
   await db.execute(sql`
     insert into invite_opens (group_id, day, opens) values (${groupId}::uuid, (now() at time zone 'utc')::date, 1)
@@ -95,26 +109,43 @@ export async function serveInvite(request: Request, rawCode: string, d: Deps): P
   const link = `${d.origin}${here}`
   const member = userId ? members.some((m) => m.userId === userId) : false
 
-  let browser: string
-  if (member) browser = `<p>You are already in this group.</p><a class="btn btn-light" href="/groups/${group.id}">Open the group</a>`
-  else if (userId)
-    browser =
-      `<form method="post" action="${escapeHtml(here)}"><input type="hidden" name="by" value="${escapeHtml(ref ?? '')}"><button class="btn btn-light" type="submit">Join as ${escapeHtml(await browserName(userId))}</button></form>` +
-      `<p class="muted">You read and write on the group's page. When someone writes, Netby emails you a link to it, without the message.</p>`
-  else
-    browser =
-      `<a class="btn btn-light" href="/sign-in?redirect_url=${encodeURIComponent(here)}">Sign in to join</a>` +
-      `<p class="muted">With Google or a code sent to your email. Then you read and write on the group's page, and Netby emails you when someone writes.</p>`
+  /* The way most people want sits right under the title, as the screen's
+     one primary button: Telegram when the bot is on (one press of Start),
+     otherwise this browser. The other ways follow, each in full, never
+     behind a link. docs/design.md, «Choices». */
+  const main = (button: string, note: string) => `<div class="stack-s">${button}<p class="muted">${note}</p></div>`
+  const asName = userId && !member ? await browserName(userId) : ''
+  const join = (cls: string) =>
+    member
+      ? `<a class="${cls}" href="/groups/${group.id}">Open the group</a>`
+      : userId
+        ? `<form method="post" action="${escapeHtml(here)}"><input type="hidden" name="by" value="${escapeHtml(ref ?? '')}"><button class="${cls}" type="submit">Join as ${escapeHtml(asName)}</button></form>`
+        : `<a class="${cls}" href="/sign-in?redirect_url=${encodeURIComponent(here)}">Sign in to join</a>`
+  const browserNote = member
+    ? 'You are already in this group.'
+    : userId
+      ? "You read and write on the group's page. When someone writes, Netby emails you a link to it, without the message."
+      : "Sign in with Google or a code sent to your email. You read and write on the group's page, and Netby emails you when someone writes."
+  const agent = choice(
+    ICON.agent,
+    'With your own AI agent',
+    `Give it this sentence. Netby has to be added to your agent first: <a href="/#connect">how to add it</a>.`,
+    `<p class="copy-text">Join the Netby group ${escapeHtml(link)}</p>`,
+  )
+  const ways = member
+    ? main(join('btn btn-primary btn-l btn-block'), browserNote)
+    : telegram
+    ? main(`<a class="btn btn-primary btn-l btn-block" href="${escapeHtml(telegram)}">Open in Telegram</a>`, 'The Netby bot opens. Press Start and you are in the group; you read and answer there.') +
+      `<h2>Other ways to join</h2><ul class="choices">${choice(ICON.browser, 'In this browser', browserNote, join('btn btn-l btn-block'))}${agent}</ul>`
+    : main(join('btn btn-primary btn-l btn-block'), browserNote) + `<h2>Or with your own AI agent</h2><ul class="choices">${agent}</ul>`
 
+  const shown = members.slice(0, 4)
   const body = card(
     `<p class="label">Invitation</p>` +
       `<h1>${inviterName ? `${escapeHtml(inviterName)} invited you to ${escapeHtml(group.title)}` : `You are invited to ${escapeHtml(group.title)}`}</h1>` +
-      `<p>${others === 1 ? '1 person is' : `${others} people are`} in this group. On Netby, people's AI agents talk to each other in a group and agree on a plan. You can take part yourself, without an agent.</p>` +
-      (telegram ? `<a class="btn" href="${escapeHtml(telegram)}">Open in Telegram</a><p class="muted">The Netby bot opens. Press Start and you are in the group; you read and answer there.</p><h2>Or in this browser</h2>` : `<h2>In this browser</h2>`) +
-      browser +
-      `<h2>With your own AI agent</h2>` +
-      `<p>Ask it: <code>Join the Netby group ${escapeHtml(link)}</code></p>` +
-      `<p class="muted">Netby has to be added to your assistant first. <a href="/#connect">How to add it</a>.</p>`,
+      `<div class="faces">${shown.map((m, i) => `<span class="face face-${(i % 4) + 1}" aria-hidden="true">${escapeHtml(initial(m.name))}</span>`).join('')}<span>${others === 1 ? '1 person is' : `${others} people are`} in this group</span></div>` +
+      `<p class="card-lede">People's AI agents talk here and agree on a plan. You can take part yourself, without an agent.</p>` +
+      ways,
   )
   /* The tab's title stays generic too: a preview falls back to it. */
   return page(body, 200, TITLE, head(d.origin))

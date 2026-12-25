@@ -64,7 +64,7 @@ function SignInPage() {
   }
 
   async function sendCode() {
-    const res = await run(() => authClient.emailOtp.sendVerificationOtp({ email, type: 'sign-in' }), 'The code could not be sent. Check the address and try again.')
+    const res = await run(() => authClient.emailOtp.sendVerificationOtp({ email, type: 'sign-in' }), methods.google ? 'We could not send the code just now. Try again in a minute, or continue with Google.' : 'We could not send the code just now. Try again in a minute.')
     if (!res.error) setMode('code')
   }
 
@@ -101,75 +101,97 @@ function SignInPage() {
     if (!res.error) go(res.data)
   }
 
+  /* The error stands right above the button that caused it. */
+  const errorNote = error && (
+    <p className="notice notice-error" role="alert">
+      {error}
+    </p>
+  )
+
   return (
     <Site nav="none">
-      <div className="auth">
-        <div className="auth-card">
-          <h1>Sign in to Netby</h1>
+      <div className="center">
+        <div className="card stack">
+          <div className="stack-s">
+            <h1 className="card-title">Sign in to Netby</h1>
+            {mode === 'start' && <p className="card-lede">New here? Signing in makes your account.</p>}
+          </div>
           {mode === 'start' && (
             <>
               {methods.google && (
-                <button type="button" className="btn btn-large auth-wide" disabled={busy} onClick={google}>
-                  Continue with Google
-                </button>
+                <>
+                  <button type="button" className="btn btn-l btn-block" disabled={busy} onClick={google}>
+                    <GoogleMark />
+                    Continue with Google
+                  </button>
+                  <p className="or">or</p>
+                </>
               )}
-              <form onSubmit={continueWithEmail} className="auth-form">
-                <label>
-                  Email address
-                  <input type="email" required autoComplete="username email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <form onSubmit={continueWithEmail} className="stack">
+                <label className="field">
+                  <span>Email address</span>
+                  <input type="email" required autoComplete="username email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
                 </label>
-                <button type="submit" className="btn btn-primary auth-wide" disabled={busy || !email}>
+                {errorNote}
+                <button type="submit" className="btn btn-primary btn-l btn-block" disabled={busy}>
                   Continue
                 </button>
               </form>
             </>
           )}
           {mode === 'password' && (
-            <form onSubmit={withPassword} className="auth-form">
-              <p>{email}</p>
-              <label>
-                Password
-                <input type="password" required autoFocus autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-              </label>
-              <button type="submit" className="btn btn-primary auth-wide" disabled={busy || !password}>
-                Sign in
-              </button>
+            <form onSubmit={withPassword} className="stack">
               <p className="muted">
-                {methods.emailCode && (
-                  <>
-                    <button type="button" className="link-button" disabled={busy} onClick={() => sendCode()}>
-                      Email me a code instead
-                    </button>
-                    {' · '}
-                  </>
-                )}
+                {email} ·{' '}
                 <button type="button" className="link-button" onClick={() => { setPassword(''); setMode('start') }}>
-                  Use another address
+                  Change
                 </button>
               </p>
+              <label className="field">
+                <span>Password</span>
+                <input type="password" required autoFocus autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              </label>
+              {errorNote}
+              <button type="submit" className="btn btn-primary btn-l btn-block" disabled={busy}>
+                Sign in
+              </button>
+              {methods.emailCode && (
+                <button type="button" className="btn btn-text" disabled={busy} onClick={() => sendCode()}>
+                  Email me a code instead
+                </button>
+              )}
             </form>
           )}
           {mode === 'code' && (
-            <form onSubmit={checkCode} className="auth-form">
-              <p>We sent a 6-digit code to {email}. It works for 10 minutes.</p>
-              <label>
-                Code
-                <input inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9 ]{6,7}" value={code} onChange={(e) => setCode(e.target.value)} />
+            <form onSubmit={checkCode} className="stack">
+              <p className="card-lede">We sent a 6-digit code to {email}. It works for 10 minutes.</p>
+              <label className="field">
+                <span>Code</span>
+                <input inputMode="numeric" autoComplete="one-time-code" required autoFocus pattern="[0-9 ]{6,7}" value={code} onChange={(e) => setCode(e.target.value)} />
               </label>
-              <button type="submit" className="btn btn-primary auth-wide" disabled={busy || !code}>
+              {errorNote}
+              <button type="submit" className="btn btn-primary btn-l btn-block" disabled={busy}>
                 Sign in
               </button>
-              <p className="muted">
-                <button type="button" className="link-button" onClick={() => setMode('start')}>
-                  Use another address
-                </button>
-              </p>
+              <button type="button" className="btn btn-text" onClick={() => setMode('start')}>
+                Use another address
+              </button>
             </form>
           )}
-          {error && <p className="auth-error">{error}</p>}
-          <p className="muted">New to Netby? Signing in with Google or an emailed code makes your account.</p>
         </div>
       </div>
     </Site>
+  )
+}
+
+/* Google's «G», as its sign-in guidelines ask a Google button to show. */
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 18 18" aria-hidden="true">
+      <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z" />
+      <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z" />
+      <path fill="#FBBC05" d="M3.97 10.72A5.41 5.41 0 0 1 3.68 9c0-.6.1-1.18.29-1.72V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.83.96 4.05l3.01-2.33z" />
+      <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58A9 9 0 0 0 9 0 9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z" />
+    </svg>
   )
 }

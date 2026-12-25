@@ -27,11 +27,11 @@ function PublicNav() {
         Privacy
       </Link>
       {session.data ? (
-        <Link className="btn" to="/groups">
+        <Link className="btn btn-s" to="/groups">
           Your groups
         </Link>
       ) : (
-        <a className="btn" href={signIn}>
+        <a className="btn btn-s" href={signIn}>
           Sign in
         </a>
       )}
@@ -49,7 +49,7 @@ function AccountNav() {
       {email && <span className="who desk">{email}</span>}
       <button
         type="button"
-        className="btn"
+        className="btn btn-s"
         onClick={async () => {
           await authClient.signOut()
           window.location.href = '/'

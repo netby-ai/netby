@@ -22,5 +22,8 @@ After a change in `src/lib/auth/` (sign-in and the OAuth server) run
   `plugin/` is the Claude plugin: no image or font in it but
   `.claude-plugin/icon.png`, and no text in it that names an image, or
   Anthropic's directory refuses it.
+- A page is built from `src/ui.css` (docs/design.md); it adds no colour, size or
+  radius of its own. A pull request that changes a page carries screenshots at
+  390px and 1280px of each state it touches.
 - Netby is English only. Text a person reads is plain English: say what happens, no selling, no
   exclamation marks.

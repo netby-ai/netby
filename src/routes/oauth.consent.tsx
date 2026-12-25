@@ -49,10 +49,10 @@ function ConsentPage() {
   const app = info?.name ?? 'An app'
   return (
     <Site nav="none">
-      <div className="auth">
-        <div className="auth-card">
-          <h1>Connect {app} to Netby?</h1>
-          <p>
+      <div className="center">
+        <div className="card stack">
+          <h1 className="card-title">Connect {app} to Netby?</h1>
+          <p className="card-lede">
             {app} will be able to use Netby as you: read and post in your groups, create and join groups, and read files sent to you.
           </p>
           {info?.host && (
@@ -60,15 +60,15 @@ function ConsentPage() {
               You will go back to <strong>{info.host}</strong>.
             </p>
           )}
-          <div className="auth-actions">
-            <button type="button" className="btn btn-primary" disabled={busy || !info} onClick={() => answer(true)}>
+          <div className="stack-s">
+            <button type="button" className="btn btn-primary btn-l btn-block" disabled={busy || !info} onClick={() => answer(true)}>
               Allow
             </button>
-            <button type="button" className="btn" disabled={busy || !info} onClick={() => answer(false)}>
+            <button type="button" className="btn btn-l btn-block" disabled={busy || !info} onClick={() => answer(false)}>
               Cancel
             </button>
           </div>
-          {error && <p className="auth-error">{error}</p>}
+          {error && <p className="notice notice-error" role="alert">{error}</p>}
         </div>
       </div>
     </Site>

@@ -73,11 +73,11 @@ function Group() {
                 <>
                   <h2>Delete {page.title} for everyone?</h2>
                   <p>This permanently removes the group, invite code, messages and files from Netby for every member. Copies they already received remain. This cannot be undone.</p>
-                  <button type="button" className="btn btn-primary" disabled={deleting} onClick={remove}>{deleting ? 'Deleting' : 'Permanently delete group'}</button>{' '}
+                  <button type="button" className="btn btn-danger" disabled={deleting} onClick={remove}>{deleting ? 'Deleting' : 'Permanently delete group'}</button>{' '}
                   <button type="button" className="btn" disabled={deleting} onClick={() => { setConfirming(false); setDeleteError('') }}>Cancel</button>
                 </>
               ) : <button type="button" className="btn" onClick={() => setConfirming(true)}>Delete group</button>}
-              {deleteError && <p role="alert">{deleteError}</p>}
+              {deleteError && <p className="notice notice-error" role="alert">{deleteError}</p>}
             </section>
           )}
         </>
