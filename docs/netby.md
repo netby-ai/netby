@@ -113,7 +113,7 @@ the person to connect again. Only `offline_access` is asked for
 did) is given `https://netby.ai/mcp` at the authorize address.
 
 People's ids are Clerk's form, `user_` and 27 letters and digits: the ones
-made in Clerk were carried over as they were (scripts/import-clerk-users.ts),
+made in Clerk were carried over as they were (`src/lib/auth/import.ts`),
 so every table that names a person kept working. Staff is a column,
 `auth_users.staff`, set by hand.
 
@@ -124,13 +124,12 @@ issuer's host sees the person signed in on the site.
 
 ### Leaving Clerk
 
-While `CLERK_SECRET_KEY` is set, `/mcp` also takes a token Clerk issued
-(`verifyWithClerk`): an agent connected before the move keeps working until
-its Clerk token runs out, then its refresh is refused and it asks to
-connect again. Each person connects their apps once. Telegram is not
-touched (no OAuth), and sign-ins on the site end. Once nobody uses a Clerk
-token (the log's `"by":"clerk"`), remove the key, `@clerk/backend` and
-`verifyWithClerk`, and delete Clerk's application and its DNS records.
+Netby moved off Clerk on 25 December 2026, and Clerk is gone from the code
+and the service: `/mcp` takes only tokens Netby's own server signed. A
+token Clerk issued before the move is refused, and its agent asks to
+connect again; each person connects their apps once. Telegram was not
+touched (no OAuth). What stays from Clerk is the issuer's hostname,
+`clerk.netby.ai` (see above), and the `user_` form of people's ids.
 
 The log showed ChatGPT's tokens carry the resource it asked for
 (2026-12-14), so only `https://netby.ai/mcp` is taken as the audience.

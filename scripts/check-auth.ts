@@ -19,7 +19,8 @@
    - the code and the PKCE verifier give a JWT for https://netby.ai/mcp,
      subject the Clerk id, that /mcp's verifier takes; a token without a
      resource gets the same audience; a wrong verifier, a used code and a
-     tampered token are refused;
+     tampered token are refused, and so is a token Netby did not sign
+     (Clerk's from before the move, or another key's);
    - refresh rotates the refresh token, and a nonsense one gets
      invalid_grant (what Claude and ChatGPT expect before asking to
      reconnect); revoke works; Cancel sends access_denied.
@@ -33,7 +34,6 @@ import { SignJWT, exportJWK, generateKeyPair } from 'jose'
 /* Fixed, so the signing keys this script's first run stored stay readable
    (Better Auth's secret comes from SEAL_KEY, server.ts). */
 process.env.SEAL_KEY ??= 'netby-check-auth'
-delete process.env.CLERK_SECRET_KEY
 
 const { auth, setCimdTransportForTests } = await import('../src/lib/auth/server')
 const { forwardToProvider, issuerMetadata } = await import('../src/lib/auth/issuer')
@@ -195,6 +195,9 @@ for (const client of Object.values(CLIENTS)) {
   check('audience /mcp, issuer clerk.netby.ai', claims.aud === RESOURCE && claims.iss === ISSUER && claims.sub === userId, claims)
   const tampered = t.access_token.slice(0, -4) + (t.access_token.endsWith('AAAA') ? 'BBBB' : 'AAAA')
   check('a tampered token refused', await netbyVerifier.verifyAccessToken(tampered).then(() => false, () => true))
+  const clerkLike = 'oat_' + randomBytes(24).toString('hex')
+  const otherKey = await new SignJWT({ client_id: client.id, scope: 'offline_access' }).setProtectedHeader({ alg: 'RS256', kid: 'not-netby' }).setIssuer(ISSUER).setSubject(userId).setAudience(RESOURCE).setExpirationTime('5m').sign(chatgptKeys.privateKey)
+  check("a token Netby's server did not sign (Clerk's, another key) refused", (await netbyVerifier.verifyAccessToken(clerkLike).then(() => false, () => true)) && (await netbyVerifier.verifyAccessToken(otherKey).then(() => false, () => true)))
 
   const r1 = await token({ grant_type: 'refresh_token', refresh_token: t.refresh_token, client_id: client.id })
   const n1 = (await r1.json()) as { access_token?: string; refresh_token?: string }

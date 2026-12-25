@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto'
-import { createClerkClient } from '@clerk/backend'
 import { OAuthError, OAuthErrorCode, type AuthInfo, type OAuthTokenVerifier } from '@modelcontextprotocol/server'
-import { createLocalJWKSet, decodeProtectedHeader, errors as joseErrors, jwtVerify, type JSONWebKeySet } from 'jose'
+import { createLocalJWKSet, decodeProtectedHeader, jwtVerify, type JSONWebKeySet } from 'jose'
 import { auth } from '#/lib/auth/server'
 import { noteApp } from './apps'
 import { authIssuer, netbyResourceUrl } from './config'
@@ -11,10 +10,8 @@ import { authIssuer, netbyResourceUrl } from './config'
 
    The tokens are JWTs that Netby's own authorization server signed
    (src/lib/auth/), checked here with its public keys, without a request.
-   While accounts move off Clerk, a token Clerk issued is still taken, by
-   asking Clerk, as long as CLERK_SECRET_KEY is set: an agent connected
-   before the move keeps working until its Clerk token runs out, and then
-   connects again. Removing the key ends that. */
+   Nothing else is taken: tokens Clerk issued before the move stopped
+   working when Clerk was removed, and their agents connected again. */
 
 export interface NetbyPrincipal {
   userId: string
@@ -83,22 +80,24 @@ async function accepted(token: string, t: { subject: string; clientId: string; s
   }
 }
 
-/* A token of Netby's own server, or null when it is not one (no key of
-   ours signed it), so the caller can try Clerk's. */
-async function verifyOwn(token: string): Promise<AuthInfo | null> {
+/* A token of Netby's own server; anything else is refused. */
+async function verifyToken(token: string): Promise<AuthInfo> {
   let kid: string | undefined
   try {
     kid = decodeProtectedHeader(token).kid
   } catch {
-    return null
+    console.warn('netby auth: refused', JSON.stringify({ reason: 'not a JWT' }))
+    throw refused()
   }
   const k = await publicKeys(kid)
-  if (kid && !k.kids.has(kid)) return null
+  if (kid && !k.kids.has(kid)) {
+    console.warn('netby auth: refused', JSON.stringify({ reason: 'not signed by Netby' }))
+    throw refused()
+  }
   let payload
   try {
     ;({ payload } = await jwtVerify(token, k.set, { issuer: authIssuer() }))
   } catch (e) {
-    if (e instanceof joseErrors.JWKSNoMatchingKey) return null
     console.warn('netby auth: refused (own)', JSON.stringify({ reason: (e as Error).name }))
     throw refused()
   }
@@ -110,30 +109,6 @@ async function verifyOwn(token: string): Promise<AuthInfo | null> {
   }
   const scopes = typeof payload.scope === 'string' ? payload.scope.split(' ').filter(Boolean) : []
   return accepted(token, { subject: payload.sub, clientId, scopes, expiration: payload.exp }, 'netby')
-}
-
-/* A token Clerk issued before the move, while CLERK_SECRET_KEY is set. */
-async function verifyWithClerk(token: string): Promise<AuthInfo> {
-  const secretKey = process.env.CLERK_SECRET_KEY
-  if (!secretKey) throw refused()
-  let t
-  try {
-    t = await createClerkClient({ secretKey }).idPOAuthAccessToken.verify(token)
-  } catch (e) {
-    const status = (e as { status?: number }).status
-    console.warn('netby auth: refused (clerk)', JSON.stringify({ status }))
-    if (status && status >= 500) throw new OAuthError(OAuthErrorCode.ServerError, 'Clerk did not answer')
-    throw refused()
-  }
-  if (t.revoked || t.expired || !netbyTokenFor(t.aud, t.clientId)) {
-    console.warn('netby auth: refused', JSON.stringify({ client: t.clientId, revoked: t.revoked, expired: t.expired, aud: t.aud ?? null, expected: netbyResourceUrl().href }))
-    throw refused()
-  }
-  return accepted(token, { subject: t.subject, clientId: t.clientId, scopes: t.scopes ?? [], expiration: t.expiration ?? undefined }, 'clerk')
-}
-
-async function verifyToken(token: string): Promise<AuthInfo> {
-  return (await verifyOwn(token)) ?? verifyWithClerk(token)
 }
 
 export const netbyVerifier: OAuthTokenVerifier = {

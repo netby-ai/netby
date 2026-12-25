@@ -102,7 +102,7 @@ function createAuth() {
          the reviewers' account: nobody new signs up with one. */
       disableSignUp: true,
       minPasswordLength: 15,
-      /* Clerk's digests are bcrypt (scripts/import-clerk-users.ts), so
+      /* Clerk's digests are bcrypt (carried over, src/lib/auth/import.ts), so
          passwords are bcrypt here too. */
       password: {
         hash: (password) => bcrypt.hash(password, 12),

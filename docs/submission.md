@@ -88,7 +88,7 @@ See [OpenAI submission guidance](https://developers.openai.com/plugins/deploy/su
    for an account that has one, with no second factor and no emailed code
    on a new device:
    - the reviewers' account was carried over from Clerk with its password
-     (scripts/import-clerk-users.ts); nobody new signs up with a password,
+     (src/lib/auth/import.ts); nobody new signs up with a password,
      so a new reviewers' account needs a password digest written by hand;
    - try it in a private window on another machine;
    - use a second test account named Sam in the Friday dinner group.
