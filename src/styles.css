@@ -1,79 +1,8 @@
-/* Netby's design system. docs/design.md says what each part is for.
+/* netby.ai's pages. The tokens and the parts every page uses (buttons,
+   fields, cards) are in ui.css; this file lays out the site's frame, the
+   pages behind sign-in and the front page with them. docs/design.md. */
 
-   One typeface (Instrument Sans, self-hosted, OFL), one ink taken from the
-   wordmark (#14161C), one blue taken from the mark (#2B5BFF), white
-   surfaces on a cool grey ground. Every colour, size, radius and gap below
-   comes from these tokens; a page adds none of its own. */
-
-@font-face {
-  font-family: 'Instrument Sans';
-  font-weight: 400 700;
-  font-style: normal;
-  font-display: swap;
-  src: url('/fonts/instrument-sans.woff2') format('woff2');
-}
-
-:root {
-  /* Ink: the wordmark's, at three strengths. */
-  --ink: #14161c;
-  --ink-2: #4a4f5c;
-  --ink-3: #6b7180;
-  /* The mark's blue. --blue-text is the same hue darkened for links and
-     small type on white; --blue-wash tints a selected surface. */
-  --blue: #2b5bff;
-  --blue-text: #1f47d6;
-  --blue-wash: #eef2ff;
-  --ground: #f5f6f8;
-  --surface: #ffffff;
-  --line: rgb(20 22 28 / 0.1);
-  --line-strong: rgb(20 22 28 / 0.18);
-  --flag: #b42318;
-
-  --font: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-
-  /* Type: 14 small, 16 body, 18 lead, 20 heading, 28–40 section, 40–72 display. */
-  --text-s: 14px;
-  --text-m: 16px;
-  --text-l: 18px;
-  --text-h3: 20px;
-  --text-h2: clamp(28px, 4vw, 40px);
-  --text-h1: clamp(40px, 6.4vw, 72px);
-
-  --r-s: 8px;
-  --r-m: 12px;
-  --r-l: 20px;
-
-  --shadow-window: 0 0 0 1px rgb(20 22 28 / 0.08), 0 2px 6px rgb(20 22 28 / 0.06), 0 24px 60px rgb(20 22 28 / 0.12);
-  --page: 1120px;
-  --prose: 680px;
-}
-
-* { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
-html, body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--font); font-size: var(--text-m); line-height: 1.55; }
-h1, h2, h3 { margin: 0; letter-spacing: -0.02em; line-height: 1.15; font-weight: 650; text-wrap: balance; }
-p { margin: 0; text-wrap: pretty; }
-a { color: var(--blue-text); text-underline-offset: 3px; text-decoration-thickness: 1px; }
-a:hover { text-decoration-thickness: 2px; }
-code { font-family: var(--mono); font-size: 0.92em; }
-img { max-width: 100%; }
-:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
-
-.muted { color: var(--ink-3); font-size: var(--text-s); }
-
-/* Buttons: one filled (the page's main action), one outlined. */
-.btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 40px; padding: 8px 16px; border-radius: var(--r-s);
-  font: inherit; font-size: 15px; font-weight: 600; line-height: 1.2; text-decoration: none;
-  background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); cursor: pointer;
-}
-.btn:hover { border-color: var(--ink); text-decoration: none; }
-.btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn-primary { background: var(--ink); color: #fff; border-color: var(--ink); }
-.btn-primary:hover { background: #2a2e38; border-color: #2a2e38; }
-.btn-large { min-height: 48px; padding: 12px 22px; font-size: 16px; border-radius: 10px; }
+@import './ui.css';
 
 /* The site's frame: header, the page, footer. */
 .site { min-height: 100dvh; display: flex; flex-direction: column; }
@@ -135,17 +64,6 @@ img { max-width: 100%; }
 .table th { color: var(--ink-3); text-align: left; font-weight: 500; padding: 6px 8px; }
 .table td { padding: 8px; border-top: 1px solid var(--line); vertical-align: top; }
 
-/* Sign-in and an app's consent: one card in the middle. */
-.auth { display: grid; place-items: center; padding: 40px 12px 0; }
-.auth-card { width: 100%; max-width: 400px; display: grid; gap: 16px; padding: 28px 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); }
-.auth-card h1 { font-size: var(--text-h3); }
-.auth-form { display: grid; gap: 12px; }
-.auth-form label { display: grid; gap: 6px; font-size: var(--text-s); color: var(--ink-2); }
-.auth-form input { font: inherit; font-size: var(--text-m); padding: 9px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-s); background: var(--surface); color: var(--ink); }
-.auth-wide { width: 100%; }
-.auth-actions { display: flex; gap: 10px; }
-.auth-error { color: var(--flag); font-size: var(--text-s); }
-.link-button { font: inherit; background: none; border: 0; padding: 0; color: var(--blue-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 /* Your groups. */
 .page ul.group-list { list-style: none; padding: 0; display: grid; gap: 10px; margin: 24px 0 12px; }
@@ -335,3 +253,16 @@ a.file-chip:hover { text-decoration: none; background: #eceef2; }
   .lp-figure .ask { animation: rise 0.5s 0.8s ease-out both; }
 }
 @keyframes rise { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+
+/* /design: the preview of ui.css. */
+.ds-section { margin-top: var(--s-7); }
+.ds-section h2 { margin-bottom: var(--s-4); }
+.ds-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s-3); }
+.ds-swatch { display: grid; gap: var(--s-2); font-size: var(--text-xs); }
+.ds-swatch span { height: 56px; border-radius: var(--r-s); border: 1px solid var(--line); }
+.ds-row { display: grid; grid-template-columns: 120px 1fr; gap: var(--s-4); align-items: center; }
+.ds-row code { font-size: var(--text-xs); color: var(--ink-3); }
+.ds-bar { display: block; height: 12px; background: var(--blue); border-radius: 2px; }
+.ds-buttons { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; }
+.ds-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-6); align-items: start; }
+@media (max-width: 767px) { .ds-two { grid-template-columns: minmax(0, 1fr); } }

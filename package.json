@@ -7,9 +7,9 @@
     "#/*": "./src/*"
   },
   "scripts": {
-    "dev": "vite dev --port 3000",
+    "dev": "node scripts/build-ui-css.mjs && vite dev --port 3000",
     "generate-routes": "tsr generate",
-    "build": "vite build && node scripts/check-client-bundle.mjs",
+    "build": "node scripts/build-ui-css.mjs && vite build && node scripts/check-client-bundle.mjs",
     "start": "node .output/server/index.mjs",
     "worker": "tsx scripts/worker.ts",
     "db:generate": "drizzle-kit generate",
