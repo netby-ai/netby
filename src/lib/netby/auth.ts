@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { OAuthError, OAuthErrorCode, type AuthInfo, type OAuthTokenVerifier } from '@modelcontextprotocol/server'
 import { createLocalJWKSet, decodeProtectedHeader, jwtVerify, type JSONWebKeySet } from 'jose'
 import { auth } from '#/lib/auth/server'
+import { alert } from './alerts'
 import { noteApp } from './apps'
 import { authIssuer, netbyResourceUrl } from './config'
 
@@ -87,24 +88,32 @@ async function verifyToken(token: string): Promise<AuthInfo> {
     kid = decodeProtectedHeader(token).kid
   } catch {
     console.warn('netby auth: refused', JSON.stringify({ reason: 'not a JWT' }))
+    alert('agent token refused', { reason: 'not a JWT' }, 'notice')
     throw refused()
   }
   const k = await publicKeys(kid)
   if (kid && !k.kids.has(kid)) {
     console.warn('netby auth: refused', JSON.stringify({ reason: 'not signed by Netby' }))
+    /* Mostly tokens Clerk issued before 25 December, until each app
+       connects again: counted hourly, not at once. */
+    alert('agent token refused', { reason: 'not signed by Netby' }, 'notice')
     throw refused()
   }
   let payload
   try {
     ;({ payload } = await jwtVerify(token, k.set, { issuer: authIssuer() }))
   } catch (e) {
-    console.warn('netby auth: refused (own)', JSON.stringify({ reason: (e as Error).name }))
+    const reason = (e as Error).name
+    console.warn('netby auth: refused (own)', JSON.stringify({ reason }))
+    /* An expired token is the normal case: the agent refreshes it. */
+    alert('agent token refused', { reason }, reason === 'JWTExpired' ? 'notice' : 'error')
     throw refused()
   }
   const aud = typeof payload.aud === 'string' ? [payload.aud] : payload.aud
   const clientId = String(payload.client_id ?? payload.azp ?? '')
   if (!payload.sub || !clientId || !netbyTokenFor(aud, clientId)) {
     console.warn('netby auth: refused', JSON.stringify({ client: clientId, aud: aud ?? null, expected: netbyResourceUrl().href }))
+    alert('agent token refused', { reason: 'wrong audience', client: clientId, aud: aud?.join(' ') ?? null })
     throw refused()
   }
   const scopes = typeof payload.scope === 'string' ? payload.scope.split(' ').filter(Boolean) : []

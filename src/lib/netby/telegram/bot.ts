@@ -2,7 +2,9 @@ import { inviteLink, parseTelegramPayload } from '../invite'
 import { timingSafeEqual } from 'node:crypto'
 import { and, eq, inArray } from 'drizzle-orm'
 import { db } from '#/db'
-import { netbyGroups, netbyInboxReads, telegramAccounts, telegramChatMembers, telegramChats, telegramMessages, telegramSends, telegramUpdates } from '#/db/schema'
+import { authUsers } from '#/db/auth-schema'
+import { netbyGroups, netbyInboxReads, telegramAccounts, telegramAlertChats, telegramChatMembers, telegramChats, telegramMessages, telegramSends, telegramUpdates } from '#/db/schema'
+import { alert, alertChatsChanged } from '../alerts'
 import { MAX_FILE_BYTES } from '../files'
 import { safeError } from '../log'
 import {
@@ -88,6 +90,7 @@ export async function serveTelegram(request: Request): Promise<Response> {
     /* Answered 200 all the same: Telegram would send the same update again
        and again, and it was marked handled before it failed. */
     console.error('netby telegram update:', safeError(e))
+    alert('telegram update failed', { detail: safeError(e) })
   }
   return new Response('ok')
 }
@@ -100,6 +103,8 @@ export async function handleUpdate(update: TgUpdate): Promise<void> {
     const m = update.message
     if (m.migrate_to_chat_id) {
       await db.update(telegramChats).set({ chatId: m.migrate_to_chat_id }).where(eq(telegramChats.chatId, m.chat.id))
+      await db.update(telegramAlertChats).set({ chatId: m.migrate_to_chat_id }).where(eq(telegramAlertChats.chatId, m.chat.id))
+      alertChatsChanged()
       return
     }
     if (!m.from || m.from.is_bot) return
@@ -285,6 +290,8 @@ async function privateMessage(m: TgMsg, from: TgUser) {
           const group = (await groupTitle(g))!
           return say(chat, `Leave ${group.title}? The others are told. You can come back with the invite code, and you will see only what is written after.`, { buttons: [[{ text: 'Leave the group', callback_data: `lv:${g}` }]] })
         }
+        case 'alerts':
+          return alertsCommand(chat, from, cmd.args, m.message_id)
         case 'link':
           if (!acct.userId.startsWith('telegram:')) return say(chat, 'This Telegram account is already linked to a Netby account. Send /unlink to stop that.')
           return say(chat, `Open this link within 15 minutes and sign in with the account your AI agent uses on Netby. Then confirm here.\n\n${linkUrl(from.id)}\n\nYour groups in Telegram move to that account. Only open it yourself.`)
@@ -480,6 +487,8 @@ async function groupMessage(m: TgMsg, from: TgUser) {
           await db.delete(telegramChatMembers).where(and(eq(telegramChatMembers.chatId, chat), eq(telegramChatMembers.telegramUserId, from.id)))
           return say(chat, 'You left the Netby group. Write here again to come back.', { replyTo: m.message_id })
         }
+        case 'alerts':
+          return alertsCommand(chat, from, cmd.args, m.message_id)
         case 'unlink': {
           if (!link) return say(chat, 'This chat is not connected to a Netby group.', { replyTo: m.message_id })
           await db.delete(telegramChats).where(eq(telegramChats.chatId, chat))
@@ -583,6 +592,39 @@ export async function askToConfirmLink(telegramUserId: number, accountLabel: str
   })
 }
 
+/* ── alerts ──────────────────────────────────────────────────────────── */
+
+/* /alerts: this chat gets the server's alerts (alerts.ts); /alerts off
+   stops them. Only for a Telegram account linked to a staff account
+   (auth_users.staff, set by hand). For anyone else it is an unknown
+   command, so nothing tells them it exists, and it is in no command menu
+   (ensureTelegramWebhook). */
+async function isStaff(from: TgUser): Promise<string | null> {
+  const account = await accountOf(from.id)
+  if (!account || isTelegramOnly(account.userId)) return null
+  const [u] = await db.select({ staff: authUsers.staff }).from(authUsers).where(eq(authUsers.id, account.userId))
+  return u?.staff === true ? account.userId : null
+}
+
+async function alertsCommand(chat: number, from: TgUser, args: string, replyTo: number) {
+  const staff = await isStaff(from)
+  if (!staff) return say(chat, 'I do not know that command. Send /help to see what I do.', { replyTo })
+  const word = args.trim().toLowerCase()
+  if (word === 'off') {
+    await db.delete(telegramAlertChats).where(eq(telegramAlertChats.chatId, chat))
+    alertChatsChanged()
+    return say(chat, 'This chat no longer gets Netby server alerts.', { replyTo })
+  }
+  if (word && word !== 'on') return say(chat, 'Send /alerts to get Netby server alerts here, or /alerts off to stop them.', { replyTo })
+  await db.insert(telegramAlertChats).values({ chatId: chat, addedBy: staff }).onConflictDoNothing()
+  alertChatsChanged()
+  return say(
+    chat,
+    'This chat now gets Netby server alerts: refused sign-ins of agents, server errors and crashes, with a count when they repeat. No message text, tokens or email addresses are in them. Send /alerts off to stop.',
+    { replyTo },
+  )
+}
+
 /* ── the bot added to, or removed from, a chat ───────────────────────── */
 
 async function membership(u: NonNullable<TgUpdate['my_chat_member']>) {
@@ -591,6 +633,8 @@ async function membership(u: NonNullable<TgUpdate['my_chat_member']>) {
   const was = u.old_chat_member.status
   if ((now === 'left' || now === 'kicked') && was !== 'left' && was !== 'kicked') {
     await db.delete(telegramChats).where(eq(telegramChats.chatId, u.chat.id))
+    await db.delete(telegramAlertChats).where(eq(telegramAlertChats.chatId, u.chat.id))
+    alertChatsChanged()
     return
   }
   if ((now === 'member' || now === 'administrator') && (was === 'left' || was === 'kicked')) await say(u.chat.id, groupHelp(await botUsername()))

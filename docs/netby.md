@@ -955,6 +955,47 @@ URL of the Bot API (the token is in it).
 - Telegram's own limits (about 20 messages a minute in one group chat)
   are met by retrying after a 429, not by pacing.
 
+## Alerts
+
+Added 2026-12-25, after two sign-in failures (ChatGPT's token requests
+refused as `invalid_client`, old tokens refused as «not signed by Netby»)
+sat in the log until a founder ran into them. The server itself tells its
+staff in Telegram, through Netby's own bot, when something breaks
+(`src/lib/netby/alerts.ts`). Nothing outside the app watches it.
+
+- **What is an alert:** a refused request at the token or revoke address
+  (`issuer.ts`); a refused agent token at /mcp (`auth.ts`); a tool that
+  failed on the server, an MCP error; any answer of 500 or more, or a
+  request that throws (`src/server.ts`, the server's entry); an
+  uncaught exception or rejection; the delivery loop failing or stopping;
+  a send to Telegram failing; Resend refusing an email.
+- **Expected noise is a notice**, never sent at once, only counted in an
+  hourly summary: `invalid_grant` at the token address (an old or used
+  code or refresh token: the agent signs in again), an expired agent
+  token (the agent refreshes it), and tokens not signed by Netby (mostly
+  Clerk's, until each app connects again).
+- **How often:** the first error of a kind with the same fields goes out
+  at once; repeats within 15 minutes are counted and said in one message
+  after. At most 20 messages an hour; the rest are counted and said in
+  the next one. Counts live in the process: a restart forgets them.
+- **What an alert shows:** the kind, a count, the time (in
+  `ALERT_TIME_ZONE`, default UTC) and short fields: status, error code,
+  client id, grant type, the address without ids or tokens (`/f/…`,
+  `/join/…`, `/groups/…`), an error's name or its `safeError` text. Every
+  value goes through `clean`: an email address, a JWT or a long random
+  string is replaced by `(hidden)` or `(token)`. Never anything a member
+  wrote.
+- **Where it goes:** chats in `telegram_alert_chats`, turned on by
+  `/alerts` in a group chat or in the private chat with the bot, and off
+  by `/alerts off` or by removing the bot from the chat; and any chat ids
+  in `ALERT_TELEGRAM_CHAT_IDS` (comma separated). Only a Telegram account
+  linked to a staff account (`auth_users.staff`) can use `/alerts`; for
+  anyone else the bot answers as to an unknown command, and the command
+  is in no command menu, so it is not shown to members.
+- **What it cannot see:** a build that fails on Render never starts this
+  code, and a process that dies before it can send says nothing. Render's
+  own deploy notifications cover those.
+
 ## The admin page
 
 `/admin` (`src/components/AdminPage.tsx`, `src/lib/netby/admin.ts` and the server-only `network.ts`),

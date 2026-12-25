@@ -5,6 +5,7 @@ import { appName } from '../apps'
 import { contentOf, forgetDelivered, GONE_NOTE, openName, recordDownload } from '../content'
 import { fileBytes } from '../files'
 import { safeError } from '../log'
+import { alert } from '../alerts'
 import { sendDocument, tg, type TgMessage } from './api'
 import { TELEGRAM_CLIENT, telegramEnabled } from './config'
 
@@ -95,7 +96,11 @@ export async function drainTelegram(limit = 20): Promise<number> {
   for (const r of rows) byChat.set(r.chatId, [...(byChat.get(r.chatId) ?? []), r])
   await Promise.all(
     [...byChat.values()].map(async (list) => {
-      for (const s of list) await attempt(s).catch((e) => console.error('netby telegram send:', safeError(e)))
+      for (const s of list)
+        await attempt(s).catch((e) => {
+          console.error('netby telegram send:', safeError(e))
+          alert('telegram send failed', { detail: safeError(e) })
+        })
     }),
   )
   return rows.length
