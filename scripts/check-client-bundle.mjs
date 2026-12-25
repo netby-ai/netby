@@ -17,3 +17,31 @@ if (found.length) {
   process.exit(1)
 }
 console.log('client bundle: no server code')
+
+/* And the server's files keep better-auth's OAuth request state in one
+   module: the code that attaches the agent's request to a Google sign-in
+   (addOAuthServerContext, in the OAuth provider) and the code that saves
+   it with that sign-in (generateState, in better-auth) must share it. When
+   better-auth went into one bundle and its plugins into another, each had
+   its own copy, and after Google the person landed on their groups instead
+   of going back to the agent (vite.config.ts). */
+const serverDir = resolve(import.meta.dirname, '..', '.output', 'server')
+const adds = []
+const saves = []
+function walk(d) {
+  for (const entry of readdirSync(d, { withFileTypes: true })) {
+    const path = join(d, entry.name)
+    if (entry.isDirectory()) walk(path)
+    else if (entry.name.endsWith('.mjs')) {
+      const text = readFileSync(path, 'utf8')
+      if (text.includes('addOAuthServerContext = async')) adds.push(path)
+      if (text.includes('pendingServerContext')) saves.push(path)
+    }
+  }
+}
+walk(serverDir)
+if (adds.length !== 1 || saves.length !== 1 || adds[0] !== saves[0]) {
+  console.error(`better-auth's OAuth request state is split across server files:\nattached in ${adds.join(', ') || 'none'}\nsaved in ${saves.join(', ') || 'none'}`)
+  process.exit(1)
+}
+console.log('server bundle: one copy of better-auth')
