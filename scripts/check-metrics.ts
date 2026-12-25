@@ -31,10 +31,11 @@ const rows: MetricRows = {
     { id: 'D', createdBy: 'dan', createdAt: ago(31 * D) },
   ],
   joins: [
-    { groupId: 'A', userId: 'abe', at: ago(20 * D + H) },
+    /* abe came by ann's invite link, dee by dan's. */
+    { groupId: 'A', userId: 'abe', at: ago(20 * D + H), invitedBy: 'ann' },
     { groupId: 'B', userId: 'bob', at: ago(3 * D + H) },
     { groupId: 'B', userId: 'ann', at: ago(3 * D) },
-    { groupId: 'D', userId: 'dee', at: ago(30 * D + H) },
+    { groupId: 'D', userId: 'dee', at: ago(30 * D + H), invitedBy: 'dan' },
     /* Joined 2 hours ago: too new for activation. */
     { groupId: 'C', userId: 'new', at: ago(2 * H) },
   ],
@@ -62,6 +63,10 @@ const rows: MetricRows = {
   ],
   /* abe read 2 hours ago without writing; zed only downloaded a file 20
      days ago. */
+  opens: [
+    { day: ago(2 * D), opens: 3 },
+    { day: ago(9 * D), opens: 1 },
+  ],
   reads: [
     { userId: 'abe', at: ago(2 * H) },
     { userId: 'zed', at: ago(20 * D) },
@@ -69,7 +74,7 @@ const rows: MetricRows = {
 }
 
 const m = metricsFrom(rows, now)
-check(`${WEEKS} weeks in each chart, the last ending now`, [m.activeGroups, m.activeUsers, m.groupReturn, m.activation, m.invites, m.delivery].every((x) => x.weeks.length === WEEKS) && m.activeGroups.weeks.at(-1)!.end === now.toISOString())
+check(`${WEEKS} weeks in each chart, the last ending now`, [m.activeGroups, m.activeUsers, m.groupReturn, m.activation, m.invites, m.referrals, m.delivery].every((x) => x.weeks.length === WEEKS) && m.activeGroups.weeks.at(-1)!.end === now.toISOString())
 /* Last 7 days: bea, bob, cal (wrote), abe (read). Last day: bob, cal, abe
    (bea wrote 3 days ago). Last 30 days: also ann (12 days ago), zed, and dan,
    dee (wrote 30 days less an hour ago; dan's 30 days exactly is out). */
@@ -89,8 +94,14 @@ check('invites chart: 3 joins and 2 new groups in the last week', m.invites.week
 check('delivery: 1 of 3 read within a day', m.delivery.count === 1 && m.delivery.of === 3, m.delivery)
 check('delivery: median of 10 min and 2 days', m.delivery.medianMinutes === (10 + 2 * 24 * 60) / 2, m.delivery.medianMinutes)
 
+/* First joins 7 to 35 days ago: ann, abe (20 days), dan (31), dee (30). ann
+   brought abe within the week, dan brought dee: 2 over 4. bea, bob, cal
+   and new came less than 7 days ago. */
+check('referrals: 2 brought in by 4 newcomers', m.referrals.count === 2 && m.referrals.of === 4 && m.referrals.value === 0.5, m.referrals)
+check('referrals: 3 invite page opens this week, 1 the week before', m.referrals.opens.at(-1) === 3 && m.referrals.opens.at(-2) === 1, m.referrals.opens.slice(-3))
+check('referrals: no link joins this week', m.referrals.linkJoins.at(-1) === 0, m.referrals.linkJoins.slice(-5))
 const empty = metricsFrom({ groups: [], posts: [], joins: [], receipts: [], reads: [] }, now)
-check('no data: zero active groups, no shares', empty.activeGroups.value === 0 && empty.activeUsers.value === 0 && empty.activeUsers.month === 0 && empty.groupReturn.value === null && empty.activation.value === null && empty.invites.value === null && empty.delivery.value === null && empty.delivery.medianMinutes === null)
+check('no data: zero active groups, no shares', empty.activeGroups.value === 0 && empty.activeUsers.value === 0 && empty.activeUsers.month === 0 && empty.groupReturn.value === null && empty.activation.value === null && empty.invites.value === null && empty.referrals.value === null && empty.delivery.value === null && empty.delivery.medianMinutes === null)
 
 if (failed) {
   console.log(`\n${failed} failed`)

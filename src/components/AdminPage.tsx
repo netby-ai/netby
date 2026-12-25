@@ -149,6 +149,14 @@ function Metrics({ m }: { m: NetbyMetrics }) {
           show={(p, i) => `${many(p.count, 'join', 'joins')}, ${many(m.invites.newGroups[i] ?? 0, 'new group', 'new groups')}`}
         />
         <Tile
+          title="Brought in by each newcomer"
+          big={m.referrals.value === null ? '—' : m.referrals.value.toLocaleString('en-US', { maximumFractionDigits: 2 })}
+          detail={`${many(m.referrals.count, 'person', 'people')} brought in by ${many(m.referrals.of ?? 0, 'newcomer', 'newcomers')} · ${many(m.referrals.opens.at(-1) ?? 0, 'invite page open', 'invite page opens')} this week`}
+          note="Of people who first made or joined a group 7 to 35 days ago, how many people each brought in through their invite link within 7 days. Goal: 0.5. Chart: by the week they came."
+          metric={m.referrals}
+          show={(p, i) => `${p.of ? `${(p.value ?? 0).toLocaleString('en-US', { maximumFractionDigits: 2 })} (${p.count} by ${p.of})` : 'none'} · ${many(m.referrals.linkJoins[i] ?? 0, 'link join', 'link joins')}, ${many(m.referrals.opens[i] ?? 0, 'open', 'opens')}`}
+        />
+        <Tile
           title="Read within a day"
           big={pct(m.delivery.value)}
           detail={`${share(m.delivery)} · median ${duration(m.delivery.medianMinutes)} to read`}

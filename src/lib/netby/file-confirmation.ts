@@ -51,6 +51,11 @@ p{margin:0 0 14px}
 .btn{display:block;width:100%;min-height:48px;padding:13px 16px;border:0;border-radius:10px;background:var(--ink);color:#fff;font:inherit;font-size:16px;font-weight:600;text-align:center;text-decoration:none;cursor:pointer}
 .btn:hover{background:#2a2e38}
 .link{display:block;text-align:center;color:var(--blue-text);font-size:15px;text-decoration:none}
+.btn-light{background:#fff;color:var(--ink);border:1px solid var(--line-strong)}
+.btn-light:hover{background:var(--ground)}
+h2{margin:24px 0 8px;font-size:17px;line-height:1.3;font-weight:650}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px;background:var(--ground);border:1px solid var(--line);border-radius:6px;padding:2px 5px;overflow-wrap:anywhere}
+a{color:var(--blue-text)}
 .card .link{margin-top:14px}
 form{margin:0 0 14px}
 footer{border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 20px;padding-top:24px;padding-bottom:32px;font-size:14px}
@@ -62,9 +67,9 @@ footer a:hover{color:var(--ink);text-decoration:underline}
 /* The same links as the footer of every netby.ai page (LegalPage.tsx). */
 const footerHtml = `<footer><a href="/privacy">Privacy policy</a><a href="/terms">Terms of use</a><a href="/support">Support</a><a href="mailto:support@netby.ai">support@netby.ai</a></footer>`
 
-export function page(body: string, status = 200, title = 'Netby file') {
+export function page(body: string, status = 200, title = 'Netby file', head = '') {
   return new Response(
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title><style>${STYLE}</style></head><body><header><a href="/"><img src="/logo.svg" alt="Netby"></a></header><main>${body}</main>${footerHtml}</body></html>`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title>${head}<style>${STYLE}</style></head><body><header><a href="/"><img src="/logo.svg" alt="Netby"></a></header><main>${body}</main>${footerHtml}</body></html>`,
     {
       status,
       headers: {

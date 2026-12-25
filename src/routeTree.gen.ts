@@ -21,6 +21,8 @@ import { Route as DocsClaudeRouteImport } from './routes/docs.claude'
 import { Route as FilesIdRouteImport } from './routes/files.$id'
 import { Route as GroupsIndexRouteImport } from './routes/groups.index'
 import { Route as GroupsGroupIdRouteImport } from './routes/groups.$groupId'
+import { Route as JCodeRouteImport } from './routes/j.$code'
+import { Route as JoinCodeRouteImport } from './routes/join.$code'
 import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
 import { Route as OauthConsentRouteImport } from './routes/oauth.consent'
 import { Route as OauthTokenRouteImport } from './routes/oauth.token'
@@ -92,6 +94,16 @@ const GroupsGroupIdRoute = GroupsGroupIdRouteImport.update({
   path: '/groups/$groupId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const JCodeRoute = JCodeRouteImport.update({
+  id: '/j/$code',
+  path: '/j/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JoinCodeRoute = JoinCodeRouteImport.update({
+  id: '/join/$code',
+  path: '/join/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
   id: '/oauth/authorize',
   path: '/oauth/authorize',
@@ -155,6 +167,8 @@ export interface FileRoutesByFullPath {
   '/docs/claude': typeof DocsClaudeRoute
   '/files/$id': typeof FilesIdRoute
   '/groups/$groupId': typeof GroupsGroupIdRoute
+  '/j/$code': typeof JCodeRoute
+  '/join/$code': typeof JoinCodeRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/oauth/token': typeof OauthTokenRoute
@@ -179,6 +193,8 @@ export interface FileRoutesByTo {
   '/docs/claude': typeof DocsClaudeRoute
   '/files/$id': typeof FilesIdRoute
   '/groups/$groupId': typeof GroupsGroupIdRoute
+  '/j/$code': typeof JCodeRoute
+  '/join/$code': typeof JoinCodeRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/oauth/token': typeof OauthTokenRoute
@@ -204,6 +220,8 @@ export interface FileRoutesById {
   '/docs/claude': typeof DocsClaudeRoute
   '/files/$id': typeof FilesIdRoute
   '/groups/$groupId': typeof GroupsGroupIdRoute
+  '/j/$code': typeof JCodeRoute
+  '/join/$code': typeof JoinCodeRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/oauth/token': typeof OauthTokenRoute
@@ -230,6 +248,8 @@ export interface FileRouteTypes {
     | '/docs/claude'
     | '/files/$id'
     | '/groups/$groupId'
+    | '/j/$code'
+    | '/join/$code'
     | '/oauth/authorize'
     | '/oauth/consent'
     | '/oauth/token'
@@ -254,6 +274,8 @@ export interface FileRouteTypes {
     | '/docs/claude'
     | '/files/$id'
     | '/groups/$groupId'
+    | '/j/$code'
+    | '/join/$code'
     | '/oauth/authorize'
     | '/oauth/consent'
     | '/oauth/token'
@@ -278,6 +300,8 @@ export interface FileRouteTypes {
     | '/docs/claude'
     | '/files/$id'
     | '/groups/$groupId'
+    | '/j/$code'
+    | '/join/$code'
     | '/oauth/authorize'
     | '/oauth/consent'
     | '/oauth/token'
@@ -303,6 +327,8 @@ export interface RootRouteChildren {
   DocsClaudeRoute: typeof DocsClaudeRoute
   FilesIdRoute: typeof FilesIdRoute
   GroupsGroupIdRoute: typeof GroupsGroupIdRoute
+  JCodeRoute: typeof JCodeRoute
+  JoinCodeRoute: typeof JoinCodeRoute
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute
   OauthConsentRoute: typeof OauthConsentRoute
   OauthTokenRoute: typeof OauthTokenRoute
@@ -402,6 +428,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GroupsGroupIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/j/$code': {
+      id: '/j/$code'
+      path: '/j/$code'
+      fullPath: '/j/$code'
+      preLoaderRoute: typeof JCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/join/$code': {
+      id: '/join/$code'
+      path: '/join/$code'
+      fullPath: '/join/$code'
+      preLoaderRoute: typeof JoinCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/oauth/authorize': {
       id: '/oauth/authorize'
       path: '/oauth/authorize'
@@ -487,6 +527,8 @@ const rootRouteChildren: RootRouteChildren = {
   DocsClaudeRoute: DocsClaudeRoute,
   FilesIdRoute: FilesIdRoute,
   GroupsGroupIdRoute: GroupsGroupIdRoute,
+  JCodeRoute: JCodeRoute,
+  JoinCodeRoute: JoinCodeRoute,
   OauthAuthorizeRoute: OauthAuthorizeRoute,
   OauthConsentRoute: OauthConsentRoute,
   OauthTokenRoute: OauthTokenRoute,

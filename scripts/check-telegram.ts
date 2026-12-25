@@ -174,12 +174,15 @@ let code = ''
   await send(text(ALICE, '/new Dinner on Friday'))
   const made = lastTo(ALICE) ?? ''
   code = made.match(/Invite code: ([A-Z2-9]{8})/)?.[1] ?? ''
-  check('/new makes a group and gives its code and a join link', !!code && made.includes(`https://t.me/netby_test_bot?start=${code}`), made)
+  check('/new makes a group and gives its code and its invite link to netby.ai', !!code && new RegExp(`Invite link: https://netby\\.example/join/${code}\\?by=[0-9a-f]{12}`).test(made), made)
   const [a] = await db.select().from(telegramAccounts).where(eq(telegramAccounts.telegramUserId, ALICE))
   dinner = a!.currentGroupId!
   check('a Telegram-only account, with the new group chosen', a!.userId === `telegram:${ALICE}` && !!dinner)
-  await send(text(BOB, `/start ${code}`))
-  check('/start with an invite code joins', (lastTo(BOB) ?? '').includes('You joined Dinner on Friday'))
+  const ref = made.match(/\?by=([0-9a-f]{12})/)?.[1] ?? ''
+  await send(text(BOB, `/start ${code}_${ref}`))
+  check('/start with an invite code and who sent it joins', (lastTo(BOB) ?? '').includes('You joined Dinner on Friday'))
+  const [bobIn] = await db.select().from(netbyMembers).where(and(eq(netbyMembers.groupId, dinner), eq(netbyMembers.userId, `telegram:${BOB}`)))
+  check('the join records Telegram, and that alice sent the link', bobIn?.joinedVia === 'telegram' && bobIn?.invitedBy === `telegram:${ALICE}`, bobIn)
   await drainAll()
   check('the others are told in their private chat', (lastTo(ALICE) ?? '').includes('Bob joined the group'))
 

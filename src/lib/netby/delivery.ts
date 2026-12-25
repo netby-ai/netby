@@ -2,6 +2,7 @@ import { and, eq, gt, inArray, isNotNull, lt, sql } from 'drizzle-orm'
 import { db } from '#/db'
 import { netbyDeliveries, netbyInbox, netbyPosts, netbySubscriptions } from '#/db/schema'
 import { open } from '#/lib/seal'
+import { noticeBrowserOnly } from './browser'
 import { sealKey } from './config'
 import { sweepContent } from './content'
 import { safeError } from './log'
@@ -63,6 +64,8 @@ export function oneSubscriptionPerUrl(subs: Array<LiveSub>): Array<LiveSub> {
 export async function enqueueForInbox(rows: Array<InboxRow>): Promise<void> {
   /* People who use Telegram get it there too (telegram/outbox.ts). */
   if (await enqueueTelegram(rows).catch((e) => (console.error('netby telegram enqueue:', safeError(e)), false))) drainSoon()
+  /* People who use only the browser get an email (browser.ts). */
+  void noticeBrowserOnly(rows).catch((e) => console.error('netby browser notice:', safeError(e)))
   const users = [...new Set(rows.map((r) => r.userId))]
   const subs = oneSubscriptionPerUrl(
     await db

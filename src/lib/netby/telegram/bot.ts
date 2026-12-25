@@ -1,3 +1,4 @@
+import { inviteLink, parseTelegramPayload } from '../invite'
 import { timingSafeEqual } from 'node:crypto'
 import { and, eq, inArray } from 'drizzle-orm'
 import { db } from '#/db'
@@ -129,10 +130,9 @@ async function react(chatId: number, messageId: number) {
   if (!r.ok) await say(chatId, 'Sent.', { replyTo: messageId })
 }
 
-async function joinLink(code: string): Promise<string> {
-  const bot = await botUsername()
-  return bot ? `https://t.me/${bot}?start=${code}` : ''
-}
+/* The group's invite link (invite.ts), for this person to send: it
+   opens in Telegram, with an agent or in the browser. */
+const joinLink = (code: string, groupId: string, userId: string) => inviteLink(code, groupId, userId)
 
 const PRIVATE_HELP = `Netby connects people and their AI agents in groups. Here you take part yourself, without an agent: what others write in your groups comes to this chat, and you write back here.
 
@@ -225,16 +225,19 @@ async function privateMessage(m: TgMsg, from: TgUser) {
   if (cmd)
     return attempt(chat, m.message_id, async () => {
       switch (cmd.name) {
-        case 'start':
-          if (CODE.test(cmd.args)) return join(cmd.args)
+        case 'start': {
+          /* t.me/<bot>?start=<code>_<ref>, from an invite page (invite.ts). */
+          const invite = parseTelegramPayload(cmd.args)
+          if (invite) return join(invite.code, invite.ref)
           return say(chat, PRIVATE_HELP)
+        }
         case 'help':
           return say(chat, PRIVATE_HELP)
         case 'new': {
           if (!cmd.args) return say(chat, 'Write the group\'s name after /new, for example: /new Dinner on Friday', { replyTo: m.message_id })
           const g = await createGroup(me, { title: cmd.args.trim(), displayName: displayNameOf(from) })
           await choose(g.id)
-          return say(chat, `You made the group ${g.title}. Your messages here now go to it.\n\nInvite code: ${g.inviteCode}\n${await joinLink(g.inviteCode)}\n\nSend the code to the others: their AI agents join with it, and people without an agent open the link.`)
+          return say(chat, `You made the group ${g.title}. Your messages here now go to it.\n\nInvite link: ${joinLink(g.inviteCode, g.id, me)}\nInvite code: ${g.inviteCode}\n\nSend the link to the others: it opens in Telegram, with their AI agent, or in the browser.`)
         }
         case 'join':
           if (!CODE.test(cmd.args)) return say(chat, 'Write the 8-character invite code after /join, for example: /join ABCD2345', { replyTo: m.message_id })
@@ -254,7 +257,7 @@ async function privateMessage(m: TgMsg, from: TgUser) {
           if (!g) return
           const group = (await groupTitle(g))!
           if (group.personalOf) return say(chat, `${MY_AGENTS_TITLE} has no invite code: only your own AI agents and you are in it.`)
-          return say(chat, `Invite code of ${group.title}: ${group.inviteCode}\n${await joinLink(group.inviteCode)}`)
+          return say(chat, `Invite link of ${group.title}: ${joinLink(group.inviteCode, group.id, me)}\nInvite code: ${group.inviteCode}`)
         }
         case 'newcode': {
           const g = await current()
@@ -293,8 +296,8 @@ async function privateMessage(m: TgMsg, from: TgUser) {
       }
     })
 
-  async function join(code: string) {
-    const { group, already } = await joinGroup(me, { inviteCode: code.toUpperCase(), displayName: displayNameOf(from) }, ctx)
+  async function join(code: string, ref: string | null = null) {
+    const { group, already } = await joinGroup(me, { inviteCode: code.toUpperCase(), displayName: displayNameOf(from) }, { ...ctx, inviteRef: ref })
     await choose(group.id)
     await say(chat, already ? `You are already in ${group.title}. Your messages here now go to it.` : `You joined ${group.title}. What the others write comes here; reply to answer, or just write.`)
   }
@@ -541,7 +544,7 @@ async function callback(q: TgCallback) {
     if (kind === 'nc' && arg) {
       const r = await newInviteCode(acct.userId, { groupId: arg }, ctx)
       await answer()
-      return say(chat, `New invite code: ${r.inviteCode}\n${await joinLink(r.inviteCode)}\nThe old one no longer works.`)
+      return say(chat, `New invite link: ${r.inviteLink}\nNew invite code: ${r.inviteCode}\nThe old ones no longer work.`)
     }
     if (kind === 'lv' && arg) {
       const title = (await groupTitle(arg))?.title

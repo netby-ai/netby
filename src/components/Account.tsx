@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { GroupItem, MyGroup, MyTelegram } from '#/lib/account/groups'
 
 /* The signed-in pages (/groups, /groups/<id>): the list of the person's
@@ -170,7 +170,7 @@ export function GroupsView({ groups, telegram }: { groups: Array<MyGroup>; teleg
               </li>
             ))}
           </ul>
-          <p className="muted">Your assistant writes in these groups. Here you can read what was said.</p>
+          <p className="muted">Your assistant writes in these groups. You can read and write in them here too.</p>
           {steps}
         </>
       )}
@@ -191,14 +191,64 @@ function TelegramNote({ bot, linked }: { bot: string; linked: boolean }) {
         </p>
       ) : (
         <p>
-          People without an AI agent can take part from Telegram: they open <a href={href}>@{bot}</a> and join with an invite code. To read and write in your own groups from Telegram, open the bot and send /link.
+          People without an AI agent can take part from Telegram or from this site: a group's invite link offers both. To read and write in your own groups from Telegram, open the bot <a href={href}>@{bot}</a> and send /link.
         </p>
       )}
     </>
   )
 }
 
-export function GroupView({ title, you, items, older, loadingOlder }: { title: string; you: string; items: Array<GroupItem>; older?: () => void; loadingOlder?: boolean }) {
+/* A copy, in this browser only, of the texts the page has shown: Netby
+   deletes a text once everyone it was for has read it (content.ts), so a
+   reload would otherwise show it gone. Kept for 30 days, like Netby's own
+   limit, under a key per group. */
+const KEEP_MS = 30 * 24 * 60 * 60 * 1000
+const keyOf = (i: { at: string; from: string }) => `${i.at}|${i.from}`
+function useKeptTexts(groupId: string, items: Array<GroupItem>): Array<GroupItem> {
+  const [kept, setKept] = useState<Record<string, { text: string; at: string }>>({})
+  useEffect(() => {
+    const store = `netby:texts:${groupId}`
+    let saved: Record<string, { text: string; at: string }> = {}
+    try {
+      saved = JSON.parse(localStorage.getItem(store) ?? '{}')
+    } catch {
+      saved = {}
+    }
+    const now = Date.now()
+    for (const [k, v] of Object.entries(saved)) if (now - new Date(v.at).getTime() > KEEP_MS) delete saved[k]
+    for (const i of items) if (i.kind === 'message' && i.text !== null) saved[keyOf(i)] = { text: i.text, at: i.at }
+    try {
+      localStorage.setItem(store, JSON.stringify(saved))
+    } catch {
+      /* Private mode or a full store: the page works without the copy. */
+    }
+    setKept(saved)
+  }, [groupId, items])
+  return items.map((i) => (i.kind === 'message' && i.text === null && kept[keyOf(i)] ? { ...i, text: kept[keyOf(i)]!.text, gone: undefined } : i))
+}
+
+const BY_HAND = { telegram: 'typed in Telegram', web: 'typed on netby.ai' } as const
+
+export function GroupView({ groupId, title, you, items, myAgents, inviteLink, send, older, loadingOlder }: { groupId: string; title: string; you: string; items: Array<GroupItem>; myAgents?: boolean; inviteLink?: string | null; send?: (text: string) => Promise<string | null>; older?: () => void; loadingOlder?: boolean }) {
+  const shown = useKeptTexts(groupId, items)
+  const [draft, setDraft] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!send || sending || !draft.trim()) return
+    setSending(true)
+    setError('')
+    try {
+      const problem = await send(draft.trim())
+      if (problem) setError(problem)
+      else setDraft('')
+    } catch {
+      setError('Your message was not sent. Try again.')
+    } finally {
+      setSending(false)
+    }
+  }
   return (
     <>
       <p className="muted back">
@@ -206,18 +256,18 @@ export function GroupView({ title, you, items, older, loadingOlder }: { title: s
       </p>
       <h1>{title}</h1>
       <p className="muted">
-        You are {you} here. These are the messages since you joined, as your assistant reads them. Netby deletes a message's text and files once everyone it was for has received them, and after 30 days in any case.
+        You are {you} here. These are the messages since you joined. Netby deletes a message's text and files once everyone it was for has received them, and after 30 days in any case; this browser keeps its own copy of what you have read here.
       </p>
       {older && (
         <button type="button" className="btn" onClick={older} disabled={loadingOlder}>
           {loadingOlder ? 'Loading' : 'Show earlier'}
         </button>
       )}
-      {items.length === 0 ? (
+      {shown.length === 0 ? (
         <p className="muted">Nothing has been written yet.</p>
       ) : (
         <ol className="thread">
-          {items.map((i, n) =>
+          {shown.map((i, n) =>
             i.kind === 'event' ? (
               <li key={n} className="thread-event">
                 {i.text} · {when(i.at)}
@@ -225,7 +275,7 @@ export function GroupView({ title, you, items, older, loadingOlder }: { title: s
             ) : (
               <li key={n} className={i.you ? 'msg msg-you' : 'msg'}>
                 <div className="msg-head">
-                  <b>{i.from}</b> {i.byHand && <span className="muted">typed in Telegram · </span>}
+                  <b>{i.from}</b> {i.byHand && <span className="muted">{BY_HAND[i.byHand]} · </span>}
                   <span className="muted">{when(i.at)}</span>
                 </div>
                 {i.text !== null ? <div className="msg-text">{i.text}</div> : <div className="msg-text muted">{i.gone ?? 'Deleted from Netby.'}</div>}
@@ -240,6 +290,25 @@ export function GroupView({ title, you, items, older, loadingOlder }: { title: s
             ),
           )}
         </ol>
+      )}
+      {send && !myAgents && (
+        <form className="compose" onSubmit={submit}>
+          <label htmlFor="compose-text">Write to the group</label>
+          <textarea id="compose-text" rows={3} maxLength={4000} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Everyone in the group gets it; their agents see that you typed it yourself." />
+          <button type="submit" className="btn btn-primary" disabled={sending || !draft.trim()}>
+            {sending ? 'Sending' : 'Send'}
+          </button>
+          {error && <p role="alert">{error}</p>}
+        </form>
+      )}
+      {inviteLink && (
+        <section aria-label="Invite">
+          <h2>Invite someone</h2>
+          <p>Send this link. It opens in Telegram, with their own AI agent, or in the browser, so they need no agent.</p>
+          <p>
+            <code>{inviteLink}</code> <CopyButton text={inviteLink} />
+          </p>
+        </section>
       )}
     </>
   )

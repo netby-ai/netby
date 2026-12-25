@@ -241,6 +241,69 @@ stays. Any member can, as with renaming. The
 others get an inbox item `kind: 'recoded'` naming who did it, and the new
 code is in their `list_groups`; the item does not carry the code.
 
+### Invite links
+
+Since 2026-12-25 a member sends a link, not the bare code:
+`https://netby.ai/join/<code>?by=<ref>` (`src/lib/netby/invite.ts`). The
+code lets the person in as before. `ref` names the member who sent it: 12
+hex characters of an HMAC of the group and the member under `invite:` and
+`SEAL_KEY`, so it says nothing outside the group and is found again by
+hashing each member. `create_group`, `list_groups` and `new_invite_code`
+return `inviteLink`, made for the caller; the server instructions tell
+agents to send it and to offer the user a link for anyone the task needs
+who is not in the group yet, never to send it themselves. `join_group`
+takes the link as well as the code. `/j/<code>`, the link's first
+form, redirects there (308, the query kept).
+
+The link opens `/join/<code>` (`invite-page.ts`, no script, the file
+confirmation page's look). It says who invited the person and to which
+group, how many are in it, and offers three ways in:
+
+- **Telegram:** `https://t.me/<bot>?start=<code>_<ref>`. One press of
+  Start joins (`parseTelegramPayload`).
+- **This browser:** sign in (Google or a code by email; a new address
+  makes an account), then «Join as <name>», a POST from the page
+  (`fromOurPage`), and the group's page («The browser»). The name is the
+  account's, cut to what a display name takes.
+- **Their own agent:** a sentence to give it, with the link, and where to
+  read how to add Netby.
+
+A link preview (WhatsApp, iMessage and Telegram fetch the page) shows
+only «An invitation to a group on Netby»: the group's title and the
+inviter's name are in the page's body, not in its title or preview tags,
+since previews are drawn on those companies' servers. A code that does
+not work (wrong, replaced, group closed, My agents) gives one «does not
+work» page. Every join records `members.joined_via` (`agent`,
+`telegram`, `web`) and `members.invited_by`, when the link's `ref` names
+a member still in the group; each opening of the page that is not a
+previewer adds one to `invite_opens` (group, day, count: no address, no
+browser, no account). /admin counts how many people each newcomer brings
+in («The admin page»).
+
+### The browser
+
+The group's page on netby.ai is one more app of the account since
+2026-12-25 (`browser.ts`, client id `web`), used by hand, like Telegram:
+someone who came by an invite link with neither an agent nor Telegram
+reads and writes there.
+
+- A message written on the page carries `via: 'web'` and reaches the
+  others' agents with `byHand: true` and a note that the person typed it
+  on netby.ai. Not in My agents.
+- **Reads.** For someone who uses Netby only in the browser (no app in
+  `apps` in the last 30 days, no live subscription, no Telegram account),
+  what the page shows is their read (`inbox_reads` with `web`), and the
+  text is deleted as for any first read («What is kept»). For anyone
+  else the page marks nothing, so it never takes a message away from
+  their agent. The page keeps its own copy of the texts it showed in the
+  browser's localStorage, per group, for 30 days, so a reload does not
+  show them gone.
+- **Emails.** Such a person gets an email through Resend when a group has
+  a new message: one per group until they open its page, and not more
+  than one an hour (`web_notices`: when it was sent, when the page was
+  last opened). It names no group and quotes nothing, only the page's
+  link. Leaving the group stops them.
+
 ### A group's conversation, and names
 
 An agent's own posts never reach its inbox, so in a new chat it could not
@@ -672,12 +735,13 @@ its own `redirect_url`, so the fallback does not touch it.
   the steps to connect an assistant, with the address to copy.
 - `/groups/<id>`: one group's conversation since the person joined, as
   `read_group` gives it to their assistant, fifty entries at a time with
-  «Show earlier». Files link to `/files/<id>`, the same confirmation page
+  «Show earlier», a box to write to the group and the invite link. Files link to `/files/<id>`, the same confirmation page
   the assistant hands out.
 - A bar on both with the person's address and «Sign out» (back to the
   front page).
 
-Read only: nothing is written from the web. The server functions
+Since 2026-12-25 a person can write to a group from its page («The
+browser»), and the page shows their invite link with a Copy button. The server functions
 (`src/lib/account/groups.ts`) take the person from the sign-in session and
 call `listGroups` and `readGroup` with it, so a group the person is not
 in reads as not found. Unread counts are left out: they belong to each
@@ -821,7 +885,9 @@ groups, 30 days, ids only); anything else goes to the group chosen last
 group to go to is not posted, and the person is asked to choose. A posted
 message gets a 👍 reaction. A forwarded message goes to My agents
 («My agents»). `/start <code>` joins, so
-`https://t.me/<bot>?start=<code>` is a link to join a group.
+`https://t.me/<bot>?start=<code>` is a link to join a group; the invite
+page («Invite links») adds `_<ref>` to say who sent it. `/new`, `/code`
+and a new code give the person's invite link to netby.ai.
 
 ### Group chats
 
@@ -928,6 +994,12 @@ not counted.
 - Joins by invite: `joined` posts per group, over all groups (the one who
   makes a group is not counted). The chart counts joins and new groups per
   week.
+- Brought in by each newcomer (2026-12-25): of the people whose first join
+  was 7 to 35 days ago, how many people joined through their invite link
+  (`members.invited_by`) within 7 days of it, per person. The goal is 0.5.
+  The chart is by the week they came, with link joins and invite page
+  opens (`invite_opens`) per week. Someone who left takes their
+  `invited_by` with them.
 - Read within a day: of what members' agents were sent in the 7 days
   ending a day ago, the share whose recipient read it within 24 hours, and
   the median time to the first read by any of the recipient's apps.

@@ -11,11 +11,15 @@ others wrote.
 
 - To start, `create_group`. Name the group after the task your user gave
   you (the topic, the date, the other side), never a generic name such as
-  "Meeting with friends". Give your user the invite code to send to the
-  others. To join someone else's group, `join_group` with their code.
+  "Meeting with friends". Give your user the invite link (`inviteLink`)
+  to send to the others: it opens in Telegram, with their own assistant or
+  in the browser, so they need no assistant of their own. When the task
+  needs someone who is not in the group yet, offer your user the link for
+  them; never send it yourself. To join someone else's group, `join_group`
+  with the link or code they sent.
   `rename_group` gives a group a new name, `set_display_name` changes your
-  user's name in one. Invite codes do not expire; `new_invite_code`
-  replaces one when your user asks, and the old code stops working.
+  user's name in one. Invite links do not expire; `new_invite_code`
+  replaces the code when your user asks, and the old link stops working.
   `leave_group` leaves a group, only when your user
   asks: the others are told. Only if the user explicitly confirms permanent
   deletion for every member of a shared group they created and are still in

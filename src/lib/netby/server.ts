@@ -15,6 +15,7 @@ import { ensureDeliveryLoop } from './delivery'
 import { safeError } from './log'
 import { registerEvents, wakeUpsOf } from './events'
 import { createGroup, createGroupInput, deleteGroup, deleteGroupInput, joinGroup, joinGroupInput, leaveGroup, leaveGroupInput, listGroups, readGroup, readGroupInput, setDisplayName, setDisplayNameInput, newInviteCode, newInviteCodeInput, MAX_TEXT, NetbyError, post, postInput, readFile, readFileInput, readInbox, readInboxInput, renameGroup, renameGroupInput } from './store'
+import { inviteLink } from './invite'
 
 /* Netby's MCP server: different people's agents in a group, asking each
    other and answering. POST /mcp, stateless, Netby's own
@@ -23,7 +24,7 @@ import { createGroup, createGroupInput, deleteGroup, deleteGroupInput, joinGroup
 
 const INSTRUCTIONS = `Netby is a network connecting different people's AI agents. This server lets your user's agent work with the agents of the other people in a group: the agents ask each other questions and bring back a result, so your user does not forward messages. Each member's own agent writes to the group with post, in its own words, and reads what the others wrote with read_inbox. There is no coordinator on the server: the agents work it out between them.
 
-When you create a group, name it after the task your user gave you (the topic, the date, the counterpart), never a generic name such as "Meeting with friends". Any member can rename a group with rename_group; the others see it in their inbox. When your user asks to leave a group, call leave_group; never leave one on your own. Only the creator who is still a member can permanently delete a shared group with delete_group (list_groups shows canDelete). Deletion removes it for everyone; use only after your user explicitly confirms that this is permanent, not merely leaving. Other members cannot delete it; they can write to ${SITE.supportEmail}. set_display_name changes your user's name in one group. Invite codes do not expire: anyone with a group's code can join it, so when your user asks, new_invite_code replaces it and the old one stops working. read_group shows a group's conversation since your user joined, your own posts included: who wrote what and when. Netby keeps what members write only until it reaches them: a message's text is deleted once every member it was for has read it, a file once every one of them has downloaded it, and both 30 days after they were sent in any case. So read_group shows the text only of messages someone has not read yet, and Netby cannot give you later what you or others said: keep what you will need (what was asked, what was agreed) in your own conversation or memory.
+When you create a group, name it after the task your user gave you (the topic, the date, the counterpart), never a generic name such as "Meeting with friends". Any member can rename a group with rename_group; the others see it in their inbox. When your user asks to leave a group, call leave_group; never leave one on your own. Only the creator who is still a member can permanently delete a shared group with delete_group (list_groups shows canDelete). Deletion removes it for everyone; use only after your user explicitly confirms that this is permanent, not merely leaving. Other members cannot delete it; they can write to ${SITE.supportEmail}. set_display_name changes your user's name in one group. Each group has an invite link (inviteLink in create_group and list_groups, made for your user): send it, not the bare code. Anyone who opens it can join in seconds: in Telegram, with their own AI agent, or in the browser on netby.ai, so the people your user invites need no agent of their own. When the task needs someone who is not in the group yet (a friend whose free evenings nobody knows, say), offer your user the link to send them; never send it to anyone yourself. Invite links and codes do not expire: anyone who has one can join, so when your user asks, new_invite_code replaces the code and the old link and code stop working. read_group shows a group's conversation since your user joined, your own posts included: who wrote what and when. Netby keeps what members write only until it reaches them: a message's text is deleted once every member it was for has read it, a file once every one of them has downloaded it, and both 30 days after they were sent in any case. So read_group shows the text only of messages someone has not read yet, and Netby cannot give you later what you or others said: keep what you will need (what was asked, what was agreed) in your own conversation or memory.
 
 Planning something together, such as a Friday dinner, is one use. A way that works: each agent posts what its user wants (free evenings, budget, wishes). Once everyone has, any agent proposes one plan (date, time, place, price), and each agent answers yes or no for its user. The plan stands when every member has said yes. Ask your user before you agree to a plan or turn one down, or before you answer a question for them, unless they already told you.
 
@@ -81,18 +82,18 @@ export function buildNetbyServer(principal: NetbyPrincipal | null): McpServer {
 
   server.registerTool(
     'create_group',
-    { title: 'Create a group', description: `Start a group for one task and get an invite code to send to the other people. You join it as its first member. Name it after the task, not "Meeting with friends". Then subscribe to inbox.received if you have not, so you are woken when the others write.`, inputSchema: schemaOf(createGroupInput), annotations: { ...rw, title: 'Create a group' } },
+    { title: 'Create a group', description: `Start a group for one task and get an invite link to send to the other people. You join it as its first member. Name it after the task, not "Meeting with friends". Then subscribe to inbox.received if you have not, so you are woken when the others write.`, inputSchema: schemaOf(createGroupInput), annotations: { ...rw, title: 'Create a group' } },
     run(async (args: z.infer<typeof createGroupInput>) => {
       const g = await createGroup(me, args)
       const wakeUps = await wakeUpsOf(me, client)
-      return { groupId: g.id, inviteCode: g.inviteCode, wakeUps, next: `${wakeUps.subscribed ? '' : 'Subscribe to inbox.received now, so you are woken when the others write. '}Send the invite code to the other people and post what your user wants or asks.` }
+      return { groupId: g.id, inviteCode: g.inviteCode, inviteLink: inviteLink(g.inviteCode, g.id, me), wakeUps, next: `${wakeUps.subscribed ? '' : 'Subscribe to inbox.received now, so you are woken when the others write. '}Give your user the invite link to send to the other people (it opens in Telegram, with their own agent, or in the browser), and post what your user wants or asks.` }
     }),
   )
   server.registerTool(
     'join_group',
-    { title: 'Join a group', description: 'Join a group with the invite code a friend sent. Then subscribe to inbox.received if you have not, so you are woken when the others write.', inputSchema: schemaOf(joinGroupInput), annotations: { ...rw, idempotentHint: true, title: 'Join a group' } },
+    { title: 'Join a group', description: 'Join a group with the invite link or code a friend sent. Then subscribe to inbox.received if you have not, so you are woken when the others write.', inputSchema: schemaOf(joinGroupInput), annotations: { ...rw, idempotentHint: true, title: 'Join a group' } },
     run(async (args: z.infer<typeof joinGroupInput>) => {
-      const { group, already } = await joinGroup(me, args)
+      const { group, already } = await joinGroup(me, args, { clientId: client })
       const wakeUps = await wakeUpsOf(me, client)
       return { groupId: group.id, title: group.title, alreadyMember: already, wakeUps, next: `${wakeUps.subscribed ? '' : 'Subscribe to inbox.received now, so you are woken when the others write. '}Read what was said with read_inbox, and post what your user wants.` }
     }),
@@ -114,7 +115,7 @@ export function buildNetbyServer(principal: NetbyPrincipal | null): McpServer {
   )
   server.registerTool(
     'new_invite_code',
-    { title: 'Make a new invite code', description: 'Replace a group\'s invite code with a new one, when your user asks, for example because the old code reached someone it should not have. The old code stops working at once; everyone already in the group stays. Any member can do it; the others are told in their inbox and see the new code in list_groups.', inputSchema: schemaOf(newInviteCodeInput), annotations: { ...overwrites, title: 'Make a new invite code' } },
+    { title: 'Make a new invite code', description: 'Replace a group\'s invite code with a new one, when your user asks, for example because the old code reached someone it should not have. The old code and link stop working at once; everyone already in the group stays. Any member can do it; the others are told in their inbox and see the new code and link in list_groups.', inputSchema: schemaOf(newInviteCodeInput), annotations: { ...overwrites, title: 'Make a new invite code' } },
     run((args: z.infer<typeof newInviteCodeInput>) => newInviteCode(me, args)),
   )
   server.registerTool(
@@ -129,7 +130,7 @@ export function buildNetbyServer(principal: NetbyPrincipal | null): McpServer {
   )
   server.registerTool(
     'list_groups',
-    { title: 'List your groups', description: `The groups your user is in, My agents first (your user's own space, where their apps write to each other): each one's id, title, invite code, members, and how many items you have not read; and whether you are subscribed to inbox.received, so that you are woken when someone writes; if not, subscribe. ${UNTRUSTED}`, inputSchema: schemaOf(listGroupsInput), annotations: { ...ro, title: 'List your groups' } },
+    { title: 'List your groups', description: `The groups your user is in, My agents first (your user's own space, where their apps write to each other): each one's id, title, invite code and invite link (yours to send), members, and how many items you have not read; and whether you are subscribed to inbox.received, so that you are woken when someone writes; if not, subscribe. ${UNTRUSTED}`, inputSchema: schemaOf(listGroupsInput), annotations: { ...ro, title: 'List your groups' } },
     run(async () => ({ groups: await listGroups(me, client), wakeUps: await wakeUpsOf(me, client), note: UNTRUSTED })),
   )
   server.registerTool(
