@@ -11,3 +11,26 @@ index 45bb9e1..7cf46d7 100644
  	const verifyOpts = {
  		issuer: clientId,
  		subject: clientId,
+diff --git a/node_modules/@better-auth/oauth-provider/dist/resource-challenge-CXmUEi9e.mjs b/node_modules/@better-auth/oauth-provider/dist/resource-challenge-CXmUEi9e.mjs
+index eac8215..0bca8e2 100644
+--- a/node_modules/@better-auth/oauth-provider/dist/resource-challenge-CXmUEi9e.mjs
++++ b/node_modules/@better-auth/oauth-provider/dist/resource-challenge-CXmUEi9e.mjs
+@@ -806,13 +806,15 @@ async function validateClientCredentials(ctx, options, clientId, clientSecret, s
+ 	if (!client) throwInvalidClient("client not found", { method: authMethod });
+ 	if (client.disabled) throwInvalidClient("client is disabled", { method: authMethod });
+ 	const registeredAuthMethod = client.tokenEndpointAuthMethod ?? "client_secret_basic";
+-	if (authMethod && registeredAuthMethod !== authMethod) throwInvalidClient(`client registered for ${registeredAuthMethod} cannot use ${authMethod}`, { method: authMethod });
+-	if ((client.tokenEndpointAuthMethod === "private_key_jwt" || isExtensionTokenEndpointAuthMethod(options, client.tokenEndpointAuthMethod)) && !preVerified) throw new APIError$1("BAD_REQUEST", {
++	const publicFallback = authMethod === "none" && !preVerified && !clientSecret && registeredAuthMethod === "private_key_jwt" && options.allowPublicTokenRequest?.(client.clientId) === true;
++	if (publicFallback && grantType === "authorization_code" && !ctx.body?.code_verifier) throwInvalidClient("code_verifier is required without a client assertion", { method: authMethod });
++	if (authMethod && registeredAuthMethod !== authMethod && !publicFallback) throwInvalidClient(`client registered for ${registeredAuthMethod} cannot use ${authMethod}`, { method: authMethod });
++	if ((client.tokenEndpointAuthMethod === "private_key_jwt" || isExtensionTokenEndpointAuthMethod(options, client.tokenEndpointAuthMethod)) && !preVerified && !publicFallback) throw new APIError$1("BAD_REQUEST", {
+ 		error_description: `client registered for ${client.tokenEndpointAuthMethod} must use client_assertion`,
+ 		error: "invalid_client"
+ 	});
+ 	if (!preVerified) {
+-		if (client.tokenEndpointAuthMethod !== "none" && !clientSecret) throwInvalidClient("client secret must be provided", { method: authMethod });
++		if (client.tokenEndpointAuthMethod !== "none" && !clientSecret && !publicFallback) throwInvalidClient("client secret must be provided", { method: authMethod });
+ 		if (clientSecret && !client.clientSecret) throwInvalidClient("public client, client secret should not be received", { method: authMethod });
+ 		if (clientSecret && !await verifyStoredClientSecret(ctx, options, client.clientSecret, clientSecret)) throwInvalidClient("invalid client_secret", { method: authMethod });
+ 	}

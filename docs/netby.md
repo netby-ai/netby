@@ -87,7 +87,11 @@ read in the metadata, `clerk.netby.ai/oauth/token` or
 under `/api/auth` and the bare issuer, so a small patch to
 `@better-auth/oauth-provider` (`patches/`, applied by `npm ci`; the
 package is pinned to the patched version) adds `clientAssertionAudiences`,
-which `server.ts` sets to those two. A refused token or revoke request is
+which `server.ts` sets to those two. Some ChatGPT connections (another
+surface, or dots) exchange the code as a public client instead, with PKCE
+and no assertion, under the same client id; the same patch adds
+`allowPublicTokenRequest`, which `server.ts` grants to ChatGPT's client
+ids only, and such an exchange still needs the PKCE verifier. A refused token or revoke request is
 logged as `netby auth: token refused`, with the reason and the audience
 the agent signed for, never the code or the token.
 
