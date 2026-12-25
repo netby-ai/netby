@@ -183,7 +183,13 @@ function createAuth() {
            /api/auth and the bare issuer. clientAssertionAudiences is
            Netby's patch to the provider (patches/), pinned to its version. */
         clientAssertionAudiences: [`${authIssuer()}${ISSUER_PATHS.token}`, `${authIssuer()}${ISSUER_PATHS.revoke}`],
-      } as Parameters<typeof mcp>[0] & { clientAssertionAudiences: Array<string> }),
+        /* Some ChatGPT connections (another surface, or dots) exchange the
+           code as a public client, with PKCE and no assertion, under the
+           same client id that names private_key_jwt. ChatGPT's own clients
+           may do that (Netby's patch, patches/); the code still needs its
+           PKCE verifier, and anyone else's client still has to sign. */
+        allowPublicTokenRequest: (clientId: string) => CHATGPT_CLIENT.test(clientId),
+      } as Parameters<typeof mcp>[0] & { clientAssertionAudiences: Array<string>; allowPublicTokenRequest: (clientId: string) => boolean }),
       cimd({
         fetchClientMetadataResource: cimdTransport(),
         metadataProfile: 'mcp-2026-07-28',
@@ -191,6 +197,10 @@ function createAuth() {
     ],
   })
 }
+
+/* ChatGPT's metadata-document clients: the app's own and the ones OpenAI's
+   plugin portal registers (https://chatgpt.com/oauth/<id>/client.json). */
+const CHATGPT_CLIENT = /^https:\/\/chatgpt\.com\/oauth\/(?:[A-Za-z0-9_-]{1,64}\/)?client\.json$/
 
 /* The domain the sign-in cookie is shared on: AUTH_COOKIE_DOMAIN, or, when
    the issuer's host is under the site's (clerk.netby.ai under netby.ai),

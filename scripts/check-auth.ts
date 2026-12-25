@@ -16,6 +16,8 @@
      the issuer's addresses, clerk.netby.ai/oauth/token and
      /oauth/token/revoke, and they are taken (patches/: Better Auth by
      itself takes only its own /api/auth addresses and the bare issuer);
+     an unsigned exchange from ChatGPT with the PKCE verifier is taken
+     too, and one without the verifier is not;
    - the code and the PKCE verifier give a JWT for https://netby.ai/mcp,
      subject the Clerk id, that /mcp's verifier takes; a token without a
      resource gets the same audience; a wrong verifier, a used code and a
@@ -212,6 +214,27 @@ for (const client of Object.values(CLIENTS)) {
   check('a revoked refresh token refused', afterRevoke.status === 400, afterRevoke.status)
   const again = await token({ grant_type: 'authorization_code', code: code2, redirect_uri: client.redirect, client_id: client.id, code_verifier: c2.verifier, resource: RESOURCE })
   check('a used code refused', again.status === 400, again.status)
+}
+
+/* Some ChatGPT connections exchange the code as a public client: PKCE, no
+   assertion, the same client id (seen 2026-12-25). Taken from ChatGPT's
+   clients only, and never without the PKCE verifier. */
+console.log('ChatGPT without an assertion')
+{
+  const unsigned = (body: Record<string, string>) => forwardToProvider(new Request(`${ISSUER}/oauth/token`, form(body)), 'token')
+  const c = await connect(CLIENTS.chatgpt)
+  const code = (c.toConsent.pathname === '/oauth/consent' ? await consent(c.toConsent, true) : c.toConsent).searchParams.get('code') ?? ''
+  const res = await unsigned({ grant_type: 'authorization_code', code, redirect_uri: CLIENTS.chatgpt.redirect, client_id: CLIENTS.chatgpt.id, code_verifier: c.verifier, resource: RESOURCE })
+  const t = (await res.json()) as { access_token?: string; refresh_token?: string }
+  check('the code and the PKCE verifier give tokens', res.status === 200 && !!t.access_token && !!t.refresh_token, { status: res.status, t })
+  const who = netbyPrincipalOf(await netbyVerifier.verifyAccessToken(t.access_token ?? ''))
+  check('/mcp takes that token', who?.clientId === CLIENTS.chatgpt.id, who)
+  const r = await unsigned({ grant_type: 'refresh_token', refresh_token: t.refresh_token ?? '', client_id: CLIENTS.chatgpt.id })
+  check('refresh without an assertion works', r.status === 200, r.status)
+  const c2 = await connect(CLIENTS.chatgpt)
+  const code2 = (c2.toConsent.pathname === '/oauth/consent' ? await consent(c2.toConsent, true) : c2.toConsent).searchParams.get('code') ?? ''
+  const noVerifier = await unsigned({ grant_type: 'authorization_code', code: code2, redirect_uri: CLIENTS.chatgpt.redirect, client_id: CLIENTS.chatgpt.id, resource: RESOURCE })
+  check('without the PKCE verifier: refused', noVerifier.status >= 400, noVerifier.status)
 }
 
 console.log('without a resource (the plugin portal)')
