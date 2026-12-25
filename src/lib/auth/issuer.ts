@@ -1,3 +1,4 @@
+import { decodeJwt } from 'jose'
 import { netbyResourceUrl } from '#/lib/netby/config'
 import { AUTH_BASE_PATH, authBaseUrl, authIssuer, ISSUER_PATHS, PROVIDER_PATHS } from './config'
 import { auth } from './server'
@@ -61,9 +62,36 @@ export async function forwardToProvider(request: Request, which: Which): Promise
     init.body = await request.arrayBuffer()
   }
   const res = await auth().handler(new Request(target, init))
+  if ((which === 'token' || which === 'revoke') && res.status >= 400) await logRefusal(which, init.body, res)
   const location = res.headers.get('location')
   if (!location || !location.startsWith('/')) return res
   const headers = new Headers(res.headers)
   headers.set('location', `${authBaseUrl()}${location}`)
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers })
+}
+
+/* A refused token or revoke request, in the logs: what the provider said
+   and who asked, so a failing agent can be told apart (ChatGPT signs its
+   requests, Claude does not). Never a code, a token or the assertion
+   itself: only its audience, which says which address the agent signed
+   for. */
+async function logRefusal(which: Which, body: RequestInit['body'], res: Response) {
+  try {
+    const form = body instanceof ArrayBuffer ? new URLSearchParams(new TextDecoder().decode(body)) : new URLSearchParams()
+    const answer = (await res.clone().json().catch(() => ({}))) as { error?: unknown; error_description?: unknown }
+    const assertion = form.get('client_assertion')
+    let assertionAud: unknown
+    if (assertion) {
+      try {
+        assertionAud = decodeJwt(assertion).aud
+      } catch {
+        assertionAud = 'unreadable'
+      }
+    }
+    console.warn(
+      `netby auth: ${which} refused ${JSON.stringify({ status: res.status, error: answer.error, description: answer.error_description, grant: form.get('grant_type'), client: form.get('client_id'), assertionAud })}`,
+    )
+  } catch {
+    console.warn(`netby auth: ${which} refused ${JSON.stringify({ status: res.status })}`)
+  }
 }

@@ -1,0 +1,13 @@
+diff --git a/node_modules/@better-auth/oauth-provider/dist/authorize-CLD6hoUb.mjs b/node_modules/@better-auth/oauth-provider/dist/authorize-CLD6hoUb.mjs
+index 45bb9e1..7cf46d7 100644
+--- a/node_modules/@better-auth/oauth-provider/dist/authorize-CLD6hoUb.mjs
++++ b/node_modules/@better-auth/oauth-provider/dist/authorize-CLD6hoUb.mjs
+@@ -5090,7 +5090,7 @@ async function verifyClientAssertion(ctx, opts, clientAssertion, clientAssertion
+ 	const jwks = await fetchClientJwks(ctx, opts, client);
+ 	const endpointAudience = expectedAudience ?? getAuthEndpointUrl(ctx, "/oauth2/token");
+ 	const issuerAudience = getIssuer(ctx, opts);
+-	const acceptedAudiences = options?.endpointAudienceOnly ? [endpointAudience] : [.../* @__PURE__ */ new Set([endpointAudience, issuerAudience])];
++	const acceptedAudiences = options?.endpointAudienceOnly ? [endpointAudience] : [.../* @__PURE__ */ new Set([endpointAudience, issuerAudience, ...(opts.clientAssertionAudiences ?? [])])];
+ 	const verifyOpts = {
+ 		issuer: clientId,
+ 		subject: clientId,

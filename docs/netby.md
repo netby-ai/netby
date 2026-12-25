@@ -80,6 +80,24 @@ only when the metadata has `client_id_metadata_document_supported` and
 `"none"` among the token endpoint's auth methods; both are there and the
 check tests them.
 
+ChatGPT's document names `private_key_jwt`: it signs each token and revoke
+request with its key (`chatgpt.com/oauth/jwks.json`), for the address it
+read in the metadata, `clerk.netby.ai/oauth/token` or
+`/oauth/token/revoke`. Better Auth by itself takes only its own addresses
+under `/api/auth` and the bare issuer, so a small patch to
+`@better-auth/oauth-provider` (`patches/`, applied by `npm ci`; the
+package is pinned to the patched version) adds `clientAssertionAudiences`,
+which `server.ts` sets to those two. A refused token or revoke request is
+logged as `netby auth: token refused`, with the reason and the audience
+the agent signed for, never the code or the token.
+
+Two things in the build keep sign-in working: the router keeps the
+address's query as it came (`src/lib/search.ts`: the signed request on
+`/sign-in` and `/oauth/consent` repeats `ba_param`, which the router's
+default rewrote), and vite bundles better-auth with its plugins
+(`vite.config.ts`: two copies of its request state lost the agent's
+request across a Google sign-in; `npm run build` checks it).
+
 The flow: authorize → the sign-in page on netby.ai if the person is not
 signed in (Google, a code by email, or a password) → `/oauth/consent`, the
 first time an app asks → back to the app with a code, `state` and `iss`.

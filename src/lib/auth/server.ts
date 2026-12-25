@@ -9,7 +9,7 @@ import bcrypt from 'bcryptjs'
 import { db } from '#/db'
 import * as schema from '#/db/schema'
 import { netbyResourceUrl } from '#/lib/netby/config'
-import { AUTH_BASE_PATH, authBaseUrl, authIssuer, USER_ID_PREFIX } from './config'
+import { AUTH_BASE_PATH, authBaseUrl, authIssuer, ISSUER_PATHS, USER_ID_PREFIX } from './config'
 import { sendSignInCode } from './mail'
 
 /* Server only: Netby's own sign-in and OAuth authorization server, Better
@@ -170,7 +170,14 @@ function createAuth() {
         refreshTokenExpiresIn: 90 * 24 * 60 * 60,
         grantTypes: ['authorization_code', 'refresh_token'],
         advertisedMetadata: { scopes_supported: ['offline_access'] },
-      }),
+        /* ChatGPT signs its token and revoke requests (private_key_jwt)
+           for the addresses it read in the issuer's metadata,
+           clerk.netby.ai/oauth/token and /oauth/token/revoke (issuer.ts),
+           while Better Auth by itself takes only its own addresses under
+           /api/auth and the bare issuer. clientAssertionAudiences is
+           Netby's patch to the provider (patches/), pinned to its version. */
+        clientAssertionAudiences: [`${authIssuer()}${ISSUER_PATHS.token}`, `${authIssuer()}${ISSUER_PATHS.revoke}`],
+      } as Parameters<typeof mcp>[0] & { clientAssertionAudiences: Array<string> }),
       cimd({
         fetchClientMetadataResource: cimdTransport(),
         metadataProfile: 'mcp-2026-07-28',

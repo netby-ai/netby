@@ -12,6 +12,10 @@
      (served here by a stand-in transport), go through authorize: not
      signed in → the sign-in page on netby.ai; signed in → the consent
      page; Allow → back to the agent with a code, state and iss;
+   - ChatGPT signs its token and revoke requests (private_key_jwt) for
+     the issuer's addresses, clerk.netby.ai/oauth/token and
+     /oauth/token/revoke, and they are taken (patches/: Better Auth by
+     itself takes only its own /api/auth addresses and the bare issuer);
    - the code and the PKCE verifier give a JWT for https://netby.ai/mcp,
      subject the Clerk id, that /mcp's verifier takes; a token without a
      resource gets the same audience; a wrong verifier, a used code and a
@@ -24,6 +28,7 @@
    (a scratch database, migrated: it adds accounts and deletes nothing) */
 import { createHash, randomBytes } from 'node:crypto'
 import bcrypt from 'bcryptjs'
+import { SignJWT, exportJWK, generateKeyPair } from 'jose'
 
 /* Fixed, so the signing keys this script's first run stored stay readable
    (Better Auth's secret comes from SEAL_KEY, server.ts). */
@@ -55,19 +60,42 @@ const CLIENTS = {
   claude: { id: 'https://claude.ai/oauth/mcp-oauth-client-metadata', name: 'Claude', redirect: 'https://claude.ai/api/mcp/auth_callback' },
 }
 
-/* The agents' metadata documents, as their own sites serve them. */
+/* The agents' metadata documents, as their own sites serve them. ChatGPT
+   signs its token and revoke requests with its own key (private_key_jwt,
+   keys at chatgpt.com/oauth/jwks.json) for the addresses it read in the
+   issuer's metadata; Claude is a public client. */
+const CHATGPT_JWKS = 'https://chatgpt.com/oauth/jwks.json'
+const chatgptKeys = await generateKeyPair('RS256')
+const chatgptJwk = { ...(await exportJWK(chatgptKeys.publicKey)), kid: 'chatgpt-check', alg: 'RS256', use: 'sig' }
 setCimdTransportForTests(async (input) => {
   const url = String(input instanceof Request ? input.url : input)
+  if (url === CHATGPT_JWKS) return Response.json({ keys: [chatgptJwk] }, { headers: { 'cache-control': 'max-age=3600' } })
   const c = Object.values(CLIENTS).find((x) => x.id === url)
   if (!c) return new Response('not found', { status: 404 })
+  const auth = c === CLIENTS.chatgpt ? { token_endpoint_auth_method: 'private_key_jwt', jwks_uri: CHATGPT_JWKS } : { token_endpoint_auth_method: 'none' }
   return Response.json(
-    { client_id: c.id, client_name: c.name, redirect_uris: [c.redirect], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none' },
+    { client_id: c.id, client_name: c.name, redirect_uris: [c.redirect], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], ...auth },
     { headers: { 'cache-control': 'max-age=3600' } },
   )
 })
 
+/* ChatGPT's request, signed for the issuer's address it is sent to. */
+async function signed(body: Record<string, string>, address: string): Promise<Record<string, string>> {
+  if (body.client_id !== CLIENTS.chatgpt.id) return body
+  const assertion = await new SignJWT({})
+    .setProtectedHeader({ alg: 'RS256', kid: chatgptJwk.kid })
+    .setIssuer(CLIENTS.chatgpt.id)
+    .setSubject(CLIENTS.chatgpt.id)
+    .setAudience(address)
+    .setIssuedAt()
+    .setExpirationTime('2m')
+    .setJti(randomBytes(12).toString('hex'))
+    .sign(chatgptKeys.privateKey)
+  return { ...body, client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer', client_assertion: assertion }
+}
+
 const form = (body: Record<string, string>) => ({ method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body) })
-const token = (body: Record<string, string>) => forwardToProvider(new Request(`${ISSUER}/oauth/token`, form(body)), 'token')
+const token = async (body: Record<string, string>) => forwardToProvider(new Request(`${ISSUER}/oauth/token`, form(await signed(body, `${ISSUER}/oauth/token`))), 'token')
 
 /* ── the issuer's metadata ─────────────────────────────────────────── */
 console.log('metadata')
@@ -175,7 +203,7 @@ for (const client of Object.values(CLIENTS)) {
   const bogus = await token({ grant_type: 'refresh_token', refresh_token: 'not-a-refresh-token', client_id: client.id })
   const bj = (await bogus.json()) as { error?: string }
   check('a nonsense refresh token: invalid_grant', bogus.status === 400 && bj.error === 'invalid_grant', bj)
-  const rev = await forwardToProvider(new Request(`${ISSUER}/oauth/token/revoke`, form({ token: n1.refresh_token!, token_type_hint: 'refresh_token', client_id: client.id })), 'revoke')
+  const rev = await forwardToProvider(new Request(`${ISSUER}/oauth/token/revoke`, form(await signed({ token: n1.refresh_token!, token_type_hint: 'refresh_token', client_id: client.id }, `${ISSUER}/oauth/token/revoke`))), 'revoke')
   check('revoke answers 200', rev.status === 200, rev.status)
   const afterRevoke = await token({ grant_type: 'refresh_token', refresh_token: n1.refresh_token!, client_id: client.id })
   check('a revoked refresh token refused', afterRevoke.status === 400, afterRevoke.status)
