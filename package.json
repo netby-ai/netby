@@ -16,7 +16,8 @@
     "db:migrate": "node scripts/migrate.mjs",
     "db:studio": "drizzle-kit studio",
     "check": "tsc --noEmit",
-    "plugin": "node --import tsx scripts/build-plugin.ts"
+    "plugin": "node --import tsx scripts/build-plugin.ts",
+    "postinstall": "patch-package"
   },
   "engines": {
     "node": ">=22",
@@ -27,7 +28,7 @@
     "@aws-sdk/client-s3": "^3.1192.0",
     "@better-auth/cimd": "^1.7.32",
     "@better-auth/mcp": "^1.7.32",
-    "@better-auth/oauth-provider": "^1.7.32",
+    "@better-auth/oauth-provider": "1.7.32",
     "@clerk/backend": "^3.39.1",
     "@modelcontextprotocol/server": "^2.4.0",
     "@tanstack/react-router": "1.170.42",
@@ -37,6 +38,7 @@
     "drizzle-orm": "^0.45.1",
     "jose": "^6.3.1",
     "nitro": "^3.0.260610-beta",
+    "patch-package": "^8.0.1",
     "pg": "^8.16.3",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
