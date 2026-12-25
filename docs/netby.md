@@ -99,8 +99,9 @@ made in Clerk were carried over as they were (scripts/import-clerk-users.ts),
 so every table that names a person kept working. Staff is a column,
 `auth_users.staff`, set by hand.
 
-The sign-in cookie is shared between netby.ai and clerk.netby.ai when
-`AUTH_COOKIE_DOMAIN=netby.ai`, so an agent's authorize request on the
+The sign-in cookie is shared between netby.ai and clerk.netby.ai (the
+issuer's host is under the site's, so the cookie's domain is netby.ai;
+`AUTH_COOKIE_DOMAIN` overrides it), so an agent's authorize request on the
 issuer's host sees the person signed in on the site.
 
 ### Leaving Clerk

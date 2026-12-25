@@ -43,9 +43,15 @@ const newUserId = () => USER_ID_PREFIX + randomBytes(20).toString('base64url').r
    (NETBY_SCOPES): the token's subject is all /mcp needs. */
 const SCOPES = ['openid', 'profile', 'email', 'offline_access']
 
+/* Netby's Google Cloud OAuth client: GOOGLE_AUTH_CLIENT_ID and
+   GOOGLE_AUTH_CLIENT_SECRET, the names set on Render. */
+export const googleClient = () => ({
+  clientId: process.env.GOOGLE_AUTH_CLIENT_ID ?? process.env.GOOGLE_CLIENT_ID,
+  clientSecret: process.env.GOOGLE_AUTH_CLIENT_SECRET ?? process.env.GOOGLE_CLIENT_SECRET,
+})
+
 function google() {
-  const clientId = process.env.GOOGLE_CLIENT_ID
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET
+  const { clientId, clientSecret } = googleClient()
   if (!clientId || !clientSecret) return {}
   return { google: { clientId, clientSecret, prompt: 'select_account' as const } }
 }
@@ -127,7 +133,7 @@ function createAuth() {
       /* One sign-in for netby.ai and the issuer's host, so an agent's
          authorize request on clerk.netby.ai sees the person signed in on
          netby.ai. */
-      crossSubDomainCookies: process.env.AUTH_COOKIE_DOMAIN ? { enabled: true, domain: process.env.AUTH_COOKIE_DOMAIN } : undefined,
+      crossSubDomainCookies: cookieDomain() ? { enabled: true, domain: cookieDomain()! } : undefined,
       useSecureCookies: authBaseUrl().startsWith('https://'),
       /* The visitor's address, for rate limits: Render's edge puts it in
          True-Client-IP (to check on the first deploy: the log warns when
@@ -171,6 +177,16 @@ function createAuth() {
       }),
     ],
   })
+}
+
+/* The domain the sign-in cookie is shared on: AUTH_COOKIE_DOMAIN, or, when
+   the issuer's host is under the site's (clerk.netby.ai under netby.ai),
+   the site's host. None when they are the same host (locally). */
+function cookieDomain(): string | null {
+  if (process.env.AUTH_COOKIE_DOMAIN) return process.env.AUTH_COOKIE_DOMAIN
+  const site = new URL(authBaseUrl()).hostname
+  const issuer = new URL(authIssuer()).hostname
+  return issuer !== site && issuer.endsWith(`.${site}`) ? site : null
 }
 
 /* The CIMD fetcher, replaceable by a test that has no network

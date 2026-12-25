@@ -109,6 +109,7 @@ const { importAccount } = await import('../src/lib/auth/import')
 
 let created = 0
 let kept = 0
+const taken: Array<string> = []
 const noDigest: Array<string> = []
 const noEmail: Array<string> = []
 for (const u of users) {
@@ -136,6 +137,11 @@ for (const u of users) {
     continue
   }
   const r = await importAccount(account)
+  if (r === 'address taken') {
+    taken.push(u.id)
+    console.log(`NOT carried ${what}: its address already has another account here`)
+    continue
+  }
   if (r === 'created') created++
   else kept++
   console.log(`${r === 'created' ? 'carried' : 'already there'} ${what}`)
@@ -143,5 +149,6 @@ for (const u of users) {
 
 console.log(`\n${users.length} accounts in Clerk${values.write ? `: ${created} carried, ${kept} already there` : ' (nothing written: pass --write)'}`)
 if (noDigest.length) console.log(`had a password but no digest in the CSV (sign in with Google or a code): ${noDigest.join(', ')}`)
+if (taken.length) console.log(`address already used by an account made here (someone signed in before the import; fix by hand): ${taken.join(', ')}`)
 if (noEmail.length) console.log(`no email address, left out: ${noEmail.join(', ')}`)
 process.exit(0)

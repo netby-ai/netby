@@ -3,11 +3,13 @@ import { SITE } from '#/lib/site'
 
 /* Server only: the email with a sign-in code, sent through Resend's API
    (https://resend.com/docs/api-reference/emails/send-email). RESEND_API_KEY
-   and MAIL_FROM come from the environment; without them the email way of
-   signing in is off (signInMethods) and nothing is sent. The code itself
-   is never logged. */
+   comes from the environment; without it the email way of signing in is
+   off (signInMethods) and nothing is sent. The code itself
+   is never logged. MAIL_FROM defaults to signin@netby.ai, which Resend
+   sends only once netby.ai is a verified domain there. */
 
-export const emailCodesEnabled = () => !!process.env.RESEND_API_KEY && !!process.env.MAIL_FROM
+export const emailCodesEnabled = () => !!process.env.RESEND_API_KEY
+const mailFrom = () => process.env.MAIL_FROM ?? `${SITE.name} <signin@netby.ai>`
 
 export async function sendSignInCode(email: string, code: string): Promise<void> {
   if (!emailCodesEnabled()) {
@@ -30,7 +32,7 @@ export async function sendSignInCode(email: string, code: string): Promise<void>
         'user-agent': USER_AGENT,
       },
       body: JSON.stringify({
-        from: process.env.MAIL_FROM,
+        from: mailFrom(),
         to: [email],
         subject: `${code} is your ${SITE.name} code`,
         text,

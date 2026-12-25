@@ -26,15 +26,22 @@ export interface CarriedAccount {
 
 const rowId = () => randomBytes(16).toString('hex')
 
-export async function importAccount(a: CarriedAccount): Promise<'created' | 'kept'> {
+export async function importAccount(a: CarriedAccount): Promise<'created' | 'kept' | 'address taken'> {
   if (!/^user_[A-Za-z0-9]+$/.test(a.id)) throw new Error(`not a Clerk user id: ${a.id}`)
   if (a.passwordDigest && !/^\$2[aby]\$\d{2}\$/.test(a.passwordDigest)) throw new Error(`${a.id}: the password digest is not bcrypt`)
   const created = a.createdAt ?? new Date()
   const res = await db.execute(sql`
     insert into auth_users (id, name, email, email_verified, staff, created_at, updated_at)
     values (${a.id}, ${a.name}, ${a.email.toLowerCase()}, ${a.emailVerified}, ${a.staff === true}, ${created}, now())
-    on conflict (id) do nothing`)
+    on conflict do nothing`)
   const inserted = (res.rowCount ?? 0) > 0
+  /* An account made here with the same address before the import ran
+     (someone signed in on the new site first): left for a person to
+     decide, since its id is not the one Netby's tables use. */
+  if (!inserted) {
+    const same = await db.execute(sql`select 1 from auth_users where id = ${a.id}`)
+    if ((same.rowCount ?? 0) === 0) return 'address taken'
+  }
   if (a.googleId) {
     await db.execute(sql`
       insert into auth_accounts (id, account_id, provider_id, user_id, created_at, updated_at)
