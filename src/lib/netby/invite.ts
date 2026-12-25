@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { netbyResourceUrl, sealKey } from './config'
 
 /* Invite links (docs/netby.md, «Invite links»). A group's link is
-   https://netby.ai/j/<code>?by=<ref>: the code lets the person in, as it
+   https://netby.ai/join/<code>?by=<ref>: the code lets the person in, as it
    always did, and `ref` says which member sent it, so /admin can count who
    brings in whom. Anyone who opens the link can join: in Telegram, with
    their own agent, or in the browser (invite-page.ts).
@@ -30,7 +30,7 @@ export const inviteOrigin = () => netbyResourceUrl().origin
 
 /* The link a member sends. */
 export function inviteLink(code: string, groupId: string, userId: string): string {
-  return `${inviteOrigin()}/j/${code}?by=${inviteRef(groupId, userId)}`
+  return `${inviteOrigin()}/join/${code}?by=${inviteRef(groupId, userId)}`
 }
 
 /* Telegram's payload for the same invite: `<code>_<ref>`, or the code alone. */
@@ -42,12 +42,13 @@ export function parseTelegramPayload(payload: string): { code: string; ref: stri
 }
 
 /* What an agent is given to join with: the bare code, or the whole link a
-   friend pasted (netby.ai/j/<code>?by=<ref>, with or without https://).
+   friend pasted (netby.ai/join/<code>?by=<ref>, with or without https://;
+   /j/<code>, the first form of the link, works too).
    Null when it is neither. */
 export function parseInvite(input: string): { code: string; ref: string | null } | null {
   const s = input.trim()
   if (/^[A-Za-z2-9]{8}$/.test(s)) return { code: s.toUpperCase(), ref: null }
-  const m = /(?:^|\/)j\/([A-Za-z2-9]{8})(?:[/?#]|$)/.exec(s)
+  const m = /(?:^|\/)(?:join|j)\/([A-Za-z2-9]{8})(?:[/?#]|$)/.exec(s)
   if (!m) return null
   const by = /[?&]by=([0-9a-f]{12})(?:[&#]|$)/.exec(s)
   return { code: m[1]!.toUpperCase(), ref: by?.[1] ?? null }

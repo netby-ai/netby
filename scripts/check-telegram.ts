@@ -174,7 +174,7 @@ let code = ''
   await send(text(ALICE, '/new Dinner on Friday'))
   const made = lastTo(ALICE) ?? ''
   code = made.match(/Invite code: ([A-Z2-9]{8})/)?.[1] ?? ''
-  check('/new makes a group and gives its code and its invite link to netby.ai', !!code && new RegExp(`Invite link: https://netby\\.example/j/${code}\\?by=[0-9a-f]{12}`).test(made), made)
+  check('/new makes a group and gives its code and its invite link to netby.ai', !!code && new RegExp(`Invite link: https://netby\\.example/join/${code}\\?by=[0-9a-f]{12}`).test(made), made)
   const [a] = await db.select().from(telegramAccounts).where(eq(telegramAccounts.telegramUserId, ALICE))
   dinner = a!.currentGroupId!
   check('a Telegram-only account, with the new group chosen', a!.userId === `telegram:${ALICE}` && !!dinner)

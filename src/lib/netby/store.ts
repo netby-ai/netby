@@ -84,8 +84,8 @@ export const joinGroupInput = z.object({
     .string()
     .trim()
     .max(300)
-    .refine((s) => parseInvite(s) !== null, 'the 8-character invite code, or the invite link netby.ai/j/…')
-    .describe('What a member of the group sent your user: the invite link (https://netby.ai/j/ABCD2345?by=…), whole, or the 8-character code alone, e.g. ABCD2345'),
+    .refine((s) => parseInvite(s) !== null, 'the 8-character invite code, or the invite link netby.ai/join/…')
+    .describe('What a member of the group sent your user: the invite link (https://netby.ai/join/ABCD2345?by=…), whole, or the 8-character code alone, e.g. ABCD2345'),
   displayName: displayName.describe('How the other members will see you'),
 })
 

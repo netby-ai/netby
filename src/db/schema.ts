@@ -363,7 +363,7 @@ export const telegramUpdates = pgTable('telegram_updates', {
   updateId: bigint('update_id', { mode: 'number' }).primaryKey(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 })
-/* How many times a group's invite page (/j/<code>, invite.ts) was opened
+/* How many times a group's invite page (/join/<code>, invite.ts) was opened
    each day, link previews left out. A count only: no address, no browser,
    no account. Goes with the group. */
 export const inviteOpens = pgTable(

@@ -6,7 +6,7 @@ import { browserName, joinFromBrowser } from './browser'
 import { CODE, inviterOf, telegramPayload } from './invite'
 import { NetbyError } from './store'
 
-/* /j/<code>?by=<ref>: the page an invite link opens (docs/netby.md,
+/* /join/<code>?by=<ref>: the page an invite link opens (docs/netby.md,
    «Invite links»). It says who invited the person and to what, and offers
    three ways in: the Telegram bot (one press of Start), this browser (sign
    in, then Join), or their own agent (a sentence to give it). No script:
@@ -69,7 +69,7 @@ export async function serveInvite(request: Request, rawCode: string, d: Deps): P
   const byParam = url.searchParams.get('by')
   const inviter = inviterOf(group.id, byParam, members.map((m) => m.userId))
   const ref = inviter ? byParam : null
-  const here = `/j/${code}${ref ? `?by=${ref}` : ''}`
+  const here = `/join/${code}${ref ? `?by=${ref}` : ''}`
   const userId = await d.browserUser()
 
   if (request.method === 'POST') {

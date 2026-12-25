@@ -244,7 +244,7 @@ code is in their `list_groups`; the item does not carry the code.
 ### Invite links
 
 Since 2026-12-25 a member sends a link, not the bare code:
-`https://netby.ai/j/<code>?by=<ref>` (`src/lib/netby/invite.ts`). The
+`https://netby.ai/join/<code>?by=<ref>` (`src/lib/netby/invite.ts`). The
 code lets the person in as before. `ref` names the member who sent it: 12
 hex characters of an HMAC of the group and the member under `invite:` and
 `SEAL_KEY`, so it says nothing outside the group and is found again by
@@ -252,9 +252,10 @@ hashing each member. `create_group`, `list_groups` and `new_invite_code`
 return `inviteLink`, made for the caller; the server instructions tell
 agents to send it and to offer the user a link for anyone the task needs
 who is not in the group yet, never to send it themselves. `join_group`
-takes the link as well as the code.
+takes the link as well as the code. `/j/<code>`, the link's first
+form, redirects there (308, the query kept).
 
-The link opens `/j/<code>` (`invite-page.ts`, no script, the file
+The link opens `/join/<code>` (`invite-page.ts`, no script, the file
 confirmation page's look). It says who invited the person and to which
 group, how many are in it, and offers three ways in:
 

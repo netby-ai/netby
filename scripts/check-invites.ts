@@ -56,11 +56,12 @@ console.log('links')
 const g = await createGroup(alice, { title: 'Dinner on Friday', displayName: 'Alice' })
 const link = inviteLink(g.inviteCode, g.id, alice)
 const ref = inviteRef(g.id, alice)
-check('the link is netby.ai/j/<code>?by=<12 hex>', link === `https://netby.example/j/${g.inviteCode}?by=${ref}` && /^[0-9a-f]{12}$/.test(ref), link)
+check('the link is netby.ai/join/<code>?by=<12 hex>', link === `https://netby.example/join/${g.inviteCode}?by=${ref}` && /^[0-9a-f]{12}$/.test(ref), link)
 check('the ref is found again among the members', inviterOf(g.id, ref, [bob, alice]) === alice)
 check('a ref made for another group names nobody', inviterOf(g.id, inviteRef('00000000-0000-4000-8000-000000000000', alice), [alice]) === null)
 check('a ref that is not 12 hex names nobody', inviterOf(g.id, 'alice', [alice]) === null && inviterOf(g.id, null, [alice]) === null)
-check('parseInvite: the whole link, with or without https, the bare code in lower case', JSON.stringify(parseInvite(link)) === JSON.stringify({ code: g.inviteCode, ref }) && parseInvite(`netby.example/j/${g.inviteCode.toLowerCase()}`)?.code === g.inviteCode && parseInvite(g.inviteCode.toLowerCase())?.ref === null)
+check('parseInvite: the whole link, with or without https, the bare code in lower case', JSON.stringify(parseInvite(link)) === JSON.stringify({ code: g.inviteCode, ref }) && parseInvite(`netby.example/join/${g.inviteCode.toLowerCase()}`)?.code === g.inviteCode && parseInvite(g.inviteCode.toLowerCase())?.ref === null)
+check('parseInvite: the first form of the link, /j/<code>, still works', parseInvite(`https://netby.example/j/${g.inviteCode}?by=${ref}`)?.ref === ref)
 check('parseInvite: anything else is null', parseInvite('hello') === null && parseInvite('https://netby.example/groups') === null && parseInvite('ABCD234') === null)
 check('Telegram payload: <code>_<ref>, and back', parseTelegramPayload(telegramPayload(g.inviteCode, ref))?.ref === ref && parseTelegramPayload(g.inviteCode)?.ref === null && parseTelegramPayload('not a code') === null && telegramPayload(g.inviteCode, 'bad') === g.inviteCode)
 
@@ -84,7 +85,7 @@ const origin = 'https://netby.example'
 const asBrowser = { 'user-agent': 'Mozilla/5.0 (iPhone) Safari/605.1' }
 const opensOf = async () => (await db.select({ n: sql<number>`coalesce(sum(${inviteOpens.opens}), 0)::int` }).from(inviteOpens).where(eq(inviteOpens.groupId, g.id)))[0]!.n
 const visit = (userId: string | null, init: { method?: string; headers?: Record<string, string>; body?: string; path?: string } = {}) =>
-  serveInvite(new Request(`${origin}${init.path ?? `/j/${g.inviteCode}?by=${ref}`}`, { method: init.method ?? 'GET', headers: init.headers ?? asBrowser, body: init.body }), (init.path ?? `/j/${g.inviteCode}`).split('/')[2]!.split('?')[0]!, {
+  serveInvite(new Request(`${origin}${init.path ?? `/join/${g.inviteCode}?by=${ref}`}`, { method: init.method ?? 'GET', headers: init.headers ?? asBrowser, body: init.body }), (init.path ?? `/join/${g.inviteCode}`).split('/')[2]!.split('?')[0]!, {
     origin,
     browserUser: async () => userId,
     bot: async () => 'netby_test_bot',
@@ -93,8 +94,8 @@ let res = await visit(null)
 let html = await res.text()
 check('a stranger sees who invited them to which group', res.status === 200 && html.includes('Alice invited you to Dinner on Friday') && html.includes('3 people are in this group'), html.slice(0, 400))
 check('Telegram: the bot with <code>_<ref>', html.includes(`https://t.me/netby_test_bot?start=${g.inviteCode}_${ref}`))
-check('the browser: sign in and come back here', html.includes(`/sign-in?redirect_url=${encodeURIComponent(`/j/${g.inviteCode}?by=${ref}`)}`))
-check('an agent: the sentence with the link', html.includes(`Join the Netby group ${origin}/j/${g.inviteCode}?by=${ref}`))
+check('the browser: sign in and come back here', html.includes(`/sign-in?redirect_url=${encodeURIComponent(`/join/${g.inviteCode}?by=${ref}`)}`))
+check('an agent: the sentence with the link', html.includes(`Join the Netby group ${origin}/join/${g.inviteCode}?by=${ref}`))
 const headPart = html.slice(0, html.indexOf('</head>'))
 check('the preview and the tab name no group and no inviter', headPart.includes('An invitation to a group on Netby') && !headPart.includes('Dinner') && !headPart.includes('Alice') && headPart.includes('noindex'))
 check('no script, framing refused', !html.includes('<script') && (res.headers.get('content-security-policy') ?? '').includes("frame-ancestors 'none'"))
@@ -103,12 +104,12 @@ await visit(null, { headers: { 'user-agent': 'WhatsApp/2.23.20.0 A' } })
 await visit(null, { headers: { 'user-agent': 'TelegramBot (like TwitterBot)' } })
 await visit(null, { method: 'HEAD' })
 check('previews and HEAD are not counted', (await opensOf()) === 1)
-res = await visit(null, { path: `/j/${g.inviteCode}?by=000000000000` })
+res = await visit(null, { path: `/join/${g.inviteCode}?by=000000000000` })
 html = await res.text()
 check('a ref that names nobody: no inviter, the code alone for Telegram', html.includes('You are invited to Dinner on Friday') && html.includes(`start=${g.inviteCode}"`) && !html.includes('by=000000000000'))
-res = await visit(null, { path: '/j/ZZZZ2222' })
+res = await visit(null, { path: '/join/ZZZZ2222' })
 check('a code no group has: one page saying the link does not work', res.status === 404 && (await res.text()).includes('This invite link does not work'))
-res = await visit(null, { path: `/j/${(await db.select().from(netbyGroups).where(eq(netbyGroups.createdBy, alice)))[0]!.inviteCode.toLowerCase()}` })
+res = await visit(null, { path: `/join/${(await db.select().from(netbyGroups).where(eq(netbyGroups.createdBy, alice)))[0]!.inviteCode.toLowerCase()}` })
 check('the code in lower case works', res.status === 200)
 res = await visit(bob)
 check('a member is offered the group', (await res.text()).includes('You are already in this group') )
