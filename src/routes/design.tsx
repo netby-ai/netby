@@ -130,10 +130,10 @@ function DesignPage() {
                   Copy
                 </button>
               </div>
-              <div className="avatars">
-                <span className="avatar avatar-1">S</span>
-                <span className="avatar avatar-2">D</span>
-                <span className="avatar avatar-3">A</span>
+              <div className="faces">
+                <span className="face face-1">S</span>
+                <span className="face face-2">D</span>
+                <span className="face face-3">A</span>
                 <span>3 people are in this group</span>
               </div>
             </div>

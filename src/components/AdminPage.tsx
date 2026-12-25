@@ -5,7 +5,6 @@ import { netbyNetwork, type NetbyDelivery, type NetbyGroup, type NetbyMetric, ty
    what members wrote to each other, who it reached, and the webhooks that
    tried to wake them. Read only. */
 
-const MUTED = 'color-mix(in srgb,var(--color-text) 55%,transparent)'
 const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
 type Data = Awaited<ReturnType<typeof netbyNetwork>>
@@ -27,9 +26,9 @@ export function AdminPage() {
 
   return (
     <>
-      <div style={{ marginBottom: 16 }}>
-        <h1 style={{ fontSize: 24, margin: '0 0 6px' }}>Netby</h1>
-        <p style={{ fontSize: 13, color: MUTED, maxWidth: '70ch', margin: '0 0 10px' }}>
+      <div className="admin-head">
+        <h1>Netby</h1>
+        <p className="muted">
           Groups: what members write to each other, whom it reached, and how each webhook delivery ended. Every view is recorded in the event log.
         </p>
         <button type="button" className="btn" onClick={load} disabled={loading}>
@@ -47,11 +46,11 @@ export function NetbyView({ data }: { data: Data }) {
   return (
         <>
           <Metrics m={data.metrics} />
-          <h3 style={{ fontSize: 17, margin: '0 0 8px' }}>Event subscriptions</h3>
+          <h2 className="admin-h">Event subscriptions</h2>
           {data.subscriptions.length === 0 ? (
             <Note text="No app has subscribed to inbox.received." />
           ) : (
-            <div style={{ overflowX: 'auto', marginBottom: 24 }}>
+            <div className="admin-scroll">
               <table className="table">
                 <thead>
                   <tr>
@@ -66,13 +65,13 @@ export function NetbyView({ data }: { data: Data }) {
                 </thead>
                 <tbody>
                   {data.subscriptions.map((s) => (
-                    <tr key={s.id} style={s.live ? undefined : { color: MUTED }}>
+                    <tr key={s.id} className={s.live ? undefined : 'admin-dim'}>
                       <td>
                         {s.account ?? s.userId}
-                        <div style={{ fontSize: 11, color: MUTED }}>{s.id}</div>
+                        <div className="admin-id">{s.id}</div>
                       </td>
                       <td>{s.host}</td>
-                      <td style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: 12 }}>{s.arguments}</td>
+                      <td className="admin-mono">{s.arguments}</td>
                       <td>{when(s.createdAt)}</td>
                       <td>
                         {when(s.refreshBefore)}
@@ -87,7 +86,7 @@ export function NetbyView({ data }: { data: Data }) {
             </div>
           )}
 
-          <h3 style={{ fontSize: 17, margin: '0 0 8px' }}>Groups</h3>
+          <h2 className="admin-h">Groups</h2>
           {data.groups.length === 0 ? <Note text="No groups yet." /> : data.groups.map((g, i) => <Group key={g.id} group={g} open={i === 0} />)}
         </>
   )
@@ -103,12 +102,12 @@ const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : m
 
 function Metrics({ m }: { m: NetbyMetrics }) {
   return (
-    <section style={{ marginBottom: 28 }}>
-      <h3 style={{ fontSize: 17, margin: '0 0 4px' }}>Numbers</h3>
-      <p style={{ fontSize: 12, color: MUTED, margin: '0 0 12px', maxWidth: '80ch' }}>
+    <section className="admin-section">
+      <h2 className="admin-h">Numbers</h2>
+      <p className="admin-note">
         Counted from delivery records only: who wrote in which group and when, who joined, and when each member read it. A week is 7 days ending now; the charts show the last {m.activeGroups.weeks.length} weeks. Test groups are counted too.
       </p>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 12 }}>
+      <div className="admin-tiles">
         <Tile
           title="Active groups"
           big={String(m.activeGroups.value)}
@@ -171,12 +170,12 @@ function Metrics({ m }: { m: NetbyMetrics }) {
 
 function Tile({ title, big, detail, note, metric, show }: { title: string; big: string; detail?: string; note: string; metric: NetbyMetric; show: (p: NetbyPoint, i: number) => string }) {
   return (
-    <div style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 'var(--r-m)', padding: '12px 14px' }}>
-      <div style={{ fontSize: 13, color: MUTED }}>{title}</div>
-      <div style={{ fontSize: 30, fontWeight: 600, lineHeight: 1.2, margin: '2px 0' }}>{big}</div>
-      {detail && <div style={{ fontSize: 12, color: MUTED }}>{detail}</div>}
+    <div className="stat">
+      <div className="stat-name">{title}</div>
+      <div className="stat-value">{big}</div>
+      {detail && <div className="stat-detail">{detail}</div>}
       <Bars points={metric.weeks} show={show} />
-      <p style={{ fontSize: 12, color: MUTED, margin: '8px 0 0' }}>{note}</p>
+      <p className="stat-detail admin-tile-note">{note}</p>
     </div>
   )
 }
@@ -190,7 +189,7 @@ function Bars({ points, show }: { points: Array<NetbyPoint>; show: (p: NetbyPoin
   const bw = (W - gap * (points.length - 1)) / points.length
   const max = Math.max(...points.map((p) => p.value ?? 0), p0(points))
   return (
-    <div style={{ marginTop: 10 }}>
+    <div className="admin-bars">
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio="none" role="img" aria-label="Weekly values">
         {points.map((p, i) => {
           const h = p.value === null || max === 0 ? 0 : Math.max((p.value / max) * (H - 2), p.value > 0 ? 2 : 0)
@@ -203,7 +202,7 @@ function Bars({ points, show }: { points: Array<NetbyPoint>; show: (p: NetbyPoin
           )
         })}
       </svg>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: MUTED }}>
+      <div className="admin-axis">
         <span>{points.length ? short(points[0]!.end) : ''}</span>
         <span>{points.length ? short(points[points.length - 1]!.end) : ''}</span>
       </div>
@@ -217,50 +216,50 @@ const p0 = (points: Array<NetbyPoint>) => (points.some((p) => p.of !== null) ? 1
 function Group({ group: g, open }: { group: NetbyGroup; open: boolean }) {
   const messages = g.posts.filter((p) => p.kind === 'message').length
   return (
-    <details open={open} style={{ border: '1px solid var(--color-divider)', padding: '10px 14px', marginBottom: 12 }}>
-      <summary style={{ cursor: 'pointer', fontSize: 15 }}>
+    <details open={open} className="admin-group">
+      <summary>
         <strong>{g.title}</strong>
-        <span style={{ color: MUTED, fontSize: 13 }}>
+        <span className="muted">
           {' '}
           · {g.members.length} members · {messages} messages · code {g.inviteCode} · created {when(g.createdAt)}
         </span>
       </summary>
-      <p style={{ fontSize: 13, margin: '10px 0' }}>
+      <p className="admin-members">
         {g.members.map((m, i) => (
           <span key={m.userId}>
             {i > 0 && ', '}
             <strong>{m.name}</strong>
-            <span style={{ color: MUTED }}> ({m.account ?? m.userId})</span>
+            <span className="admin-dim"> ({m.account ?? m.userId})</span>
           </span>
         ))}
       </p>
-      {g.more && <p style={{ fontSize: 12, color: MUTED }}>Showing the last 300 entries.</p>}
+      {g.more && <p className="admin-note">Showing the last 300 entries.</p>}
       {g.posts.length === 0 ? (
         <Note text="Nothing has been written in this group yet." />
       ) : (
-        <ol style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+        <ol className="admin-posts">
           {g.posts.map((p) => (
-            <li key={p.id} style={{ borderTop: '1px solid var(--color-divider)', padding: '8px 0' }}>
-              <div style={{ fontSize: 12, color: MUTED }}>
-                {when(p.at)} · <strong style={{ color: 'var(--color-text)' }}>{p.author}</strong>
+            <li key={p.id}>
+              <div className="admin-meta">
+                {when(p.at)} · <strong>{p.author}</strong>
                 {p.kind === 'joined' ? ' joined the group' : p.kind !== 'message' ? ` · ${p.kind}` : ''}
               </div>
               {(p.size !== null || p.contentDeletedAt) && (
-                <div style={{ fontSize: 13, margin: '4px 0', color: MUTED }}>
+                <div className="admin-line">
                   {p.size !== null ? `${p.size} bytes` : 'Content'}
                   {p.deliveredAt ? ` · delivered ${when(p.deliveredAt)}` : ''}
                   {p.contentDeletedAt ? ` · deleted ${when(p.contentDeletedAt)}${p.deliveredAt ? '' : ' after 30 days'}` : ' · kept until everyone reads it'}
                 </div>
               )}
               {p.files.length > 0 && (
-                <div style={{ fontSize: 13, margin: '4px 0', color: MUTED }}>
+                <div className="admin-line">
                   Files: {p.files.map((f) => `${f.mimeType} (${Math.max(1, Math.round(f.size / 1024))} KB${f.deleted ? ', deleted' : ''})`).join(', ')}
                 </div>
               )}
               {p.content !== null && (
-                <div style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: 12, margin: '4px 0', overflowWrap: 'anywhere' }}>{p.content}</div>
+                <div className="admin-mono admin-content">{p.content}</div>
               )}
-              <ul style={{ listStyle: 'none', padding: 0, margin: '4px 0 0', fontSize: 12 }}>
+              <ul className="admin-recipients">
                 {p.recipients.map((r) => (
                   <Recipient key={r.itemId} r={r} postAt={p.at} />
                 ))}
@@ -275,9 +274,9 @@ function Group({ group: g, open }: { group: NetbyGroup; open: boolean }) {
 
 function Recipient({ r, postAt }: { r: NetbyRecipient; postAt: string }) {
   return (
-    <li style={{ margin: '2px 0' }}>
-      → {r.name} <span style={{ color: MUTED }}>({r.itemId})</span> · {r.readAt ? `read ${when(r.readAt)}` : 'unread'} ·{' '}
-      {r.deliveries.length === 0 ? <span style={{ color: MUTED }}>no webhook</span> : r.deliveries.map((d, i) => <Delivery key={i} d={d} postAt={postAt} />)}
+    <li>
+      → {r.name} <span className="admin-dim">({r.itemId})</span> · {r.readAt ? `read ${when(r.readAt)}` : 'unread'} ·{' '}
+      {r.deliveries.length === 0 ? <span className="admin-dim">no webhook</span> : r.deliveries.map((d, i) => <Delivery key={i} d={d} postAt={postAt} />)}
     </li>
   )
 }
@@ -297,14 +296,14 @@ function Delivery({ d, postAt }: { d: NetbyDelivery; postAt: string }) {
       : d.status === 'abandoned'
         ? `not delivered: ${d.lastError ?? '?'}, ${tries}`
         : `queued${d.lastError ? `, last error ${d.lastError}` : ''}${d.nextAttemptAt ? `, retry ${when(d.nextAttemptAt)}` : ''}`
-  const color = d.status === 'delivered' ? 'var(--color-accent-800)' : d.status === 'abandoned' ? 'var(--flag)' : MUTED
+  const tone = d.status === 'delivered' ? 'admin-ok' : d.status === 'abandoned' ? 'admin-bad' : 'admin-dim'
   return (
-    <span title={`${d.subscriptionId}, queued ${when(d.queuedAt)}`} style={{ color, marginRight: 8 }}>
+    <span title={`${d.subscriptionId}, queued ${when(d.queuedAt)}`} className={`admin-delivery ${tone}`}>
       {text}
     </span>
   )
 }
 
 function Note({ text }: { text: string }) {
-  return <p style={{ fontSize: 13, color: MUTED, border: '1px dashed var(--color-divider)', padding: 18, margin: '0 0 16px' }}>{text}</p>
+  return <p className="admin-empty">{text}</p>
 }

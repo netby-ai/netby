@@ -101,6 +101,13 @@ function SignInPage() {
     if (!res.error) go(res.data)
   }
 
+  /* The error stands right above the button that caused it. */
+  const errorNote = error && (
+    <p className="notice notice-error" role="alert">
+      {error}
+    </p>
+  )
+
   return (
     <Site nav="none">
       <div className="center">
@@ -125,6 +132,7 @@ function SignInPage() {
                   <span>Email address</span>
                   <input type="email" required autoComplete="username email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
                 </label>
+                {errorNote}
                 <button type="submit" className="btn btn-primary btn-l btn-block" disabled={busy}>
                   Continue
                 </button>
@@ -143,6 +151,7 @@ function SignInPage() {
                 <span>Password</span>
                 <input type="password" required autoFocus autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
               </label>
+              {errorNote}
               <button type="submit" className="btn btn-primary btn-l btn-block" disabled={busy}>
                 Sign in
               </button>
@@ -160,6 +169,7 @@ function SignInPage() {
                 <span>Code</span>
                 <input inputMode="numeric" autoComplete="one-time-code" required autoFocus pattern="[0-9 ]{6,7}" value={code} onChange={(e) => setCode(e.target.value)} />
               </label>
+              {errorNote}
               <button type="submit" className="btn btn-primary btn-l btn-block" disabled={busy}>
                 Sign in
               </button>
@@ -167,11 +177,6 @@ function SignInPage() {
                 Use another address
               </button>
             </form>
-          )}
-          {error && (
-            <p className="notice notice-error" role="alert">
-              {error}
-            </p>
           )}
         </div>
       </div>

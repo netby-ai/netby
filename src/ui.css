@@ -30,6 +30,7 @@
   --line: rgb(20 22 28 / 0.1);
   --line-strong: rgb(20 22 28 / 0.18);
   --flag: #b42318;
+  --flag-hover: #912018;
   --flag-wash: #fef3f2;
   --ok: #067647;
   --ok-wash: #ecfdf3;
@@ -99,7 +100,7 @@ img { max-width: 100%; }
 
 /* ---- Buttons -------------------------------------------------------------
    .btn is the plain one; .btn-primary is the screen's main action, and a
-   screen has one. Sizes: .btn-s in the header, .btn-l for the main action
+   screen has one. .btn-danger is for an act that deletes for good. Sizes: .btn-s in the header, .btn-l for the main action
    of a card (.btn-large, the front page's name for it). .btn-text looks like a link. .btn-block fills its column. A button is never greyed out to
    say «fill the form first»: it stays pressable and the form says what is
    missing. */
@@ -115,9 +116,11 @@ img { max-width: 100%; }
 .btn:disabled, .btn[aria-busy='true'] { opacity: 0.55; cursor: progress; }
 .btn-primary { background: var(--ink); color: #fff; border-color: var(--ink); }
 .btn-primary:hover { background: var(--ink-hover); border-color: var(--ink-hover); }
+.btn-danger { background: var(--flag); color: #fff; border-color: var(--flag); }
+.btn-danger:hover { background: var(--flag-hover); border-color: var(--flag-hover); }
 .btn-text { background: transparent; border-color: transparent; color: var(--blue-text); padding: 0 var(--s-2); }
 .btn-text:hover { border-color: transparent; text-decoration: underline; }
-.btn-s { min-height: var(--control-s); padding: 0 var(--s-3); font-size: 15px; }
+.btn-s { min-height: var(--control-s); padding: 0 var(--s-3); }
 .btn-l, .btn-large { min-height: var(--control-l); padding: 0 var(--s-5); }
 .btn-block { display: flex; width: 100%; }
 .btn svg { width: 18px; height: 18px; flex: none; }
@@ -163,7 +166,7 @@ img { max-width: 100%; }
    a React page a Copy button sits next to it. */
 
 .copy { display: flex; gap: var(--s-2); align-items: stretch; }
-.copy-text { flex: 1; min-width: 0; display: flex; align-items: center; min-height: var(--control); padding: 10px 14px; font-family: var(--mono); font-size: 14px; line-height: 1.45; background: var(--ground); border: 1px solid var(--line); border-radius: var(--r-s); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.copy-text { flex: 1; min-width: 0; display: flex; align-items: center; min-height: var(--control); padding: 10px 14px; font-family: var(--mono); font-size: var(--text-s); line-height: 1.45; background: var(--ground); border: 1px solid var(--line); border-radius: var(--r-s); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 
 /* ---- Choices: ways to do one thing, one row each --------------------------
    The way most people want comes first and carries the primary button. */
@@ -178,11 +181,11 @@ img { max-width: 100%; }
 
 /* ---- People --------------------------------------------------------------- */
 
-.avatar { width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; font-size: var(--text-xs); font-weight: 700; color: #fff; background: var(--ink-3); flex: none; }
-.avatar-1 { background: #0f7a5f; } .avatar-2 { background: #b3410e; } .avatar-3 { background: var(--blue); } .avatar-4 { background: #7a3fb0; }
-.avatars { display: flex; align-items: center; gap: var(--s-2); font-size: var(--text-s); color: var(--ink-2); }
-.avatars > span:not(.avatar) { margin-left: var(--s-1); }
-.avatars .avatar + .avatar { margin-left: -10px; box-shadow: 0 0 0 2px var(--surface); }
+.face { width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; font-size: var(--text-xs); font-weight: 700; color: #fff; background: var(--ink-3); flex: none; }
+.face-1 { background: #0f7a5f; } .face-2 { background: #b3410e; } .face-3 { background: var(--blue); } .face-4 { background: #7a3fb0; }
+.faces { display: flex; align-items: center; gap: var(--s-2); font-size: var(--text-s); color: var(--ink-2); }
+.faces > span:not(.face) { margin-left: var(--s-1); }
+.faces .face + .face { margin-left: -10px; box-shadow: 0 0 0 2px var(--surface); }
 
 /* ---- A number with its name (/admin) -------------------------------------- */
 

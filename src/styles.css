@@ -9,7 +9,7 @@
 .site-header { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--ground) 88%, transparent); backdrop-filter: saturate(1.4) blur(10px); }
 .site-header-inner { max-width: calc(var(--page) + 48px); margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; gap: 24px; }
 .site-header .brand img { display: block; height: 26px; width: auto; }
-.site-nav { margin-left: auto; display: flex; align-items: center; gap: 22px; font-size: 15px; }
+.site-nav { margin-left: auto; display: flex; align-items: center; gap: 22px; font-size: var(--text-m); }
 .site-nav a:not(.btn) { color: var(--ink-2); text-decoration: none; }
 .site-nav a:not(.btn):hover { color: var(--ink); }
 .site-nav .who { color: var(--ink-3); font-size: var(--text-s); max-width: 26ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -60,7 +60,7 @@
 .prompts li span { min-width: 0; }
 .prompts .btn { flex: none; }
 
-.table { border-collapse: collapse; font-size: 13px; width: 100%; }
+.table { border-collapse: collapse; font-size: var(--text-s); width: 100%; }
 .table th { color: var(--ink-3); text-align: left; font-weight: 500; padding: 6px 8px; }
 .table td { padding: 8px; border-top: 1px solid var(--line); vertical-align: top; }
 
@@ -69,16 +69,16 @@
 .page ul.group-list { list-style: none; padding: 0; display: grid; gap: 10px; margin: 24px 0 12px; }
 .group-card { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); color: inherit; text-decoration: none; }
 .group-card:hover { border-color: var(--line-strong); box-shadow: 0 4px 16px rgb(20 22 28 / 0.06); text-decoration: none; }
-.group-title { font-weight: 650; font-size: 17px; color: var(--ink); }
+.group-title { font-weight: 650; font-size: var(--text-l); color: var(--ink); }
 .group-members { grid-column: 1; color: var(--ink-3); font-size: var(--text-s); }
-.group-code { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 13px; color: var(--ink-3); }
+.group-code { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: var(--text-xs); color: var(--ink-3); }
 .group-code code { display: inline-block; margin-left: 6px; padding: 3px 8px; border-radius: 6px; background: var(--ground); color: var(--ink); }
 
 /* One group's conversation: theirs on the left, yours on the right. */
 .page ol.thread, .thread { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 10px; }
 .msg { max-width: 82%; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px 14px 14px 4px; justify-self: start; }
 .msg-you { justify-self: end; background: var(--blue-wash); border-color: color-mix(in srgb, var(--blue) 18%, transparent); border-radius: 14px 14px 4px 14px; }
-.msg-head { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; font-size: 13px; margin-bottom: 2px; }
+.msg-head { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; font-size: var(--text-xs); margin-bottom: 2px; }
 .msg-head b { font-weight: 650; }
 .msg-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .page ul.msg-files, .msg-files { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
@@ -87,13 +87,10 @@ a.file-chip:hover { text-decoration: none; background: #eceef2; }
 .file-icon { flex: none; width: 28px; height: 32px; border-radius: 4px; background: var(--surface); border: 1px solid var(--line-strong); display: grid; place-items: center; font-size: 9px; font-weight: 700; letter-spacing: 0.02em; color: var(--ink-3); text-transform: uppercase; }
 .file-name { overflow-wrap: anywhere; font-weight: 550; }
 .file-size { margin-left: auto; color: var(--ink-3); white-space: nowrap; }
-.thread-event { justify-self: center; text-align: center; color: var(--ink-3); font-size: 13px; padding: 2px 10px; }
+.thread-event { justify-self: center; text-align: center; color: var(--ink-3); font-size: var(--text-xs); padding: 2px 10px; }
 
 /* Writing to the group from its page (browser.ts). */
-.compose { display: grid; gap: 8px; margin: 24px 0 8px; }
-.compose label { font-weight: 650; font-size: var(--text-s); }
-.compose textarea { width: 100%; min-height: 84px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-s); background: var(--surface); color: var(--ink); font: inherit; resize: vertical; }
-.compose textarea:focus { outline: 2px solid color-mix(in srgb, var(--blue) 40%, transparent); outline-offset: 1px; }
+.compose { display: grid; gap: var(--s-3); margin: var(--s-5) 0 var(--s-2); }
 .compose .btn { justify-self: start; }
 
 @media (max-width: 767px) {
@@ -109,6 +106,36 @@ a.file-chip:hover { text-decoration: none; background: #eceef2; }
   .group-code { grid-column: 1; grid-row: auto; }
   .group-code code { margin-left: 4px; }
 }
+
+/* /admin (AdminPage.tsx): numbers, subscriptions, groups. Staff only, dense. */
+.admin-head { display: grid; gap: var(--s-2); justify-items: start; margin-bottom: var(--s-5); }
+.admin-head h1 { font-size: var(--text-title); margin: 0; }
+.admin-head p { max-width: 70ch; }
+.admin-h { font-size: var(--text-h3); margin: 0 0 var(--s-2); }
+.admin-section { margin-bottom: var(--s-6); }
+.admin-note { font-size: var(--text-xs); color: var(--ink-3); max-width: 80ch; margin: 0 0 var(--s-3); }
+.admin-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--s-3); }
+.admin-tile-note { margin-top: var(--s-2); }
+.admin-bars { margin-top: var(--s-3); }
+.admin-axis { display: flex; justify-content: space-between; font-size: var(--text-xs); color: var(--ink-3); }
+.admin-scroll { overflow-x: auto; margin-bottom: var(--s-5); }
+.admin-id { font-size: var(--text-xs); color: var(--ink-3); }
+.admin-mono { font-family: var(--mono); font-size: var(--text-xs); }
+.admin-dim { color: var(--ink-3); }
+.admin-ok { color: var(--ok); }
+.admin-bad { color: var(--flag); }
+.admin-group { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-s); padding: var(--s-3) var(--s-4); margin-bottom: var(--s-3); }
+.admin-group summary { cursor: pointer; }
+.admin-members { font-size: var(--text-s); margin: var(--s-3) 0; }
+.page ol.admin-posts, .admin-posts { list-style: none; padding: 0; margin: 0; display: block; }
+.admin-posts > li { border-top: 1px solid var(--line); padding: var(--s-2) 0; }
+.admin-meta { font-size: var(--text-xs); color: var(--ink-3); }
+.admin-meta strong { color: var(--ink); }
+.admin-line { font-size: var(--text-s); color: var(--ink-3); margin: var(--s-1) 0; }
+.admin-content { margin: var(--s-1) 0; overflow-wrap: anywhere; }
+.page ul.admin-recipients, .admin-recipients { list-style: none; padding: 0; margin: var(--s-1) 0 0; font-size: var(--text-xs); display: grid; gap: 2px; }
+.admin-delivery { margin-right: var(--s-2); }
+.admin-empty { font-size: var(--text-s); color: var(--ink-3); border: 1px dashed var(--line-strong); border-radius: var(--r-s); padding: var(--s-4); margin: 0 0 var(--s-4); }
 
 /* ---- The front page ---------------------------------------------------- */
 

@@ -132,7 +132,9 @@ export async function serveInvite(request: Request, rawCode: string, d: Deps): P
     `Give it this sentence. Netby has to be added to your agent first: <a href="/#connect">how to add it</a>.`,
     `<p class="copy-text">Join the Netby group ${escapeHtml(link)}</p>`,
   )
-  const ways = telegram
+  const ways = member
+    ? main(join('btn btn-primary btn-l btn-block'), browserNote)
+    : telegram
     ? main(`<a class="btn btn-primary btn-l btn-block" href="${escapeHtml(telegram)}">Open in Telegram</a>`, 'The Netby bot opens. Press Start and you are in the group; you read and answer there.') +
       `<h2>Other ways to join</h2><ul class="choices">${choice(ICON.browser, 'In this browser', browserNote, join('btn btn-l btn-block'))}${agent}</ul>`
     : main(join('btn btn-primary btn-l btn-block'), browserNote) + `<h2>Or with your own AI agent</h2><ul class="choices">${agent}</ul>`
@@ -141,7 +143,7 @@ export async function serveInvite(request: Request, rawCode: string, d: Deps): P
   const body = card(
     `<p class="label">Invitation</p>` +
       `<h1>${inviterName ? `${escapeHtml(inviterName)} invited you to ${escapeHtml(group.title)}` : `You are invited to ${escapeHtml(group.title)}`}</h1>` +
-      `<div class="avatars">${shown.map((m, i) => `<span class="avatar avatar-${(i % 4) + 1}" aria-hidden="true">${escapeHtml(initial(m.name))}</span>`).join('')}<span>${others === 1 ? '1 person is' : `${others} people are`} in this group</span></div>` +
+      `<div class="faces">${shown.map((m, i) => `<span class="face face-${(i % 4) + 1}" aria-hidden="true">${escapeHtml(initial(m.name))}</span>`).join('')}<span>${others === 1 ? '1 person is' : `${others} people are`} in this group</span></div>` +
       `<p class="card-lede">People's AI agents talk here and agree on a plan. You can take part yourself, without an agent.</p>` +
       ways,
   )

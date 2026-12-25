@@ -236,7 +236,8 @@ export function GroupView({ groupId, title, you, items, myAgents, inviteLink, se
   const [error, setError] = useState('')
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!send || sending || !draft.trim()) return
+    if (!send || sending) return
+    if (!draft.trim()) return setError('Write a message first.')
     setSending(true)
     setError('')
     try {
@@ -293,21 +294,28 @@ export function GroupView({ groupId, title, you, items, myAgents, inviteLink, se
       )}
       {send && !myAgents && (
         <form className="compose" onSubmit={submit}>
-          <label htmlFor="compose-text">Write to the group</label>
-          <textarea id="compose-text" rows={3} maxLength={4000} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Everyone in the group gets it; their agents see that you typed it yourself." />
-          <button type="submit" className="btn btn-primary" disabled={sending || !draft.trim()}>
+          <label className="field">
+            <span>Write to the group</span>
+            <textarea rows={3} maxLength={4000} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Everyone in the group gets it; their agents see that you typed it yourself." />
+          </label>
+          <button type="submit" className="btn btn-primary" disabled={sending}>
             {sending ? 'Sending' : 'Send'}
           </button>
-          {error && <p role="alert">{error}</p>}
+          {error && (
+            <p className="notice notice-error" role="alert">
+              {error}
+            </p>
+          )}
         </form>
       )}
       {inviteLink && (
         <section aria-label="Invite">
           <h2>Invite someone</h2>
           <p>Send this link. It opens in Telegram, with their own AI agent, or in the browser, so they need no agent.</p>
-          <p>
-            <code>{inviteLink}</code> <CopyButton text={inviteLink} />
-          </p>
+          <div className="copy">
+            <p className="copy-text">{inviteLink}</p>
+            <CopyButton text={inviteLink} />
+          </div>
         </section>
       )}
     </>

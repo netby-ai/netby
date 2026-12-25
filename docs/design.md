@@ -5,36 +5,58 @@ redesigned on 2026-12-18 with the guidance of
 [taste-skill](https://github.com/Leonxlnx/taste-skill) (its own scripts
 were not run; the rules were followed by hand).
 
-## Tokens
+## The design system
 
-All in `src/styles.css`, `:root`. A page adds no colour, size or radius of
-its own.
+`src/ui.css` holds the tokens and the parts every page is built from;
+`/design` (not linked, not indexed) shows them all on one page. A page
+adds no colour, size, radius or gap of its own: when one needs a new one,
+it goes into `ui.css` and onto `/design` first. Two kinds of page use the
+file: the React pages through `styles.css` (`@import`), and the plain HTML
+pages with no script (an invite link, a file, their errors:
+`src/lib/netby/file-confirmation.ts`) inline it from
+`src/lib/ui-css.gen.ts`, which `scripts/build-ui-css.mjs` copies from
+`ui.css` on `npm run dev` and `npm run build` (commit it with `ui.css`).
 
-| Token | Value | From |
+| Token | Value | For |
 | --- | --- | --- |
-| `--ink` | `#14161c` | the wordmark in `public/logo.svg` |
-| `--ink-2`, `--ink-3` | `#4a4f5c`, `#6b7180` | secondary and quiet text |
-| `--blue` | `#2b5bff` | the mark in `public/logo.svg`; large type and the selected state |
-| `--blue-text` | `#1f47d6` | links and small type on white (the logo blue is too light for them) |
-| `--ground`, `--surface` | `#f5f6f8`, `#fff` | the page, and cards and windows on it |
+| `--ink`, `--ink-2`, `--ink-3` | `#14161c`, `#4a4f5c`, `#6b7180` | text, from the wordmark in `public/logo.svg` |
+| `--blue`, `--blue-text`, `--blue-wash` | `#2b5bff`, `#1f47d6`, `#eef2ff` | the mark; links and small type; a selected surface |
+| `--ground`, `--ground-2`, `--surface` | `#f5f6f8`, `#eceef2`, `#fff` | the page, a hover on it, cards |
 | `--line`, `--line-strong` | ink at 10% and 18% | borders |
+| `--flag`, `--ok` (+ `-wash`) | `#b42318`, `#067647` | an error, a done thing |
+| `--text-xs` … `--text-h1` | 12, 14, 16, 18, 20, 24, 28–40, 40–72 | eight sizes, nothing in between |
+| `--s-1` … `--s-9` | 4, 8, 12, 16, 24, 32, 48, 64, 96 | space |
+| `--r-xs`, `--r-s`, `--r-m`, `--r-l` | 6, 10, 16, 24 | chips and code; buttons and fields; cards; panels |
+| `--control`, `--control-l`, `--control-s` | 44, 48, 36 | the height of buttons and fields |
 
 Type is Instrument Sans (`public/fonts/`, OFL, from
 `@fontsource-variable/instrument-sans` 5.3.1), self-hosted: no request
-leaves netby.ai for a font. Sizes: 14, 16, 18, 20, then 28–40 for section
-headings and 40–72 for the front page's opening.
+leaves netby.ai for a font.
 
-The main action is the filled ink button (`.btn .btn-primary`); everything
-else is the outlined `.btn`. One filled button per screen.
+| Part | Class | Rule |
+| --- | --- | --- |
+| Button | `.btn`, `.btn-primary`, `.btn-danger`, `.btn-text`; `.btn-s`, `.btn-l`, `.btn-block` | One primary per screen, visible without scrolling on a phone. Never greyed out to say «fill the form first»: it stays pressable and the form says what is missing. `.btn-danger` only for deleting for good. |
+| Field | `.field` (label > span + input or textarea), `.field-note` | A label above every box; the right `type` and `autocomplete`. |
+| Card | `.card`, `.card-title`, `.card-lede`; `.center` | One task per card (sign in, consent, join, download), in the middle of the page. |
+| Notice | `.notice`, `.notice-error`, `.notice-ok` | An error says what happened and what to do, under the form. |
+| «or» | `.or` | Between two ways to do one thing. |
+| Copy | `.copy`, `.copy-text` | Something to copy: a Copy button on React pages; on pages with no script one tap selects it all. |
+| Choices | `.choices`, `.choice` | Every way in shown whole, never behind a small link; the way most people want first. |
+| People | `.faces`, `.face` | Who is in a group. |
+| Number | `.stat` | A number with its name on `/admin`. |
+
+The front page's drawings of the product (the conversation window, the
+groups panel, the agent's question) keep their own sizes under «The front
+page» in `styles.css`: they picture other apps.
 
 ## The frame
 
 Every page is drawn by `Site` (`src/components/Site.tsx`): the header
 (logo; «How it works», «Privacy» and «Sign in» for visitors; «Your
 groups», the address and «Sign out» for someone signed in) and the footer
-(the legal links and support@netby.ai). The file pages under `/files` are
-plain HTML with no script, and draw the same header and footer in
-`file-confirmation.ts`, with the same tokens inline.
+(the legal links and support@netby.ai). The pages with no script (`/files`,
+`/join`) draw the same header and footer in `file-confirmation.ts`, with
+`ui.css` inline.
 
 | Class | For |
 | --- | --- |
@@ -60,7 +82,10 @@ Every sentence there says something Netby does today, from
 conversations and groups drawn on it are marked «Example». Change the page
 and the source together.
 
-## Phones
+## Phones, and checking a change
 
 One breakpoint, 767px; under 960px the front page's two columns stack.
-Check both sizes before merging: 390px and 1280px.
+A change to a page is checked on screen before it is merged: run it
+locally (`npm run dev` with a scratch database) and take screenshots at
+390px and 1280px of each state the change touches (empty, filled, error,
+signed in and out), and put them in the pull request.
