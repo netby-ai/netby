@@ -1,4 +1,5 @@
 import { decodeJwt } from 'jose'
+import { alert } from '#/lib/netby/alerts'
 import { netbyResourceUrl } from '#/lib/netby/config'
 import { AUTH_BASE_PATH, authBaseUrl, authIssuer, ISSUER_PATHS, PROVIDER_PATHS } from './config'
 import { auth } from './server'
@@ -91,7 +92,16 @@ async function logRefusal(which: Which, body: RequestInit['body'], res: Response
     console.warn(
       `netby auth: ${which} refused ${JSON.stringify({ status: res.status, error: answer.error, description: answer.error_description, grant: form.get('grant_type'), client: form.get('client_id'), assertionAud })}`,
     )
+    /* invalid_grant is mostly an old or used code or refresh token, which
+       the agent recovers from by signing in again: hourly, not at once. */
+    const error = typeof answer.error === 'string' ? answer.error : null
+    alert(
+      `${which} request refused`,
+      { status: res.status, error, grant: form.get('grant_type'), client: form.get('client_id'), assertionAud: typeof assertionAud === 'string' ? assertionAud : Array.isArray(assertionAud) ? assertionAud.join(' ') : null },
+      error === 'invalid_grant' ? 'notice' : 'error',
+    )
   } catch {
     console.warn(`netby auth: ${which} refused ${JSON.stringify({ status: res.status })}`)
+    alert(`${which} request refused`, { status: res.status })
   }
 }

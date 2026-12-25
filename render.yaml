@@ -80,6 +80,13 @@ services:
       # gives. The server sets the webhook itself. Unset, the bot is off.
       - key: TELEGRAM_BOT_TOKEN
         sync: false
+      # Server alerts in Telegram (docs/netby.md, «Alerts»): a staff
+      # member sends /alerts in a chat with the bot. Optional extra chat
+      # ids, comma separated; and the time zone alerts show.
+      - key: ALERT_TELEGRAM_CHAT_IDS
+        sync: false
+      - key: ALERT_TIME_ZONE
+        value: Asia/Almaty
       # How long the server keeps open connections after SIGTERM: long
       # enough for a webhook attempt in flight (5 seconds at most).
       - key: SERVER_SHUTDOWN_TIMEOUT

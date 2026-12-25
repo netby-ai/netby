@@ -13,6 +13,7 @@ import { portableSchema } from '#/lib/schema'
 import { allowedOrigins, authIssuer, NETBY_SCOPES, netbyResourceUrl } from './config'
 import { ensureDeliveryLoop } from './delivery'
 import { safeError } from './log'
+import { alert } from './alerts'
 import { registerEvents, wakeUpsOf } from './events'
 import { createGroup, createGroupInput, deleteGroup, deleteGroupInput, joinGroup, joinGroupInput, leaveGroup, leaveGroupInput, listGroups, readGroup, readGroupInput, setDisplayName, setDisplayNameInput, newInviteCode, newInviteCodeInput, MAX_TEXT, NetbyError, post, postInput, readFile, readFileInput, readInbox, readInboxInput, renameGroup, renameGroupInput } from './store'
 import { inviteLink } from './invite'
@@ -50,6 +51,7 @@ const run =
     } catch (e) {
       if (e instanceof NetbyError) return { content: [{ type: 'text', text: e.message }], isError: true }
       console.error('netby tool:', safeError(e))
+      alert('tool failed', { detail: safeError(e) })
       return { content: [{ type: 'text', text: 'Something went wrong on the server. Try again.' }], isError: true }
     }
   }
@@ -167,6 +169,7 @@ export function buildNetbyServer(principal: NetbyPrincipal | null): McpServer {
       } catch (e) {
         if (e instanceof NetbyError) return { content: [{ type: 'text', text: e.message }], isError: true }
         console.error('netby tool:', safeError(e))
+        alert('tool failed', { tool: 'read_file', detail: safeError(e) })
         return { content: [{ type: 'text', text: 'Something went wrong on the server. Try again.' }], isError: true }
       }
     },
@@ -176,7 +179,10 @@ export function buildNetbyServer(principal: NetbyPrincipal | null): McpServer {
 }
 
 const handler = createMcpHandler(({ authInfo }) => buildNetbyServer(netbyPrincipalOf(authInfo)), {
-  onerror: (e) => console.error('netby mcp:', safeError(e)),
+  onerror: (e) => {
+    console.error('netby mcp:', safeError(e))
+    alert('mcp error', { detail: safeError(e) })
+  },
 })
 
 let gate: ReturnType<typeof requireBearerAuth> | null = null

@@ -6,6 +6,7 @@ import { noticeBrowserOnly } from './browser'
 import { sealKey } from './config'
 import { sweepContent } from './content'
 import { safeError } from './log'
+import { alert } from './alerts'
 import { drainTelegram, enqueueTelegram, pruneTelegram } from './telegram/outbox'
 import { newWebhookId, postSigned, type ErrorCategory } from './webhook'
 
@@ -147,6 +148,7 @@ export function drainSoon() {
       .then(([a, b]) => a + b)
       .catch((e) => {
         console.error('netby delivery:', safeError(e))
+        alert('delivery failed', { detail: safeError(e) })
         return 0
       })
       .finally(() => {
@@ -289,5 +291,8 @@ let stopping = false
 export function ensureDeliveryLoop(): void {
   if (loop || process.env.NETBY_DELIVERY_LOOP === 'off') return
   for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => (stopping = true))
-  loop = runDeliveries({ stop: () => stopping }).catch((e) => console.error('[netby] delivery loop crashed:', safeError(e)))
+  loop = runDeliveries({ stop: () => stopping }).catch((e) => {
+    console.error('[netby] delivery loop crashed:', safeError(e))
+    alert('delivery loop stopped', { detail: safeError(e) })
+  })
 }

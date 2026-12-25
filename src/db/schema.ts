@@ -299,6 +299,15 @@ export const telegramChats = pgTable('telegram_chats', {
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 })
 
+/* Telegram chats that get the server's alerts (src/lib/netby/alerts.ts,
+   docs/netby.md «Alerts»): turned on in the chat with /alerts by a staff
+   account, off with /alerts off or when the bot leaves the chat. */
+export const telegramAlertChats = pgTable('telegram_alert_chats', {
+  chatId: bigint('chat_id', { mode: 'number' }).primaryKey(),
+  addedBy: text('added_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+})
+
 /* People who wrote to Netby from a group chat: what goes into the chat
    reaches them there, so they get no copy in their private chat. */
 export const telegramChatMembers = pgTable(

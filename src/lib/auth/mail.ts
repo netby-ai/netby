@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { USER_AGENT } from '#/lib/http/user-agent'
 import { SITE } from '#/lib/site'
+import { alert } from '#/lib/netby/alerts'
 
 /* Server only: the email with a sign-in code, sent through Resend's API
    (https://resend.com/docs/api-reference/emails/send-email). RESEND_API_KEY
@@ -52,10 +53,14 @@ export async function sendMail(to: string, subject: string, text: string, what =
       body: JSON.stringify({ from: mailFrom(), to: [to], subject, text }),
       signal: AbortSignal.timeout(10_000),
     })
-    if (!res.ok) console.error(`netby mail: ${what} was refused`, JSON.stringify({ status: res.status }))
+    if (!res.ok) {
+      console.error(`netby mail: ${what} was refused`, JSON.stringify({ status: res.status }))
+      alert('email refused', { what, status: res.status })
+    }
     return res.ok
   } catch (e) {
     console.error(`netby mail: ${what} failed`, (e as Error).name)
+    alert('email failed', { what, error: (e as Error).name })
     return false
   }
 }

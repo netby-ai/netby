@@ -7,6 +7,8 @@ before changing `src/lib/netby/`. After a change there run
 `src/lib/netby/telegram/` also `scripts/check-telegram.ts` (migrated database).
 After a change in `src/lib/auth/` (sign-in and the OAuth server) run
 `scripts/check-auth.ts` (migrated database).
+After a change to alerts (`src/lib/netby/alerts.ts`, `/alerts` in the bot)
+run `scripts/check-alerts.ts` (migrated database).
 
 - Events carry ids only, never what a member wrote; the check tests it.
 - What one member wrote reaches the others' agents as another person's
