@@ -51,7 +51,7 @@ const { createMcpHandler } = await import('@modelcontextprotocol/server')
 const { Client, StreamableHTTPClientTransport } = await import('@modelcontextprotocol/client')
 const { and, desc, eq, inArray, sql } = await import('drizzle-orm')
 const { db } = await import('../src/db')
-const { netbyDeliveries, netbyFiles, netbyGroups, netbyInbox, netbyMembers, netbyPosts, netbySubscriptions } = await import('../src/db/schema')
+const { netbyDeliveries, netbyFiles, netbyGroupPurges, netbyGroups, netbyInbox, netbyMembers, netbyPosts, netbySubscriptions } = await import('../src/db/schema')
 const { buildNetbyServer } = await import('../src/lib/netby/server')
 const { drain } = await import('../src/lib/netby/delivery')
 const { addressAllowed, callbackUrlProblem, newWebhookId, secretBytes } = await import('../src/lib/netby/webhook')
@@ -60,7 +60,7 @@ const { MAX_TEXT } = await import('../src/lib/netby/store')
 const { issueAgentLink, serveAgentDownload } = await import('../src/lib/netby/file-download')
 const { fileBytes, fileForMember } = await import('../src/lib/netby/files')
 const { netbyResourceUrl, sealKey } = await import('../src/lib/netby/config')
-const { openFile, sweepContent, forgetExpired, forgetFiles, recordDownload } = await import('../src/lib/netby/content')
+const { openFile, sweepContent, forgetExpired, forgetFiles, purgeDeletedGroups, recordDownload } = await import('../src/lib/netby/content')
 const { safeError } = await import('../src/lib/netby/log')
 
 let failed = 0
@@ -142,11 +142,19 @@ const hookUrl = (path: string) => `https://localhost:${(receiver.address() as Ad
 const objects = new Map<string, { body: Buffer; type?: string; auth?: string }>()
 const ranges: Array<string> = []
 let ignoreStorageRange = false
+let failGroupPurge = false
 const s3 = http.createServer((req, res) => {
   const chunks: Array<Buffer> = []
   req.on('data', (c: Buffer) => chunks.push(c))
   req.on('end', () => {
-    const key = decodeURIComponent((req.url ?? '').split('?')[0]!)
+    const url = new URL(req.url ?? '/', 'http://localhost')
+    const key = decodeURIComponent(url.pathname)
+    if (req.method === 'GET' && url.searchParams.get('list-type') === '2') {
+      if (failGroupPurge) return res.writeHead(403).end('<Error><Code>AccessDenied</Code></Error>')
+      const prefix = url.searchParams.get('prefix') ?? ''
+      const matches = [...objects.keys()].filter(k => k.startsWith(`/netby-files/${prefix}`))
+      return res.writeHead(200, { 'content-type': 'application/xml' }).end(`<ListBucketResult><IsTruncated>false</IsTruncated>${matches.map(k => `<Contents><Key>${k.slice('/netby-files/'.length)}</Key></Contents>`).join('')}</ListBucketResult>`)
+    }
     if (req.method === 'PUT') {
       objects.set(key, { body: Buffer.concat(chunks), type: req.headers['content-type'], auth: req.headers.authorization })
       return res.writeHead(200, { etag: '"x"' }).end()
@@ -257,7 +265,7 @@ console.log('capabilities')
   check('no tool schema pattern uses \\p{…} or other JavaScript-only syntax', patterns.every((p) => !/\\\\[pPu]\{|\(\?<[=!]/.test(p)), patterns.filter((p) => /\\\\[pPu]\{/.test(p)))
   const discover = await client.getInstructions?.()
   check('the instructions tell the agent to subscribe on its own', /Subscribe to the inbox\.received event .* as soon as you create or join a group, without waiting for your user to ask/.test(discover ?? ''), discover)
-  check('the eleven tools', names.join() === 'create_group,join_group,leave_group,list_groups,new_invite_code,post,read_file,read_group,read_inbox,rename_group,set_display_name', names)
+  check('the twelve tools', names.join() === 'create_group,delete_group,join_group,leave_group,list_groups,new_invite_code,post,read_file,read_group,read_inbox,rename_group,set_display_name', names)
   check('reading the inbox updates read marks', tools.find(t => t.name === 'read_inbox')?.annotations?.readOnlyHint === false)
   /* Every tool's annotations, as the review reads them: destructive where
      something is removed, revoked or overwritten. A new tool fails here
@@ -267,6 +275,7 @@ console.log('capabilities')
     join_group: [false, false, true, false],
     rename_group: [false, true, true, false],
     leave_group: [false, true, false, false],
+    delete_group: [false, true, false, false],
     new_invite_code: [false, true, false, false],
     set_display_name: [false, true, true, false],
     read_group: [true, false, true, false],
@@ -736,7 +745,48 @@ console.log('leaving a group')
   const closed = await tool('bob', 'join_group', { inviteCode: code, displayName: 'Bob' })
   check('the invite code no longer lets anyone in', !closed.ok && /closed/.test(closed.text), closed.text)
   check('nor can anyone read it', !(await tool('alice', 'read_group', { groupId: lgId })).ok)
-  check('leave_group points to support for deleting a group', (await rpc('alice', 'tools/list')).result?.tools?.find((t: { name: string }) => t.name === 'leave_group')?.description?.includes('support@netby.ai'))
+  check('leave_group still explains permanent deletion and support', (await rpc('alice', 'tools/list')).result?.tools?.find((t: { name: string }) => t.name === 'leave_group')?.description?.includes('support@netby.ai'))
+  await settle()
+}
+
+console.log('creator-only group deletion')
+{
+  const made = await tool('alice', 'create_group', { title: 'Delete check', displayName: 'Alice' })
+  const did = made.data!.groupId as string
+  const code = made.data!.inviteCode as string
+  await tool('bob', 'join_group', { inviteCode: code, displayName: 'Bob' })
+  const aliceGroup = (await tool('alice', 'list_groups', {})).data!.groups.find((g: any) => g.groupId === did)
+  const bobGroup = (await tool('bob', 'list_groups', {})).data!.groups.find((g: any) => g.groupId === did)
+  check('only creator has canDelete', aliceGroup?.canDelete === true && bobGroup?.canDelete === false)
+  const sent = await tool('alice', 'post', { groupId: did, text: 'To be deleted.', attachments: [{ name: 'delete.txt', base64: 'aGk=' }] })
+  const fileId = sent.data?.files?.[0]?.fileId as string
+  const key = `/netby-files/files/${did}/${fileId}`
+  const oldLink = new URL(String((await tool('bob','read_file',{fileId})).data!.downloadUrl))
+  const oldSeqs = (await db.select({ seq: netbyInbox.seq }).from(netbyInbox).where(eq(netbyInbox.groupId, did))).map(i => i.seq)
+  check('file present before deletion', sent.ok && objects.has(key))
+  check('recipient cannot delete', !(await tool('bob', 'delete_group', { groupId: did, confirm: true })).ok)
+  check('outsider cannot delete', !(await tool('carol', 'delete_group', { groupId: did, confirm: true })).ok)
+  check('creator must explicitly confirm', !(await tool('alice', 'delete_group', { groupId: did, confirm: false })).ok)
+  check('no confirmation leaves the group and file intact', (await db.select().from(netbyGroups).where(eq(netbyGroups.id, did))).length === 1 && objects.has(key))
+  const deleted = await tool('alice', 'delete_group', { groupId: did, confirm: true })
+  check('creator permanently deletes', deleted.ok && deleted.data?.deleted === true && deleted.data?.storageCleanup === 'queued', deleted)
+  check('group gone for every member', !(await tool('alice','read_group',{groupId:did})).ok && !(await tool('bob','read_group',{groupId:did})).ok)
+  check('invite revoked', !(await tool('carol', 'join_group', { inviteCode: code, displayName: 'Carol' })).ok)
+  check('file access revoked before physical cleanup', !(await tool('bob', 'read_file', { fileId })).ok)
+  check('already issued download link no longer works', !(await serveAgentDownload(new Request(oldLink), oldLink.pathname.split('/')[2]!, { key: `file-download:${sealKey()}`, now: Date.now, find: fileForMember, read: fileBytes })).ok)
+  check('messages, memberships, files, inbox rows and delivery records removed',
+    (await db.select().from(netbyPosts).where(eq(netbyPosts.groupId,did))).length === 0 &&
+    (await db.select().from(netbyMembers).where(eq(netbyMembers.groupId,did))).length === 0 &&
+    (await db.select().from(netbyFiles).where(eq(netbyFiles.groupId,did))).length === 0 &&
+    (await db.select().from(netbyInbox).where(eq(netbyInbox.groupId,did))).length === 0 &&
+    (await db.select().from(netbyDeliveries).where(inArray(netbyDeliveries.seq, oldSeqs))).length === 0)
+  failGroupPurge = true
+  await purgeDeletedGroups()
+  check('storage failure keeps cleanup job for retry', objects.has(key) && (await db.select().from(netbyGroupPurges).where(eq(netbyGroupPurges.groupId,did))).length === 1)
+  failGroupPurge = false
+  await purgeDeletedGroups()
+  check('retry erased file prefix and completed cleanup', !objects.has(key) && (await db.select().from(netbyGroupPurges).where(eq(netbyGroupPurges.groupId,did))).length === 0)
+  check('unrelated group remains accessible', (await tool('alice','read_group',{groupId})).ok)
   await settle()
 }
 
@@ -928,6 +978,7 @@ console.log('my agents')
   check('nobody else can write to it', !(await tool('eve', 'post', { groupId: myId, text: 'hi' })).ok)
   check('it cannot be renamed', !(await tool('danaDots', 'rename_group', { groupId: myId, title: 'Bots' })).ok)
   check('it cannot be left', !(await tool('danaDots', 'leave_group', { groupId: myId })).ok)
+  check('it cannot be deleted', !(await tool('danaDots', 'delete_group', { groupId: myId, confirm: true })).ok)
   check('it has no invite code to replace', !(await tool('danaDots', 'new_invite_code', { groupId: myId })).ok)
   check('it has no names to change', !(await tool('danaDots', 'set_display_name', { groupId: myId, displayName: 'Bot' })).ok)
   check('the group is still there with Dana in it', (await tool('danaClaude', 'list_groups', {})).data?.groups?.[0]?.groupId === myId)

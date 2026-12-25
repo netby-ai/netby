@@ -87,14 +87,22 @@ export async function enqueueForInbox(rows: Array<InboxRow>): Promise<void> {
       .map((s) => ({ subscriptionId: s.id, webhookId: newWebhookId(), seq: r.seq })),
   )
   if (!values.length) return
-  await db.insert(netbyDeliveries).values(values)
+  await db.transaction(async (tx) => {
+    const still = await tx.select({ seq: netbyInbox.seq }).from(netbyInbox).where(inArray(netbyInbox.seq, rows.map(r => r.seq))).for('key share')
+    const live = new Set(still.map(r => r.seq))
+    const valid = values.filter(v => live.has(v.seq))
+    if (valid.length) await tx.insert(netbyDeliveries).values(valid)
+  })
   drainSoon()
 }
 
 /* Replay for a new (or lapsed) subscription that came with a cursor. */
 export async function enqueueReplay(subscriptionId: string, seqs: Array<number>): Promise<void> {
   if (!seqs.length) return
-  await db.insert(netbyDeliveries).values(seqs.map((seq) => ({ subscriptionId, webhookId: newWebhookId(), seq })))
+  await db.transaction(async (tx) => {
+    const still = await tx.select({ seq: netbyInbox.seq }).from(netbyInbox).where(inArray(netbyInbox.seq, seqs)).for('key share')
+    if (still.length) await tx.insert(netbyDeliveries).values(still.map(({ seq }) => ({ subscriptionId, webhookId: newWebhookId(), seq })))
+  })
   drainSoon()
 }
 
@@ -177,24 +185,26 @@ async function attempt(d: typeof netbyDeliveries.$inferSelect): Promise<void> {
     return
   }
   let body = d.body
-  if (!body) {
-    if (d.seq == null) return
+  if (d.seq != null) {
     const [item] = await db.select().from(netbyInbox).where(eq(netbyInbox.seq, d.seq))
     if (!item) {
       await db.update(netbyDeliveries).set({ status: 'abandoned', lastError: 'gone', finishedAt: new Date() }).where(eq(netbyDeliveries.id, d.id))
       return
     }
-    /* Ids only: nothing another member wrote travels in an event. The
-       agent reads the item with read_inbox, under its own authorization. */
-    body = JSON.stringify({
-      eventId: `itm_${item.seq}`,
-      name: EVENT_NAME,
-      timestamp: item.createdAt.toISOString(),
-      data: { itemId: `itm_${item.seq}`, groupId: item.groupId },
-      cursor: encodeCursor(await watermark(sub.id, sub.userId)),
-    })
-    await db.update(netbyDeliveries).set({ body }).where(eq(netbyDeliveries.id, d.id))
+    if (!body) {
+      /* Ids only: nothing another member wrote travels in an event. The
+         agent reads the item with read_inbox, under its own authorization. */
+      body = JSON.stringify({
+        eventId: `itm_${item.seq}`,
+        name: EVENT_NAME,
+        timestamp: item.createdAt.toISOString(),
+        data: { itemId: `itm_${item.seq}`, groupId: item.groupId },
+        cursor: encodeCursor(await watermark(sub.id, sub.userId)),
+      })
+      await db.update(netbyDeliveries).set({ body }).where(eq(netbyDeliveries.id, d.id))
+    }
   }
+  if (!body) return
   const secrets = [open(sealKey(), sub.secretSealed)]
   if (sub.previousSecretSealed && sub.previousSecretUntil && sub.previousSecretUntil > new Date()) secrets.push(open(sealKey(), sub.previousSecretSealed))
   const sent = Date.now()

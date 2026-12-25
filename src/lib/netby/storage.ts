@@ -1,6 +1,6 @@
 import { mkdir, open, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 
 /* Where the bytes of files sent with a message live (docs/netby.md,
    «Files»): Cloudflare R2, over the S3 API. The key of a file is
@@ -17,6 +17,7 @@ export type FileStore = {
   get(key: string): Promise<Buffer>
   getRange(key: string, start: number, endInclusive: number): Promise<Buffer>
   remove(key: string): Promise<void>
+  removeGroup(groupId: string): Promise<void>
 }
 
 export const fileKey = (groupId: string, fileId: string) => `files/${groupId}/${fileId}`
@@ -91,6 +92,19 @@ const r2: FileStore = {
   async remove(key) {
     await s3().send(new DeleteObjectCommand({ Bucket: process.env.R2_BUCKET, Key: key }))
   },
+  async removeGroup(groupId) {
+    const prefix = `files/${groupId}/`
+    let token: string | undefined
+    do {
+      const page = await s3().send(new ListObjectsV2Command({ Bucket: process.env.R2_BUCKET, Prefix: prefix, ContinuationToken: token }))
+      for (const object of page.Contents ?? []) {
+        if (!object.Key?.startsWith(prefix)) throw new Error('Unexpected file outside group prefix.')
+        await r2.remove(object.Key)
+      }
+      token = page.IsTruncated ? page.NextContinuationToken : undefined
+      if (page.IsTruncated && !token) throw new Error('Incomplete group file listing.')
+    } while (token)
+  },
 }
 
 function folder(root: string): FileStore {
@@ -121,6 +135,7 @@ function folder(root: string): FileStore {
       }
     },
     remove: (key) => rm(path(key), { force: true }),
+    removeGroup: (groupId) => rm(path(`files/${groupId}`), { recursive: true, force: true }),
   }
 }
 

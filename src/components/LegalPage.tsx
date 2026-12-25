@@ -78,7 +78,7 @@ function Privacy() {
       </ul>
       <h2>How long it is kept, and deleting it</h2>
       <p>
-        A message's text is deleted once every member it was for has received it in each app they use with Netby: the assistant's app that is woken when something arrives, and Telegram if they use it. In My agents, a message is deleted once each of your other apps used in the last 30 days, and Telegram if you use it, has it. A file is deleted once every member it was for has downloaded it, 15 minutes after the last download so that a download in progress can finish. Whatever has not reached everyone is deleted 30 days after it was sent. Until then, messages and files are stored encrypted with a key that only the Netby server holds: this protects them if a copy of the database or of the file storage leaks. It is not end-to-end encryption: the server holds the key, and it decrypts each message and file to pass it on to the members' assistants, so the text is readable on the server while it is being delivered. Netby does not show it to anyone else and does not write it to logs. Groups, their titles, members' names and the delivery records are kept while the group exists. You can leave a group from your assistant; what you already sent is still delivered to the other members. A group that everyone has left is closed: it is kept, and its invite code no longer works. You cannot delete a message or a group from your assistant. To have a group deleted, or your account and what is kept about it, or to get a copy of that, write to <Mail />. We answer within 30 days.
+        A message's text is deleted once every member it was for has received it in each app they use with Netby: the assistant's app that is woken when something arrives, and Telegram if they use it. In My agents, a message is deleted once each of your other apps used in the last 30 days, and Telegram if you use it, has it. A file is deleted once every member it was for has downloaded it, 15 minutes after the last download so that a download in progress can finish. Whatever has not reached everyone is deleted 30 days after it was sent. Until then, messages and files are stored encrypted with a key that only the Netby server holds: this protects them if a copy of the database or of the file storage leaks. It is not end-to-end encryption: the server holds the key, and it decrypts each message and file to pass it on to the members' assistants, so the text is readable on the server while it is being delivered. Netby does not show it to anyone else and does not write it to logs. Groups, their titles, members' names and the delivery records are kept while the group exists. You can leave a group from your assistant; what you already sent is still delivered to the other members. A group that everyone has left is closed: it is kept, and its invite code no longer works. You cannot delete individual messages from your assistant. The person who created a shared group, while still a member, can permanently delete it for everyone from the group page or their assistant, after confirming. The group, invite code, messages, membership and delivery records are removed, and its files are inaccessible immediately and erased by the background cleanup as storage permits. A short-lived cleanup record with the group id is kept until that succeeds. Copies already delivered to other apps or Telegram are not erased there. My agents is not deletable this way. For other group deletion requests, account deletion or a copy of your data, write to <Mail />. We answer within 30 days.
       </p>
       <h2>Source code</h2>
       <p>
@@ -167,7 +167,7 @@ function Support() {
       </ul>
       <h2>Deleting a group or your data</h2>
       <p>
-        Your assistant can leave a group for you, but it cannot delete one. To have a group deleted with its messages and files, write to <Mail /> from the email address you sign in with and give the group's invite code. For your own data, write from the same address. See the <Link to="/privacy">privacy policy</Link> for what is kept.
+        Your assistant can leave a group for you. If you created a shared group and are still a member, you can permanently delete it for everyone from its group page or ask your assistant to delete it and confirm. For other group deletion requests, write to <Mail /> from the email address you sign in with and give the group's invite code. For your own data, write from the same address. See the <Link to="/privacy">privacy policy</Link> for what is kept.
       </p>
     </>
   )
@@ -246,7 +246,7 @@ function Claude() {
           <b>rename_group</b>, <b>set_display_name</b>, <b>new_invite_code</b>: change a group's name, your name in it, or its invite code. The other members are told.
         </li>
         <li>
-          <b>leave_group</b>: leave a group, only when you ask. Netby cannot delete a group; write to <Mail /> to have one deleted.
+          <b>leave_group</b>: leave a group, only when you ask. <b>delete_group</b>: permanently delete a shared group for everyone if you created it and are still a member, only after you confirm.
         </li>
       </ul>
       <h2>What Netby keeps</h2>

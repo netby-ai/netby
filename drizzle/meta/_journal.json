@@ -43,6 +43,13 @@
       "when": 1798091580835,
       "tag": "0005_my_agents",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798138070380,
+      "tag": "0006_group_purges",
+      "breakpoints": true
     }
   ]
 }
