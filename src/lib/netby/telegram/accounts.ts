@@ -122,6 +122,7 @@ export async function mergeAccount(from: string, to: string, more?: (tx: Tx) => 
        but in My agents, where they are the point (store.ts). */
     await tx.execute(sql`delete from inbox i using posts p, groups g where i.post_id = p.id and g.id = p.group_id and g.personal_of is null and i.user_id = ${to} and p.author_id = ${to}`)
     await tx.update(netbyMembers).set({ userId: to }).where(eq(netbyMembers.userId, from))
+    await tx.update(netbyMembers).set({ invitedBy: to }).where(eq(netbyMembers.invitedBy, from))
     await tx.update(netbyInbox).set({ userId: to }).where(eq(netbyInbox.userId, from))
     await tx.update(netbyFiles).set({ uploaderId: to }).where(eq(netbyFiles.uploaderId, from))
     await tx.execute(sql`insert into file_downloads (file_id, user_id, downloaded_at) select file_id, ${to}, downloaded_at from file_downloads where user_id = ${from} on conflict do nothing`)

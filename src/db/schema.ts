@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { bigint, boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 
 /* Netby: people connect their own agents to /mcp and write to
    their group; each message wakes the other members' agents with MCP
@@ -46,6 +46,13 @@ export const netbyMembers = pgTable(
     userId: text('user_id').notNull(),
     displayName: text('display_name').notNull(),
     joinedAt: timestamp('joined_at', { withTimezone: true }).defaultNow().notNull(),
+    /* Who brought them in: the member whose invite link they opened
+       (invite.ts), when the link carried one. Null for the creator, a
+       bare code and everyone before 2026-12-25. Counts invites on /admin. */
+    invitedBy: text('invited_by'),
+    /* How they joined: with an agent, in Telegram or in the browser. Null
+       for the creator and everyone before 2026-12-25. */
+    joinedVia: text('joined_via').$type<'agent' | 'telegram' | 'web'>(),
   },
   (t) => [primaryKey({ columns: [t.groupId, t.userId] }), index('members_user_idx').on(t.userId)],
 )
@@ -75,10 +82,11 @@ export const netbyPosts = pgTable(
     /* The text's length in UTF-8 bytes, for a message; kept after the text goes. */
     size: integer(),
     /* The client a person wrote it with when it was not their agent:
-       'telegram' for a message typed by hand in Telegram (telegram/).
+       'telegram' for a message typed by hand in Telegram (telegram/),
+       'web' for one typed on the group's page on netby.ai.
        Null for what an agent wrote. Agents are shown it, so they can tell
        a person's own words from another agent's. */
-    via: text().$type<'telegram'>(),
+    via: text().$type<'telegram' | 'web'>(),
     /* The app that wrote it, for a message: the OAuth client of the token
        (an agent) or 'telegram'. Shown only in My agents, where all the
        writers are the same person and the app is what tells them apart;
@@ -355,4 +363,36 @@ export const telegramUpdates = pgTable('telegram_updates', {
   updateId: bigint('update_id', { mode: 'number' }).primaryKey(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 })
+/* How many times a group's invite page (/j/<code>, invite.ts) was opened
+   each day, link previews left out. A count only: no address, no browser,
+   no account. Goes with the group. */
+export const inviteOpens = pgTable(
+  'invite_opens',
+  {
+    groupId: uuid('group_id')
+      .notNull()
+      .references(() => netbyGroups.id, { onDelete: 'cascade' }),
+    day: date().notNull(),
+    opens: integer().notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.groupId, t.day] })],
+)
+
+/* The email that tells someone who uses Netby only in the browser that a
+   group has a new message (notices.ts): when the last one was sent and
+   when they last opened the group's page, so they get one per group until
+   they look. No text of any message. Goes with the group. */
+export const webNotices = pgTable(
+  'web_notices',
+  {
+    userId: text('user_id').notNull(),
+    groupId: uuid('group_id')
+      .notNull()
+      .references(() => netbyGroups.id, { onDelete: 'cascade' }),
+    notifiedAt: timestamp('notified_at', { withTimezone: true }),
+    seenAt: timestamp('seen_at', { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.groupId] })],
+)
+
 export * from './auth-schema'

@@ -23,6 +23,14 @@ export async function sendSignInCode(email: string, code: string): Promise<void>
     '',
     `${SITE.name} · ${SITE.url}`,
   ].join('\n')
+  await sendMail(email, `${code} is your ${SITE.name} code`, text, 'the sign-in email')
+}
+
+/* One plain-text email through Resend. Also the note to someone who uses
+   Netby only in the browser that a group has a new message
+   (src/lib/netby/browser.ts). Neither the address nor the text is logged. */
+export async function sendMail(to: string, subject: string, text: string, what = 'an email'): Promise<void> {
+  if (!emailCodesEnabled()) return
   try {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -31,16 +39,11 @@ export async function sendSignInCode(email: string, code: string): Promise<void>
         'content-type': 'application/json',
         'user-agent': USER_AGENT,
       },
-      body: JSON.stringify({
-        from: mailFrom(),
-        to: [email],
-        subject: `${code} is your ${SITE.name} code`,
-        text,
-      }),
+      body: JSON.stringify({ from: mailFrom(), to: [to], subject, text }),
       signal: AbortSignal.timeout(10_000),
     })
-    if (!res.ok) console.error('netby auth: the sign-in email was refused', JSON.stringify({ status: res.status }))
+    if (!res.ok) console.error(`netby mail: ${what} was refused`, JSON.stringify({ status: res.status }))
   } catch (e) {
-    console.error('netby auth: the sign-in email failed', (e as Error).name)
+    console.error(`netby mail: ${what} failed`, (e as Error).name)
   }
 }

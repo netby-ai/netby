@@ -2,10 +2,11 @@ import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { GroupView } from '#/components/Account'
 import { Site } from '#/components/Site'
-import { deleteMyGroup, myGroup, type GroupItem } from '#/lib/account/groups'
+import { deleteMyGroup, myGroup, sendToMyGroup, type GroupItem } from '#/lib/account/groups'
 
 /* One of the signed-in person's groups: its conversation since they
-   joined, fifty entries at a time. A group they are not in reads as not
+   joined, fifty entries at a time, a box to write to it (browser.ts) and
+   the person's invite link. A group they are not in reads as not
    found, the same as one that does not exist. */
 export const Route = createFileRoute('/groups/$groupId')({
   head: () => ({ meta: [{ title: 'Group | Netby' }] }),
@@ -42,6 +43,13 @@ function Group() {
     setConfirming(false)
     setDeleteError('')
   }, [page])
+  /* A message typed here; then the page is read again, so it shows. */
+  const send = async (text: string): Promise<string | null> => {
+    const r = await sendToMyGroup({ data: { groupId, text } })
+    if (!r.sent) return r.error ?? 'Your message was not sent.'
+    await router.invalidate()
+    return null
+  }
   const older = () => {
     if (!olderThan) return
     setLoading(true)
@@ -58,7 +66,7 @@ function Group() {
       <div className="page">
       {page.found ? (
         <>
-          <GroupView title={page.title} you={page.you} items={items} older={olderThan ? older : undefined} loadingOlder={loading} />
+          <GroupView groupId={groupId} title={page.title} you={page.you} items={items} myAgents={page.myAgents} inviteLink={page.inviteLink} send={send} older={olderThan ? older : undefined} loadingOlder={loading} />
           {page.canDelete && (
             <section aria-label="Delete group">
               {confirming ? (

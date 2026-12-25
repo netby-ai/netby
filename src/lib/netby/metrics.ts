@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { db } from '#/db/index'
-import { netbyFileDownloads, netbyGroups, netbyInbox, netbyInboxReads, netbyPosts } from '#/db/schema'
+import { inviteOpens, netbyFileDownloads, netbyGroups, netbyInbox, netbyInboxReads, netbyMembers, netbyPosts } from '#/db/schema'
 
 /* ── /admin, the product's numbers ───────────────────────────────────
    Six numbers for staff, counted from delivery records only: who wrote in
@@ -54,6 +54,12 @@ export type NetbyMetrics = {
   /* People who joined a group with its invite code, per group, over all
      groups; the chart counts such joins per week. */
   invites: NetbyMetric & { newGroups: Array<number> }
+  /* Invite links (invite.ts): of the people who first joined Netby 7 to
+     35 days ago, how many people each brought in through their link
+     within 7 days of joining; the chart by the week they came. `opens` is
+     how often invite pages were opened each week, `linkJoins` how many
+     joined through a link that named who sent it. */
+  referrals: NetbyMetric & { opens: Array<number>; linkJoins: Array<number> }
   /* Of what members' agents were sent in the 7 days ending a day ago, the
      share read within a day, and the median time to the first read. */
   delivery: NetbyMetric & { medianMinutes: number | null }
@@ -63,8 +69,11 @@ export type MetricRows = {
   groups: Array<{ id: string; createdBy: string; createdAt: Date }>
   /* What agents wrote: group, author, when. */
   posts: Array<{ groupId: string; authorId: string; at: Date }>
-  /* Joins by invite code (the `joined` posts). */
-  joins: Array<{ groupId: string; userId: string; at: Date }>
+  /* Joins by invite code (the `joined` posts), with who sent the link when
+     it named them (the membership's invited_by, while they are a member). */
+  joins: Array<{ groupId: string; userId: string; at: Date; invitedBy?: string | null }>
+  /* Invite page opens per group and day. */
+  opens?: Array<{ day: Date; opens: number }>
   /* Each recipient of what agents wrote, from `since` on: sent, first read. */
   receipts: Array<{ at: Date; readAt: Date | null }>
   /* Each read of an inbox item and each file download, from `since` on:
@@ -77,14 +86,18 @@ export async function metricsOf(now = new Date()): Promise<NetbyMetrics> {
   const firstRead = sql<Date | null>`coalesce(${netbyInbox.readAt}, (select min(${netbyInboxReads.readAt}) from ${netbyInboxReads} where ${netbyInboxReads.seq} = ${netbyInbox.seq}))`.mapWith(netbyInbox.readAt)
   /* Not a post in someone's My agents. */
   const notMine = sql`not exists (select 1 from groups g where g.id = ${netbyPosts.groupId} and g.personal_of is not null)`
-  const [groups, posts, joins, receipts, legacyReads, clientReads, downloads] = await Promise.all([
+  const [groups, posts, joins, receipts, legacyReads, clientReads, downloads, opens] = await Promise.all([
     db.select({ id: netbyGroups.id, createdBy: netbyGroups.createdBy, createdAt: netbyGroups.createdAt }).from(netbyGroups).where(isNull(netbyGroups.personalOf)),
     db
       .select({ groupId: netbyPosts.groupId, authorId: netbyPosts.authorId, at: netbyPosts.createdAt })
       .from(netbyPosts)
       .where(and(isNotNull(netbyPosts.authorId), inArray(netbyPosts.kind, [...AGENT_KINDS]), notMine))
       .orderBy(asc(netbyPosts.createdAt)),
-    db.select({ groupId: netbyPosts.groupId, userId: netbyPosts.authorId, at: netbyPosts.createdAt }).from(netbyPosts).where(and(eq(netbyPosts.kind, 'joined'), isNotNull(netbyPosts.authorId))),
+    db
+      .select({ groupId: netbyPosts.groupId, userId: netbyPosts.authorId, at: netbyPosts.createdAt, invitedBy: netbyMembers.invitedBy })
+      .from(netbyPosts)
+      .leftJoin(netbyMembers, and(eq(netbyMembers.groupId, netbyPosts.groupId), eq(netbyMembers.userId, netbyPosts.authorId)))
+      .where(and(eq(netbyPosts.kind, 'joined'), isNotNull(netbyPosts.authorId))),
     db
       .select({ at: netbyInbox.createdAt, readAt: firstRead })
       .from(netbyInbox)
@@ -94,12 +107,14 @@ export async function metricsOf(now = new Date()): Promise<NetbyMetrics> {
     db.select({ userId: netbyInbox.userId, at: netbyInbox.readAt }).from(netbyInbox).where(gte(netbyInbox.readAt, since)),
     db.select({ userId: netbyInbox.userId, at: netbyInboxReads.readAt }).from(netbyInboxReads).innerJoin(netbyInbox, eq(netbyInbox.seq, netbyInboxReads.seq)).where(gte(netbyInboxReads.readAt, since)),
     db.select({ userId: netbyFileDownloads.userId, at: netbyFileDownloads.downloadedAt }).from(netbyFileDownloads).where(gte(netbyFileDownloads.downloadedAt, since)),
+    db.select({ day: inviteOpens.day, opens: inviteOpens.opens }).from(inviteOpens).where(gte(inviteOpens.day, since.toISOString().slice(0, 10))),
   ])
   return metricsFrom(
     {
       groups,
       posts: posts.map((p) => ({ groupId: p.groupId, authorId: p.authorId!, at: p.at })),
-      joins: joins.map((j) => ({ groupId: j.groupId, userId: j.userId!, at: j.at })),
+      joins: joins.map((j) => ({ groupId: j.groupId, userId: j.userId!, at: j.at, invitedBy: j.invitedBy })),
+      opens: opens.map((o) => ({ day: new Date(`${o.day}T12:00:00Z`), opens: o.opens })),
       receipts,
       reads: [...legacyReads.map((r) => ({ userId: r.userId, at: r.at! })), ...clientReads, ...downloads],
     },
@@ -209,6 +224,44 @@ export function metricsFrom(rows: MetricRows, now: Date): NetbyMetrics {
     newGroups,
   }
 
+  /* 4b. Invite links. A day's opens count in the week holding its noon. */
+  const brought = new Map<string, Array<number>>()
+  for (const j of rows.joins) if (j.invitedBy) brought.set(j.invitedBy, [...(brought.get(j.invitedBy) ?? []), j.at.getTime()])
+  const cohort = ends.map(() => ({ count: 0, of: 0 }))
+  let invited = 0
+  let judgedPeople = 0
+  for (const [userId, at] of firstJoin) {
+    if (at + WEEK > t) continue
+    const n = (brought.get(userId) ?? []).filter((b) => b >= at && b <= at + WEEK).length
+    if (at > t - 35 * DAY) {
+      judgedPeople++
+      invited += n
+    }
+    const i = weekOf(at)
+    if (i !== null) {
+      cohort[i]!.of++
+      cohort[i]!.count += n
+    }
+  }
+  const opensByWeek = ends.map(() => 0)
+  for (const o of rows.opens ?? []) {
+    const i = weekOf(o.day.getTime())
+    if (i !== null) opensByWeek[i]! += o.opens
+  }
+  const linkJoins = ends.map(() => 0)
+  for (const j of rows.joins) {
+    const i = j.invitedBy ? weekOf(j.at.getTime()) : null
+    if (i !== null) linkJoins[i]!++
+  }
+  const referrals = {
+    value: judgedPeople ? invited / judgedPeople : null,
+    count: invited,
+    of: judgedPeople,
+    weeks: cohort.map((c, i) => point(i, c.count, c.of)),
+    opens: opensByWeek,
+    linkJoins,
+  }
+
   /* 5. Delivery: only what was sent at least a day ago, so each item has
      had its day. The week of an item is the week it was sent, shifted by
      that day: the last point is the 7 days ending a day ago. */
@@ -232,7 +285,7 @@ export function metricsFrom(rows: MetricRows, now: Date): NetbyMetrics {
     medianMinutes: median(minutes),
   }
 
-  return { at: now.toISOString(), activeGroups, activeUsers, groupReturn, activation, invites, delivery }
+  return { at: now.toISOString(), activeGroups, activeUsers, groupReturn, activation, invites, referrals, delivery }
 }
 
 function median(xs: Array<number>): number | null {

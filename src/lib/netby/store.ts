@@ -7,6 +7,7 @@ import { appName } from './apps'
 import { contentOf, forgetDelivered, GONE_NOTE, sealContent, sealName, textSize } from './content'
 import { enqueueForInbox } from './delivery'
 import { attachment, chatgptFile, fileLinks, fileForMember, filesOf, filesOfPosts, isFileError, MAX_FILES_PER_POST, prepareFiles, storeFiles, type ReadyFile } from './files'
+import { inviteLink, inviterOf, parseInvite } from './invite'
 import { isTelegramOnly, TELEGRAM_CLIENT } from './telegram/config'
 
 /* Groups, what is said in them, and each member's inbox. Every write that
@@ -14,6 +15,11 @@ import { isTelegramOnly, TELEGRAM_CLIENT } from './telegram/config'
    outbox (delivery.ts), which wakes their agents. docs/netby.md. */
 
 export const MAX_TEXT = 4000
+
+/* The app id of the group's page on netby.ai, where a person reads and
+   writes by hand (inbox_reads.client_id, posts.client_id), as Telegram's
+   is 'telegram'. docs/netby.md, «The browser». */
+export const WEB_CLIENT = 'web'
 
 /* A failure the caller's agent should read and act on. */
 export class NetbyError extends Error {}
@@ -74,7 +80,12 @@ export const deleteGroupInput = z.object({
 })
 
 export const joinGroupInput = z.object({
-  inviteCode: z.string().trim().toUpperCase().regex(/^[A-Z2-9]{8}$/, 'the 8-character invite code').describe('The 8-character invite code a member of the group sent your user, e.g. ABCD2345'),
+  inviteCode: z
+    .string()
+    .trim()
+    .max(300)
+    .refine((s) => parseInvite(s) !== null, 'the 8-character invite code, or the invite link netby.ai/j/…')
+    .describe('What a member of the group sent your user: the invite link (https://netby.ai/j/ABCD2345?by=…), whole, or the 8-character code alone, e.g. ABCD2345'),
   displayName: displayName.describe('How the other members will see you'),
 })
 
@@ -130,13 +141,17 @@ async function requireMember(tx: Tx | typeof db, userId: string, groupId: string
    in the same transaction as each post, after its inbox rows are written. */
 export type PostContext = {
   clientId?: string
-  via?: 'telegram'
+  via?: 'telegram' | 'web'
+  /* For a join: the `ref` of the invite link it came through (invite.ts),
+     when the link was not given as the code itself (Telegram's /start,
+     the invite page's form). */
+  inviteRef?: string | null
   /* Forwarded in Telegram, with the name Telegram gives for who wrote it first, if any. */
   forwarded?: { from: string | null }
   onPost?: (tx: Tx, post: typeof netbyPosts.$inferSelect, inbox: Array<InboxRow>) => Promise<void>
 }
 
-const clientOf = (ctx: PostContext) => ctx.clientId ?? (ctx.via === 'telegram' ? TELEGRAM_CLIENT : null)
+const clientOf = (ctx: PostContext) => ctx.clientId ?? (ctx.via === 'telegram' ? TELEGRAM_CLIENT : ctx.via === 'web' ? WEB_CLIENT : null)
 
 /* A post, and an inbox row for every member but its author. In My agents
    the author is the only member and the readers are their other apps, so
@@ -246,15 +261,22 @@ export async function createGroup(userId: string, args: z.infer<typeof createGro
   })
 }
 
+/* A join records how it came (an agent, Telegram or the browser) and,
+   when the invite link named a member still in the group, who sent it
+   (invite.ts), for /admin. */
 export async function joinGroup(userId: string, args: z.infer<typeof joinGroupInput>, ctx: PostContext = {}) {
+  const invite = parseInvite(args.inviteCode)
+  if (!invite) throw new NetbyError('That is not an invite code or link. Check it with the person who sent it.')
   return inTransaction(async (tx, inbox) => {
-    const [group] = await tx.select().from(netbyGroups).where(eq(netbyGroups.inviteCode, args.inviteCode)).for('update')
+    const [group] = await tx.select().from(netbyGroups).where(eq(netbyGroups.inviteCode, invite.code)).for('update')
     /* My agents' code is nobody's to use: it is answered as no code. */
     if (!group || group.personalOf) throw new NetbyError('No group has this invite code. Check it with the person who sent it.')
     const members = await membersOf(tx, group.id)
     if (members.some((m) => m.userId === userId)) return { group, already: true }
     if (!members.length) throw new NetbyError('This group is closed: everyone has left it. Ask for a new group.')
-    await tx.insert(netbyMembers).values({ groupId: group.id, userId, displayName: args.displayName })
+    const invitedBy = inviterOf(group.id, invite.ref ?? ctx.inviteRef, members.map((m) => m.userId))
+    const joinedVia = ctx.via ?? (ctx.clientId ? 'agent' : null)
+    await tx.insert(netbyMembers).values({ groupId: group.id, userId, displayName: args.displayName, invitedBy, joinedVia })
     const { inbox: rows } = await addPost(tx, { groupId: group.id, authorId: userId, kind: 'joined', body: {} }, ctx)
     inbox.push(...rows)
     return { group, already: false }
@@ -337,7 +359,7 @@ export async function newInviteCode(userId: string, args: z.infer<typeof newInvi
     await tx.update(netbyGroups).set({ inviteCode: code }).where(eq(netbyGroups.id, args.groupId))
     const { inbox: rows } = await addPost(tx, { groupId: args.groupId, authorId: userId, kind: 'recoded', body: {} }, ctx)
     inbox.push(...rows)
-    return { groupId: args.groupId, inviteCode: code, deliveredTo: rows.length }
+    return { groupId: args.groupId, inviteCode: code, inviteLink: inviteLink(code, args.groupId, userId), deliveredTo: rows.length }
   })
 }
 
@@ -549,8 +571,11 @@ export async function readInbox(userId: string, clientId: string, args: z.infer<
    is one more client of the account; this is the one client the others
    are told about, since it means a person and not an agent. */
 export const BY_HAND_NOTE = 'Typed by the person themselves in Telegram, not written by an agent.'
+export const BY_HAND_WEB_NOTE = 'Typed by the person themselves on netby.ai, not written by an agent.'
 function byHand(p: { via: string | null }) {
-  return p.via === 'telegram' ? { via: 'telegram' as const, byHand: true, byHandNote: BY_HAND_NOTE } : {}
+  if (p.via === 'telegram') return { via: 'telegram' as const, byHand: true, byHandNote: BY_HAND_NOTE }
+  if (p.via === 'web') return { via: 'web' as const, byHand: true, byHandNote: BY_HAND_WEB_NOTE }
+  return {}
 }
 
 /* A message's text, or why it is no longer there. */
@@ -632,6 +657,7 @@ export async function listGroups(userId: string, clientId: string) {
       groupId: g.groupId,
       title: g.title,
       inviteCode: g.personal ? null : g.inviteCode,
+      ...(g.personal ? {} : { inviteLink: inviteLink(g.inviteCode, g.groupId, userId) }),
       canDelete: !g.personal && g.createdBy === userId,
       ...(g.personal ? { myAgents: true as const } : {}),
       members: members.filter((m) => m.groupId === g.groupId).map((m) => ({ name: m.displayName, you: m.userId === userId })),

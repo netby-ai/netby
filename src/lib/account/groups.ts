@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { NetbyError, deleteGroup, listGroups, readGroup } from '#/lib/netby/store'
+import { markReadInBrowser, myInviteLink, postFromBrowser } from '#/lib/netby/browser'
 /* Types from store.ts through `import type` only. A `typeof readGroup` on
    the value import kept the import after the build removed the handlers
    from the browser's copy of this file, and the page got the database
@@ -14,7 +15,7 @@ import { requireUser } from './signed-in'
    (read_group). Only groups the person is a member of: listGroups is
    keyed by their id, and readGroup refuses anyone else. Deletion checks the creator on the server. */
 
-export type MyGroup = { groupId: string; title: string; inviteCode: string | null; myAgents?: true; canDelete: boolean; members: Array<{ name: string; you: boolean }> }
+export type MyGroup = { groupId: string; title: string; inviteCode: string | null; inviteLink?: string; myAgents?: true; canDelete: boolean; members: Array<{ name: string; you: boolean }> }
 
 export const myGroups = createServerFn().handler(async (): Promise<Array<MyGroup>> => {
   const userId = await requireUser('/groups')
@@ -37,9 +38,9 @@ export const myTelegram = createServerFn().handler(async (): Promise<MyTelegram>
    group (someone joined, left, renamed it). Worded here, so the page only
    lays it out. */
 export type GroupItem =
-  | { kind: 'message'; at: string; you: boolean; from: string; byHand?: boolean; text: string | null; gone?: string; files: Array<{ fileId: string; name: string | null; size: number }> }
+  | { kind: 'message'; at: string; you: boolean; from: string; byHand?: 'telegram' | 'web'; text: string | null; gone?: string; files: Array<{ fileId: string; name: string | null; size: number }> }
   | { kind: 'event'; at: string; text: string }
-export type GroupPage = { found: true; title: string; you: string; canDelete: boolean; items: Array<GroupItem>; olderThan: string | null } | { found: false }
+export type GroupPage = { found: true; title: string; you: string; canDelete: boolean; myAgents: boolean; inviteLink: string | null; items: Array<GroupItem>; olderThan: string | null } | { found: false }
 
 type Raw = Awaited<ReturnType<typeof ReadGroup>>['items'][number]
 
@@ -53,7 +54,7 @@ function itemOf(i: Raw): GroupItem {
     case 'message':
       /* My agents: which of the person's apps wrote it. */
       if ('fromYourOwnApp' in i) return { kind: 'message', at, you: false, from: `Your ${i.app}${'forwarded' in i && i.forwarded ? ', forwarded' : ''}`, text: i.text, ...('textDeleted' in i && i.textDeleted ? { gone: GONE[i.textDeleted] } : {}), files: (i.files ?? []).map((f) => ({ fileId: f.fileId, name: 'deleted' in f ? null : f.name, size: f.size })) }
-      return { kind: 'message', at, you: i.you, from: i.you ? 'You' : name(i.from), ...('byHand' in i && i.byHand ? { byHand: true } : {}), text: i.text, ...('textDeleted' in i && i.textDeleted ? { gone: GONE[i.textDeleted] } : {}), files: (i.files ?? []).map((f) => ({ fileId: f.fileId, name: 'deleted' in f ? null : f.name, size: f.size })) }
+      return { kind: 'message', at, you: i.you, from: i.you ? 'You' : name(i.from), ...('byHand' in i && i.byHand ? { byHand: i.via } : {}), text: i.text, ...('textDeleted' in i && i.textDeleted ? { gone: GONE[i.textDeleted] } : {}), files: (i.files ?? []).map((f) => ({ fileId: f.fileId, name: 'deleted' in f ? null : f.name, size: f.size })) }
     case 'joined':
       return { kind: 'event', at, text: `${name(i.member)} joined` }
     case 'left':
@@ -76,8 +77,11 @@ export const myGroup = createServerFn()
   .handler(async ({ data }): Promise<GroupPage> => {
     const userId = await requireUser(`/groups/${data.groupId}`)
     try {
-      const page = await readGroup(userId, { ...data, limit: 50 })
-      return { found: true, title: page.title ?? '', you: page.you, canDelete: page.canDelete, items: page.items.map(itemOf), olderThan: page.olderThan }
+      const page = await readGroup(userId, { ...data, limit: 50 }, 'web')
+      /* What the page shows is read here, for someone who uses Netby
+         only in the browser (browser.ts). */
+      if (page.items.length) await markReadInBrowser(userId, data.groupId, new Date(page.items[0]!.at), data.before ? new Date(data.before) : null)
+      return { found: true, title: page.title ?? '', you: page.you, canDelete: page.canDelete, myAgents: !!page.myAgents, inviteLink: await myInviteLink(userId, data.groupId), items: page.items.map(itemOf), olderThan: page.olderThan }
     } catch (e) {
       if (e instanceof NetbyError) return { found: false }
       throw e
@@ -94,6 +98,23 @@ export const deleteMyGroup = createServerFn({ method: 'POST' })
       return { deleted: true }
     } catch (e) {
       if (e instanceof NetbyError) return { deleted: false, error: e.message }
+      throw e
+    }
+  })
+
+/* A message typed on the group's page: it goes to every other member,
+   marked as typed by the person (browser.ts). */
+/* MAX_TEXT in store.ts; written out here since the validator runs in the browser too. */
+const MAX_MESSAGE = 4000
+export const sendToMyGroup = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => z.object({ groupId: z.uuid(), text: z.string().trim().min(1).max(MAX_MESSAGE) }).parse(input))
+  .handler(async ({ data }): Promise<{ sent: boolean; error?: string }> => {
+    const userId = await requireUser(`/groups/${data.groupId}`)
+    try {
+      await postFromBrowser(userId, data.groupId, data.text)
+      return { sent: true }
+    } catch (e) {
+      if (e instanceof NetbyError) return { sent: false, error: e.message }
       throw e
     }
   })
