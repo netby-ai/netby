@@ -50,6 +50,13 @@
       "when": 1798138070380,
       "tag": "0006_group_purges",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798172549814,
+      "tag": "0007_own_auth",
+      "breakpoints": true
     }
   ]
 }

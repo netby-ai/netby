@@ -29,20 +29,34 @@ services:
           property: connectionString
       - key: NODE_VERSION
         value: 22
-      # Clerk, netby's own application. The publishable key is inlined into
-      # the page at build time, so it must be set before the build; the
-      # server also reads Clerk's Frontend API (the token issuer) from it.
-      - key: VITE_CLERK_PUBLISHABLE_KEY
+      # Netby's own sign-in (docs/netby.md, «Sign-in»). The issuer keeps
+      # Clerk's old address; clerk.netby.ai is a custom domain of this
+      # service. The sign-in cookie is shared with it (server.ts).
+      - key: AUTH_ISSUER
+        value: https://clerk.netby.ai
+      - key: AUTH_BASE_URL
+        value: https://netby.ai
+      # «Continue with Google»: Netby's Google Cloud OAuth client, the one
+      # Clerk used, with https://netby.ai/api/auth/callback/google added as
+      # a redirect URI.
+      - key: GOOGLE_AUTH_CLIENT_ID
         sync: false
-      - key: CLERK_PUBLISHABLE_KEY
+      - key: GOOGLE_AUTH_CLIENT_SECRET
         sync: false
+      # Sign-in codes by email, through Resend, from signin@netby.ai
+      # (netby.ai verified in Resend). Unset, that way is off.
+      - key: RESEND_API_KEY
+        sync: false
+      # Only while accounts move off Clerk: /mcp still takes Clerk's tokens.
+      # Remove after the move (docs/netby.md, «Leaving Clerk»).
       - key: CLERK_SECRET_KEY
         sync: false
       # The address people paste into ChatGPT, and the token audience.
       - key: MCP_URL
         value: https://netby.ai/mcp
-      # Seals the webhook secrets apps give when they subscribe. Generated
-      # once by Render; changing it means every app must subscribe again.
+      # Seals the webhook secrets apps give when they subscribe, and gives
+      # the sign-in's secret. Generated once by Render; changing it means
+      # every app must subscribe and connect again.
       - key: SEAL_KEY
         generateValue: true
       # The heap limit near the instance's 512 MB, so a leak ends in an

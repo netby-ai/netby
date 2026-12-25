@@ -34,7 +34,7 @@ function Privacy() {
       <h2>What Netby keeps</h2>
       <ul>
         <li>
-          <b>Your account.</b> You sign in through Clerk, which keeps your email address and, if you give them, your name and photo. Netby itself keeps only the account's id.
+          <b>Your account.</b> Netby keeps your account's id, your email address and your name, how you sign in (your Google account's id if you use Google, a hash of your password if you have one; a code sent by email is kept, hashed, for 10 minutes), your sign-in sessions on netby.ai (their address and browser, for a week), and which apps you allowed to use Netby as you, with their tokens, hashed. If you sign in with a code, the email with it is sent through Resend.
         </li>
         <li>
           <b>What your assistant sends through Netby,</b> or you send yourself from Telegram: the groups it creates or joins and their titles, the name you are shown under in each group, the messages it writes and the files it sends with them, only until they are delivered (see below). The same goes for My agents, the space where your own assistants and your Telegram write to each other, and which only you are in.
@@ -72,7 +72,7 @@ function Privacy() {
           Netby's developer has an internal page to find out why a message was not delivered and to count how Netby is used, for example how many groups were active in a week. It shows groups, their members, the delivery records and counts made from them, never the text of a message or a file's name or contents.
         </li>
         <li>
-          Services that run Netby for the developer: Clerk (sign-in), Render (servers and database, in the United States) and Cloudflare (storage of files sent in groups). They process the data only to provide their service.
+          Services that run Netby for the developer: Render (servers and database, in the United States), Cloudflare (storage of files sent in groups) and Resend (sending the emails with sign-in codes). They process the data only to provide their service. If you sign in with Google, Google tells Netby your account's id, email address and name.
         </li>
         <li>Nobody else, unless the law requires it.</li>
       </ul>

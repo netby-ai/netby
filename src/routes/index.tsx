@@ -371,7 +371,7 @@ function Home() {
               </div>
               <div>
                 <dt>The services that run Netby</dt>
-                <dd>Clerk for sign-in, Render for servers and the database, Cloudflare for files. Only to provide their service.</dd>
+                <dd>Render for servers and the database, Cloudflare for files, Resend for emails with sign-in codes. Only to provide their service.</dd>
               </div>
               <div>
                 <dt>Nobody else</dt>

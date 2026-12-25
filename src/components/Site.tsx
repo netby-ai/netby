@@ -1,4 +1,4 @@
-import { Show, SignOutButton, useUser } from '@clerk/tanstack-react-start'
+import { authClient } from '#/lib/auth/client'
 import { Link } from '@tanstack/react-router'
 import { SITE } from '#/lib/site'
 
@@ -17,6 +17,7 @@ const signIn = '/sign-in?redirect_url=%2Fgroups'
 /* The public header: the logo, two links, «Sign in». Someone signed in
    sees «Your groups» instead. */
 function PublicNav() {
+  const session = authClient.useSession()
   return (
     <nav className="site-nav">
       <a href="/#how" className="desk">
@@ -25,33 +26,37 @@ function PublicNav() {
       <Link to="/privacy" className="desk">
         Privacy
       </Link>
-      <Show when="signed-out">
-        <a className="btn" href={signIn}>
-          Sign in
-        </a>
-      </Show>
-      <Show when="signed-in">
+      {session.data ? (
         <Link className="btn" to="/groups">
           Your groups
         </Link>
-      </Show>
+      ) : (
+        <a className="btn" href={signIn}>
+          Sign in
+        </a>
+      )}
     </nav>
   )
 }
 
 /* The signed-in header: their groups, their address, «Sign out». */
 function AccountNav() {
-  const { user } = useUser()
-  const email = user?.primaryEmailAddress?.emailAddress
+  const session = authClient.useSession()
+  const email = session.data?.user.email
   return (
     <nav className="site-nav">
       <Link to="/groups">Your groups</Link>
       {email && <span className="who desk">{email}</span>}
-      <SignOutButton redirectUrl="/">
-        <button type="button" className="btn">
-          Sign out
-        </button>
-      </SignOutButton>
+      <button
+        type="button"
+        className="btn"
+        onClick={async () => {
+          await authClient.signOut()
+          window.location.href = '/'
+        }}
+      >
+        Sign out
+      </button>
     </nav>
   )
 }

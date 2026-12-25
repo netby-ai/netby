@@ -1,8 +1,8 @@
 /* Where the MCP server lives and who issues its tokens. docs/netby.md.
 
    The resource URL is what a person pastes into ChatGPT, what the
-   Protected Resource Metadata names as `resource`, and the audience Clerk
-   writes into the tokens it issues for us: the three must be the same
+   Protected Resource Metadata names as `resource`, and the audience Netby's
+   authorization server writes into the tokens it issues: the three must be the same
    string, so it comes from configuration and never from the request's own
    Host header. */
 
@@ -13,21 +13,12 @@ export function netbyResourceUrl(): URL {
 }
 
 /* Refresh tokens only: the person's id is the token's subject, and nothing
-   else of their Clerk account is read. */
+   else of their account is read. */
 export const NETBY_SCOPES = ['offline_access'] as const
 
-/* Clerk's Frontend API is the authorization server: its issuer is the host
-   encoded in the publishable key (pk_live_<base64 of "clerk.example.com$">),
-   unless MCP_AUTH_ISSUER names it. */
-export function authIssuer(): URL {
-  if (process.env.MCP_AUTH_ISSUER) return new URL(process.env.MCP_AUTH_ISSUER)
-  const key = process.env.CLERK_PUBLISHABLE_KEY ?? process.env.VITE_CLERK_PUBLISHABLE_KEY
-  if (!key) throw new Error('MCP: neither MCP_AUTH_ISSUER nor a Clerk publishable key is set')
-  const encoded = key.replace(/^pk_(test|live)_/, '')
-  const host = Buffer.from(encoded, 'base64').toString('utf8').replace(/\$$/, '')
-  if (!/^[a-z0-9.-]+$/i.test(host)) throw new Error('MCP: the Clerk publishable key does not decode to a host')
-  return new URL(`https://${host}`)
-}
+/* Netby's own authorization server (src/lib/auth/): the issuer named in
+   the Protected Resource Metadata. */
+export { authIssuer } from '#/lib/auth/config'
 
 /* Origins a browser may call /mcp from. ChatGPT's and Claude's servers
    send no Origin at all; a browser-based client (an inspector) does, and

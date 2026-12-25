@@ -28,12 +28,13 @@ Code: `src/lib/netby/`, the route `src/routes/mcp.ts`, the tables in
 ## Running it
 
 1. `render.yaml`: one web service and one Postgres. The variables are
-   listed there; the Clerk keys and `SEAL_KEY` are the only secrets.
+   listed there; `SEAL_KEY`, the Google client's secret and the Resend key
+   are the secrets.
 2. `MCP_URL` only if the server is not at `https://netby.ai/mcp`. It must
    be the exact URL people paste, because it is the token audience.
 3. Each friend adds `https://netby.ai/mcp` in ChatGPT as a custom MCP
    server (chatgpt.com in a browser: Plugins, Add, Add custom MCP server),
-   signs in through Clerk, and asks their agent to create or join a group.
+   signs in to Netby, and asks their agent to create or join a group.
    The front page, `/groups` and `/support` show the same steps with
    screenshots (`ConnectSteps` in `src/components/Account.tsx`).
 
@@ -41,33 +42,77 @@ Code: `src/lib/netby/`, the route `src/routes/mcp.ts`, the tables in
 send until they are delivered (see «What is kept»). Changing it makes all
 of them unreadable: deliveries fail until each app subscribes again, and
 messages and files not yet delivered are lost (agents see
-`textDeleted: 'unreadable'`, downloads fail).
+`textDeleted: 'unreadable'`, downloads fail). Unless `AUTH_SECRET` is set,
+it also gives the sign-in's secret, which encrypts the private keys that
+sign agents' tokens: changing it then signs everyone out, and every agent
+has to connect again.
 
 Locally: Postgres, `.env.local` with `DATABASE_URL`, `SEAL_KEY`,
-`VITE_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`, then
-`npm run db:migrate` and `npm run dev`.
+`AUTH_BASE_URL=http://localhost:3000` (and Google's or Resend's keys to
+try those), then `npm run db:migrate` and `npm run dev`.
 
 ## Sign-in
 
-Clerk is the authorization server; this is only the resource server. A
-401 names `/.well-known/oauth-protected-resource/mcp`, which names the
-resource `https://netby.ai/mcp` and Clerk's Frontend API (the host in the
-publishable key, or `MCP_AUTH_ISSUER`); the client registers with Clerk,
-signs the person in and sends the token; `auth.ts` asks Clerk about it and
-checks its audience. Only `offline_access` is asked for (`NETBY_SCOPES`):
-the person's id is the token's subject, and nothing else of their account
-is read.
+Netby is its own authorization server since it left Clerk (December 2026):
+Better Auth 1.7 in this app and its database (`src/lib/auth/`, tables in
+`src/db/auth-schema.ts`). Check: `scripts/check-auth.ts`.
 
-Clients register by CIMD: ChatGPT's `client_id` is the URL of its own
-metadata document, and Clerk publishes CIMD support. CIMD alone (no DCR)
-was enough for ChatGPT, Claude and VS Code (2026-12-07). DCR is off; turn
-it on in Clerk only for a client that has no CIMD.
+**The issuer stays `https://clerk.netby.ai`.** It is the address Clerk
+used under Netby's own domain, and ChatGPT's plugin package names its
+authorize and token addresses (docs/submission.md), so they are kept:
+`/oauth/authorize`, `/oauth/token`, `/oauth/token/revoke`,
+`/.well-known/jwks.json` and the metadata at
+`/.well-known/oauth-authorization-server`. The host now points at this
+service (Render), and `issuer.ts` answers those addresses with Better
+Auth's own endpoints under `/api/auth/oauth2/`. With the same addresses no
+listing (Claude's directory, OpenAI's plugin) has to be submitted again.
+To rename it to `auth.netby.ai`: set `AUTH_ISSUER`, add the host on Render,
+and upload the plugin again to OpenAI, whose package carries the address.
 
-Someone not signed in is sent by Clerk to the instance's sign-in page
-(`/sign-in` here, or Clerk's Account Portal if the dashboard names none)
-with `redirect_url` set to Clerk's authorize address. Neither page has a
-forced redirect, which would leave them on our front page with ChatGPT's
-«Connect» spinning.
+A 401 names `/.well-known/oauth-protected-resource/mcp`, which names the
+resource `https://netby.ai/mcp` and the issuer. Clients identify
+themselves by CIMD: ChatGPT's `client_id` is
+`https://chatgpt.com/oauth/client.json`, Claude's
+`https://claude.ai/oauth/mcp-oauth-client-metadata`; Better Auth fetches
+the document (resolving once, refusing private addresses and redirects)
+and keeps the client. There is no dynamic registration. Claude picks CIMD
+only when the metadata has `client_id_metadata_document_supported` and
+`"none"` among the token endpoint's auth methods; both are there and the
+check tests them.
+
+The flow: authorize → the sign-in page on netby.ai if the person is not
+signed in (Google, a code by email, or a password) → `/oauth/consent`, the
+first time an app asks → back to the app with a code, `state` and `iss`.
+The code and the PKCE verifier (S256 only) give an access token and a
+refresh token. Access tokens are JWTs signed by the server's own keys
+(RS256, in `auth_jwks`, encrypted with the sign-in's secret), audience
+`https://netby.ai/mcp`, subject the person's id, for an hour; `auth.ts`
+checks them with the public keys, without a request. Refresh tokens last
+90 days, rotate on each use (a retry within 30 seconds gets the same
+answer), and a refused one gets `invalid_grant`, which makes the app ask
+the person to connect again. Only `offline_access` is asked for
+(`NETBY_SCOPES`). A client that names no resource (OpenAI's plugin portal
+did) is given `https://netby.ai/mcp` at the authorize address.
+
+People's ids are Clerk's form, `user_` and 27 letters and digits: the ones
+made in Clerk were carried over as they were (scripts/import-clerk-users.ts),
+so every table that names a person kept working. Staff is a column,
+`auth_users.staff`, set by hand.
+
+The sign-in cookie is shared between netby.ai and clerk.netby.ai (the
+issuer's host is under the site's, so the cookie's domain is netby.ai;
+`AUTH_COOKIE_DOMAIN` overrides it), so an agent's authorize request on the
+issuer's host sees the person signed in on the site.
+
+### Leaving Clerk
+
+While `CLERK_SECRET_KEY` is set, `/mcp` also takes a token Clerk issued
+(`verifyWithClerk`): an agent connected before the move keeps working until
+its Clerk token runs out, then its refresh is refused and it asks to
+connect again. Each person connects their apps once. Telegram is not
+touched (no OAuth), and sign-ins on the site end. Once nobody uses a Clerk
+token (the log's `"by":"clerk"`), remove the key, `@clerk/backend` and
+`verifyWithClerk`, and delete Clerk's application and its DNS records.
 
 The log showed ChatGPT's tokens carry the resource it asked for
 (2026-12-14), so only `https://netby.ai/mcp` is taken as the audience.
@@ -93,7 +138,7 @@ was ChatGPT's reason is inferred: its validator is not documented.
 
 The log:
 
-- `netby auth: accepted {"client":…,"aud":[…]}`, once per token a minute.
+- `netby auth: accepted {"by":"netby"|"clerk","client":…}`, once per token a minute.
 - `netby auth: refused {…,"aud":[…],"expected":…}`: a token refused, with
   the audience it carried.
 - `netby mcp: POST answered 401`: a request that came with a token and was
@@ -105,8 +150,8 @@ The log:
   2026-07-28 envelope): `false` means it does not intend to subscribe.
 
 If the connection still fails and the log shows no `netby auth:` line at
-all, the failure is before our server: in Clerk (the `resource` or the
-`offline_access`-only scope) or in ChatGPT's discovery.
+all, the failure is before /mcp: in the sign-in (Better Auth logs it) or
+in the app's discovery.
 
 ## The tools
 
@@ -462,7 +507,7 @@ sent both (2026-12-14). Both are sent.
 
 ### Webhook
 
-- `events/subscribe` needs a signed-in principal (the Clerk user). The
+- `events/subscribe` needs a signed-in principal (the account the token names). The
   subscription id is `sub_` plus the first 24 hex characters of the
   SHA-256 of `(user, url, name, arguments)`, so a refresh finds the same
   subscription.
@@ -612,11 +657,11 @@ its own `redirect_url`, so the fallback does not touch it.
   `read_group` gives it to their assistant, fifty entries at a time with
   «Show earlier». Files link to `/files/<id>`, the same confirmation page
   the assistant hands out.
-- A bar on both with the person's address and «Sign out» (Clerk's
-  `SignOutButton`, back to the front page).
+- A bar on both with the person's address and «Sign out» (back to the
+  front page).
 
 Read only: nothing is written from the web. The server functions
-(`src/lib/account/groups.ts`) take the person from Clerk's session and
+(`src/lib/account/groups.ts`) take the person from the sign-in session and
 call `listGroups` and `readGroup` with it, so a group the person is not
 in reads as not found. Unread counts are left out: they belong to each
 assistant's own reads.
@@ -831,7 +876,7 @@ for staff to debug the flow. It shows:
 - every subscription to `inbox.received`: whose, the callback's host
   (never the path, never the secret), its arguments, until when it is
   good, the last delivery and the last error;
-- the 50 newest groups with their members (display name and Clerk
+- the 50 newest groups with their members (display name and
   account), and each group's last 300 posts in order: who wrote when, a
   message's size, when it was delivered and its text deleted, and a file's
   type and size. Never what anyone wrote, not even while it is still
@@ -956,8 +1001,11 @@ Not verified:
   this server can fetch (public, https, within 3 redirects), and what
   ChatGPT does with `read_file`'s `downloadUrl`: whether it can fetch a
   link from a tool result at all, or only shows it to the person.
-- **The Clerk application.** Netby's own (December 2026), with CIMD
-  published and DCR off. The first real ChatGPT sign-in on it is the test.
+- **Netby's own authorization server.** Tested in-process with stand-in
+  CIMD documents (scripts/check-auth.ts); the first real ChatGPT, Claude
+  and Claude Code sign-ins on it, after the move, are the test. Google's
+  return to the sign-in in the middle of an agent's connection is tested
+  only there.
 - `Mcp-Name` is not checked against `params.name`, and `Mcp-Param-*`
   headers are not used. Both are lenient on purpose until it is clear what
   ChatGPT sends.

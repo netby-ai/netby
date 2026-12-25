@@ -1,0 +1,195 @@
+/* Checks Netby's own sign-in and OAuth authorization server (src/lib/auth/,
+   docs/netby.md, «Sign-in») end to end, in-process against a real
+   Postgres, the way ChatGPT and Claude use it:
+
+   - the issuer's metadata: issuer https://clerk.netby.ai and the four
+     addresses Clerk had, CIMD advertised with "none" among the token
+     endpoint's auth methods (what Claude needs to pick CIMD), no
+     registration endpoint, S256, offline_access;
+   - an account carried over from Clerk (its user_ id and bcrypt password)
+     signs in with that password, and importing it twice changes nothing;
+   - ChatGPT and Claude, identified by their Client ID Metadata Documents
+     (served here by a stand-in transport), go through authorize: not
+     signed in → the sign-in page on netby.ai; signed in → the consent
+     page; Allow → back to the agent with a code, state and iss;
+   - the code and the PKCE verifier give a JWT for https://netby.ai/mcp,
+     subject the Clerk id, that /mcp's verifier takes; a token without a
+     resource gets the same audience; a wrong verifier, a used code and a
+     tampered token are refused;
+   - refresh rotates the refresh token, and a nonsense one gets
+     invalid_grant (what Claude and ChatGPT expect before asking to
+     reconnect); revoke works; Cancel sends access_denied.
+
+   DATABASE_URL=postgres://… npx tsx scripts/check-auth.ts
+   (a scratch database, migrated: it adds accounts and deletes nothing) */
+import { createHash, randomBytes } from 'node:crypto'
+import bcrypt from 'bcryptjs'
+
+/* Fixed, so the signing keys this script's first run stored stay readable
+   (Better Auth's secret comes from SEAL_KEY, server.ts). */
+process.env.SEAL_KEY ??= 'netby-check-auth'
+delete process.env.CLERK_SECRET_KEY
+
+const { auth, setCimdTransportForTests } = await import('../src/lib/auth/server')
+const { forwardToProvider, issuerMetadata } = await import('../src/lib/auth/issuer')
+const { importAccount } = await import('../src/lib/auth/import')
+const { netbyVerifier, netbyPrincipalOf } = await import('../src/lib/netby/auth')
+const { netbyResourceMetadata } = await import('../src/lib/netby/server')
+
+let failed = 0
+function check(name: string, ok: boolean, detail?: unknown) {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`)
+  if (!ok) {
+    failed++
+    if (detail !== undefined) console.log('     ', JSON.stringify(detail).slice(0, 800))
+  }
+}
+
+const SITE = 'https://netby.ai'
+const ISSUER = 'https://clerk.netby.ai'
+const RESOURCE = 'https://netby.ai/mcp'
+const CLIENTS = {
+  chatgpt: { id: 'https://chatgpt.com/oauth/client.json', name: 'ChatGPT', redirect: 'https://chatgpt.com/connector_platform_oauth_redirect' },
+  claude: { id: 'https://claude.ai/oauth/mcp-oauth-client-metadata', name: 'Claude', redirect: 'https://claude.ai/api/mcp/auth_callback' },
+}
+
+/* The agents' metadata documents, as their own sites serve them. */
+setCimdTransportForTests(async (input) => {
+  const url = String(input instanceof Request ? input.url : input)
+  const c = Object.values(CLIENTS).find((x) => x.id === url)
+  if (!c) return new Response('not found', { status: 404 })
+  return Response.json(
+    { client_id: c.id, client_name: c.name, redirect_uris: [c.redirect], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none' },
+    { headers: { 'cache-control': 'max-age=3600' } },
+  )
+})
+
+const form = (body: Record<string, string>) => ({ method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body) })
+const token = (body: Record<string, string>) => forwardToProvider(new Request(`${ISSUER}/oauth/token`, form(body)), 'token')
+
+/* ── the issuer's metadata ─────────────────────────────────────────── */
+console.log('metadata')
+{
+  const m = await issuerMetadata()
+  check('issuer is clerk.netby.ai', m.issuer === ISSUER, m.issuer)
+  check("Clerk's addresses", m.authorization_endpoint === `${ISSUER}/oauth/authorize` && m.token_endpoint === `${ISSUER}/oauth/token` && m.revocation_endpoint === `${ISSUER}/oauth/token/revoke` && m.jwks_uri === `${ISSUER}/.well-known/jwks.json`, m)
+  check('CIMD, with "none" among token auth methods', m.client_id_metadata_document_supported === true && (m.token_endpoint_auth_methods_supported as Array<string>).includes('none'))
+  check('no registration endpoint', !('registration_endpoint' in m))
+  check('S256 and offline_access', JSON.stringify(m.code_challenge_methods_supported) === '["S256"]' && (m.scopes_supported as Array<string>).includes('offline_access'))
+  const prm = (await netbyResourceMetadata().json()) as { resource: string; authorization_servers: Array<string> }
+  check('/mcp names the issuer', prm.resource === RESOURCE && prm.authorization_servers[0] === ISSUER, prm)
+}
+
+/* ── an account carried over from Clerk ────────────────────────────── */
+console.log('carried-over account')
+const userId = `user_check${randomBytes(6).toString('hex')}`
+const email = `${userId}@example.com`
+const password = 'correct horse battery staple'
+let cookie = ''
+{
+  const digest = await bcrypt.hash(password, 10)
+  check('imported', (await importAccount({ id: userId, email, name: 'Check', emailVerified: true, passwordDigest: digest, googleId: `g${userId}` })) === 'created')
+  check('imported twice: kept', (await importAccount({ id: userId, email, name: 'Check', emailVerified: true, passwordDigest: digest, googleId: `g${userId}` })) === 'kept')
+  const wrong = await auth().handler(new Request(`${SITE}/api/auth/sign-in/email`, { method: 'POST', headers: { 'content-type': 'application/json', origin: SITE }, body: JSON.stringify({ email, password: 'not the password at all' }) }))
+  check('a wrong password refused', wrong.status === 401, wrong.status)
+  const res = await auth().handler(new Request(`${SITE}/api/auth/sign-in/email`, { method: 'POST', headers: { 'content-type': 'application/json', origin: SITE }, body: JSON.stringify({ email, password }) }))
+  const body = (await res.json()) as { user?: { id: string } }
+  check("Clerk's password signs in, as the same id", res.status === 200 && body.user?.id === userId, body)
+  cookie = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ')
+  const signup = await auth().handler(new Request(`${SITE}/api/auth/sign-up/email`, { method: 'POST', headers: { 'content-type': 'application/json', origin: SITE }, body: JSON.stringify({ email: `new${email}`, password, name: 'x' }) }))
+  check('nobody signs up with a password', signup.status >= 400, signup.status)
+}
+
+/* ── an agent connects ─────────────────────────────────────────────── */
+async function connect(client: (typeof CLIENTS)[keyof typeof CLIENTS], opts: { resource?: boolean } = {}) {
+  const verifier = randomBytes(32).toString('base64url')
+  const q = new URLSearchParams({ response_type: 'code', client_id: client.id, redirect_uri: client.redirect, scope: 'offline_access', state: 'st-' + client.name, code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256' })
+  if (opts.resource !== false) q.set('resource', RESOURCE)
+  const anon = await forwardToProvider(new Request(`${ISSUER}/oauth/authorize?${q}`), 'authorize')
+  const toSignIn = anon.headers.get('location') ?? ''
+  const signed = await forwardToProvider(new Request(`${ISSUER}/oauth/authorize?${q}`, { headers: { cookie } }), 'authorize')
+  const toConsent = new URL(signed.headers.get('location') ?? `${SITE}/none`)
+  return { verifier, anon, toSignIn, signed, toConsent }
+}
+async function consent(toConsent: URL, accept: boolean) {
+  const res = await auth().handler(new Request(`${SITE}/api/auth/oauth2/consent`, { method: 'POST', headers: { 'content-type': 'application/json', cookie, origin: SITE }, body: JSON.stringify({ accept, oauth_query: toConsent.search.slice(1) }) }))
+  return new URL(((await res.json()) as { url: string }).url)
+}
+
+for (const client of Object.values(CLIENTS)) {
+  console.log(`${client.name} connects`)
+  const c = await connect(client)
+  check('not signed in: to the sign-in page on netby.ai', c.anon.status === 302 && c.toSignIn.startsWith(`${SITE}/sign-in?`) && c.toSignIn.includes('sig='), c.toSignIn)
+  check('signed in: to the consent page', c.signed.status === 302 && c.toConsent.origin === SITE && c.toConsent.pathname === '/oauth/consent', c.toConsent.href)
+  const back = await consent(c.toConsent, true)
+  const code = back.searchParams.get('code') ?? ''
+  check('Allow: back to the agent with code, state and iss', back.href.startsWith(client.redirect) && !!code && back.searchParams.get('state') === 'st-' + client.name && back.searchParams.get('iss') === ISSUER, back.href)
+
+  const badVerifier = await token({ grant_type: 'authorization_code', code, redirect_uri: client.redirect, client_id: client.id, code_verifier: randomBytes(32).toString('base64url'), resource: RESOURCE })
+  check('a wrong PKCE verifier refused', badVerifier.status === 400, badVerifier.status)
+  /* The refused try used the code up, as OAuth 2.1 asks: connect again.
+     Consent is remembered, so this time authorize goes straight back. */
+  const c2 = await connect(client)
+  check('a second connection: no consent page again', c2.toConsent.href.startsWith(client.redirect), c2.toConsent.href)
+  const code2 = c2.toConsent.searchParams.get('code') ?? ''
+  const res = await token({ grant_type: 'authorization_code', code: code2, redirect_uri: client.redirect, client_id: client.id, code_verifier: c2.verifier, resource: RESOURCE })
+  const t = (await res.json()) as { access_token: string; refresh_token: string; token_type: string }
+  check('the code gives an access and a refresh token', res.status === 200 && !!t.access_token && !!t.refresh_token, t)
+
+  const info = await netbyVerifier.verifyAccessToken(t.access_token)
+  const who = netbyPrincipalOf(info)
+  check("/mcp takes the token: the Clerk id, the agent's client", who?.userId === userId && who?.clientId === client.id, who)
+  const claims = JSON.parse(Buffer.from(t.access_token.split('.')[1]!, 'base64url').toString()) as { aud: string; iss: string; sub: string }
+  check('audience /mcp, issuer clerk.netby.ai', claims.aud === RESOURCE && claims.iss === ISSUER && claims.sub === userId, claims)
+  const tampered = t.access_token.slice(0, -4) + (t.access_token.endsWith('AAAA') ? 'BBBB' : 'AAAA')
+  check('a tampered token refused', await netbyVerifier.verifyAccessToken(tampered).then(() => false, () => true))
+
+  const r1 = await token({ grant_type: 'refresh_token', refresh_token: t.refresh_token, client_id: client.id })
+  const n1 = (await r1.json()) as { access_token?: string; refresh_token?: string }
+  check('refresh: a new refresh token', r1.status === 200 && !!n1.refresh_token && n1.refresh_token !== t.refresh_token, n1)
+  check('the refreshed token works on /mcp', netbyPrincipalOf(await netbyVerifier.verifyAccessToken(n1.access_token!))?.userId === userId)
+  const bogus = await token({ grant_type: 'refresh_token', refresh_token: 'not-a-refresh-token', client_id: client.id })
+  const bj = (await bogus.json()) as { error?: string }
+  check('a nonsense refresh token: invalid_grant', bogus.status === 400 && bj.error === 'invalid_grant', bj)
+  const rev = await forwardToProvider(new Request(`${ISSUER}/oauth/token/revoke`, form({ token: n1.refresh_token!, token_type_hint: 'refresh_token', client_id: client.id })), 'revoke')
+  check('revoke answers 200', rev.status === 200, rev.status)
+  const afterRevoke = await token({ grant_type: 'refresh_token', refresh_token: n1.refresh_token!, client_id: client.id })
+  check('a revoked refresh token refused', afterRevoke.status === 400, afterRevoke.status)
+  const again = await token({ grant_type: 'authorization_code', code: code2, redirect_uri: client.redirect, client_id: client.id, code_verifier: c2.verifier, resource: RESOURCE })
+  check('a used code refused', again.status === 400, again.status)
+}
+
+console.log('without a resource (the plugin portal)')
+{
+  const c = await connect(CLIENTS.chatgpt, { resource: false })
+  const code = (c.toConsent.pathname === '/oauth/consent' ? await consent(c.toConsent, true) : c.toConsent).searchParams.get('code') ?? ''
+  const res = await token({ grant_type: 'authorization_code', code, redirect_uri: CLIENTS.chatgpt.redirect, client_id: CLIENTS.chatgpt.id, code_verifier: c.verifier })
+  const t = (await res.json()) as { access_token?: string }
+  const part = t.access_token?.split('.')[1]
+  const aud = part ? (JSON.parse(Buffer.from(part, 'base64url').toString()) as { aud?: string }).aud : undefined
+  check('the token still has the audience /mcp', res.status === 200 && aud === RESOURCE, { status: res.status, aud, t })
+  check('/mcp takes it', await netbyVerifier.verifyAccessToken(t.access_token ?? '').then((i) => netbyPrincipalOf(i)?.userId === userId, () => false))
+}
+
+console.log('Cancel')
+{
+  /* A person who has not allowed Claude yet. */
+  const other = `user_check${randomBytes(6).toString('hex')}`
+  await importAccount({ id: other, email: `${other}@example.com`, name: 'Other', emailVerified: true, passwordDigest: await bcrypt.hash(password, 10) })
+  const res = await auth().handler(new Request(`${SITE}/api/auth/sign-in/email`, { method: 'POST', headers: { 'content-type': 'application/json', origin: SITE }, body: JSON.stringify({ email: `${other}@example.com`, password }) }))
+  cookie = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ')
+  const c = await connect(CLIENTS.claude)
+  const back = await consent(c.toConsent, false)
+  check('back to the agent with access_denied', back.href.startsWith(CLIENTS.claude.redirect) && back.searchParams.get('error') === 'access_denied', back.href)
+}
+
+console.log('an unknown client')
+{
+  const q = new URLSearchParams({ response_type: 'code', client_id: 'https://unknown.example/client.json', redirect_uri: 'https://unknown.example/cb', scope: 'offline_access', state: 's', code_challenge: 'x'.repeat(43), code_challenge_method: 'S256' })
+  const res = await forwardToProvider(new Request(`${ISSUER}/oauth/authorize?${q}`, { headers: { cookie } }), 'authorize')
+  const loc = res.headers.get('location') ?? ''
+  check('never sent to its redirect address', !loc.startsWith('https://unknown.example/'), { status: res.status, loc })
+}
+
+console.log(failed ? `\n${failed} FAILED` : '\nall passed')
+process.exit(failed ? 1 : 0)

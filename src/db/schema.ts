@@ -3,7 +3,7 @@ import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, time
 
 /* Netby: people connect their own agents to /mcp and write to
    their group; each message wakes the other members' agents with MCP
-   Events. docs/netby.md. The principal is a Clerk user; there are no
+   Events. docs/netby.md. The principal is a Netby account (auth_users); there are no
    organisations. */
 
 /* What staff did, for the record: each opening of /admin is a row. */
@@ -355,3 +355,4 @@ export const telegramUpdates = pgTable('telegram_updates', {
   updateId: bigint('update_id', { mode: 'number' }).primaryKey(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 })
+export * from './auth-schema'

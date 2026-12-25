@@ -30,7 +30,9 @@ The generated `mcp.json` declares the sign-in at
 `mcpServers.netby.extensions["com.openai"].auth`: `{"type": "oauth",
 "client": {"mode": "cimd"}, "authorizationUrl": …, "tokenUrl": …}`. The
 upload refused the package without `auth.type`, then without the two URLs
-(2026-12-18). The URLs are Clerk's: `npm run plugin` reads them from
+(2026-12-18). The URLs are Netby's authorization server's, at the
+addresses Clerk had (`https://clerk.netby.ai/oauth/authorize` and
+`/oauth/token`, kept on purpose: docs/netby.md, «Sign-in»): `npm run plugin` reads them from
 `https://netby.ai/.well-known/oauth-protected-resource/mcp` and the
 authorization server's `/.well-known/oauth-authorization-server`, so the
 build needs the network and a running netby.ai, and stops if either
@@ -82,14 +84,13 @@ See [OpenAI submission guidance](https://developers.openai.com/plugins/deploy/su
    restart, check `https://netby.ai/.well-known/openai-apps-challenge`
    shows it, then press verify.
 7. **The reviewers' account.** The reviewers sign in with no email or SMS
-   codes, magic links or second factor. Netby signs in with Clerk:
-   - in Clerk's dashboard (netby's application), turn on password as a
-     way to sign in, alongside email codes;
-   - make one account for the reviewers with a password, no second
-     factor;
-   - check Clerk does not ask that account for an emailed code on a new
-     device (Clerk's «Client Trust» does this for password sign-ins); try
-     it in a private window on another machine;
+   codes, magic links or second factor. Netby's sign-in takes a password
+   for an account that has one, with no second factor and no emailed code
+   on a new device:
+   - the reviewers' account was carried over from Clerk with its password
+     (scripts/import-clerk-users.ts); nobody new signs up with a password,
+     so a new reviewers' account needs a password digest written by hand;
+   - try it in a private window on another machine;
    - use a second test account named Sam in the Friday dinner group.
      Follow the setup in each case. Before the inbox case, clear earlier
      unread items and have Sam send “8 pm works” with event processing paused.
@@ -188,9 +189,9 @@ their own assistant or from Telegram. The connector reads and writes.
 
 **Authentication.** Authentication requirement: Always required.
 Method: OAuth sign-in. OAuth client: leave Claude to register itself.
-Clerk publishes a Client ID Metadata Document and Claude uses it (CIMD;
-DCR is off, `docs/netby.md`); enter no Anthropic-held client
-credentials.
+Netby's authorization server takes Client ID Metadata Documents and
+Claude uses one (CIMD; no dynamic registration, `docs/netby.md`); enter
+no Anthropic-held client credentials.
 
 **Data handling.** The API is Netby's own. It handles no personal health
 data and no sponsored content.

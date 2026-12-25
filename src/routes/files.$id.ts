@@ -1,4 +1,4 @@
-import { auth } from '@clerk/tanstack-react-start/server'
+import { sessionUser } from '#/lib/auth/server'
 import { createFileRoute } from '@tanstack/react-router'
 import { sign, verify } from '#/lib/seal'
 import { netbyResourceUrl, sealKey } from '#/lib/netby/config'
@@ -10,10 +10,7 @@ async function fileRequest(request: Request, id: string) {
   const key = `file-confirmation:${sealKey()}`
   return serveFileConfirmation(request, id, {
     origin: netbyResourceUrl().origin,
-    browserUser: async () => {
-      const { isAuthenticated, userId } = await auth()
-      return isAuthenticated ? userId : null
-    },
+    browserUser: async () => (await sessionUser(request.headers))?.id ?? null,
     find: fileForConfirmation,
     read: fileBytes,
     downloaded: recordDownload,

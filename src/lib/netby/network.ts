@@ -78,7 +78,7 @@ export type NetbySubscriptionRow = {
 
 export type NetbyNetwork = { groups: Array<NetbyGroup>; subscriptions: Array<NetbySubscriptionRow> }
 
-/* The page's data; `accountsOf` names Clerk users (the check script
+/* The page's data; `accountsOf` names accounts (the check script
    passes its own). */
 export async function networkOf(accountsOf: (ids: Array<string>) => Promise<Map<string, string>>): Promise<NetbyNetwork> {
   const groups = await db.select().from(netbyGroups).orderBy(desc(netbyGroups.createdAt)).limit(GROUPS)

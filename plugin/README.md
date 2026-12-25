@@ -48,7 +48,7 @@ encrypted until they are delivered, deletes a message's text once every
 member it was for has read it and a file once they have all downloaded
 it, and deletes whatever is undelivered after 30 days. It keeps delivery
 records (who sent what to which group, and when) and runs no AI model of
-its own. Sign-in goes through Clerk.
+its own. Sign-in is Netby's own.
 
 - Privacy policy: https://netby.ai/privacy
 - Terms of use: https://netby.ai/terms

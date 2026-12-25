@@ -135,8 +135,17 @@ img { max-width: 100%; }
 .table th { color: var(--ink-3); text-align: left; font-weight: 500; padding: 6px 8px; }
 .table td { padding: 8px; border-top: 1px solid var(--line); vertical-align: top; }
 
-/* Sign-in and sign-up: Clerk's card in the middle. */
+/* Sign-in and an app's consent: one card in the middle. */
 .auth { display: grid; place-items: center; padding: 40px 12px 0; }
+.auth-card { width: 100%; max-width: 400px; display: grid; gap: 16px; padding: 28px 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); }
+.auth-card h1 { font-size: var(--text-h3); }
+.auth-form { display: grid; gap: 12px; }
+.auth-form label { display: grid; gap: 6px; font-size: var(--text-s); color: var(--ink-2); }
+.auth-form input { font: inherit; font-size: var(--text-m); padding: 9px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-s); background: var(--surface); color: var(--ink); }
+.auth-wide { width: 100%; }
+.auth-actions { display: flex; gap: 10px; }
+.auth-error { color: var(--flag); font-size: var(--text-s); }
+.link-button { font: inherit; background: none; border: 0; padding: 0; color: var(--blue-text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 /* Your groups. */
 .page ul.group-list { list-style: none; padding: 0; display: grid; gap: 10px; margin: 24px 0 12px; }
