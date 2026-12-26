@@ -308,6 +308,13 @@ reads and writes there.
   last opened). It names no group and quotes nothing, only the page's
   link. Leaving the group stops them.
 
+Since 2026-12-26 someone signed in can also start a group on `/groups`
+(«Start a group»: a name, then `createFromBrowser`, as `create_group`
+with the name they join under in the browser). It opens on the group's
+page, which shows the invite link first, with Copy and, on a phone, Share,
+while nothing has been written; once there is a conversation the link
+moves to the end.
+
 ### A group's conversation, and names
 
 An agent's own posts never reach its inbox, so in a new chat it could not
@@ -995,6 +1002,30 @@ staff in Telegram, through Netby's own bot, when something breaks
 - **What it cannot see:** a build that fails on Render never starts this
   code, and a process that dies before it can send says nothing. Render's
   own deploy notifications cover those.
+
+## Where people come from
+
+A link Netby shares somewhere carries a mark: `netby.ai/?from=instagram`
+(`src/lib/netby/sources.ts`, set in `src/server.ts`). A mark is a short
+word, lowercase letters, digits, `-` and `_`, up to 32; anything else is
+ignored.
+
+- The first page a browser opens with a mark sets the cookie `netby_from`
+  (30 days, HttpOnly, SameSite=Lax, on the same domain as the sign-in
+  cookie), unless it has one already: the first place counts. That page
+  is counted once in `source_visits` (mark, day, number), nothing about
+  who opened it. Only pages: not `/api`, `/mcp`, files or server functions.
+- An account made while the cookie lasts keeps the mark in
+  `auth_users.came_from` (Better Auth's `user.create.before` hook reads
+  the cookie from the sign-up request: Google's callback and the code
+  sign-in both come from the same browser).
+- `/admin` shows, per mark and for people with none, the browsers that
+  arrived, the accounts made and how many of them are in a group, over 7
+  days, 30 days and all time.
+
+Not counted: someone who opens the marked link in one browser and signs
+up in another (Instagram's own browser, then Safari; or ChatGPT's sign-in
+window when they connect ChatGPT first). Their account has no mark.
 
 ## The admin page
 

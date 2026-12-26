@@ -9,7 +9,8 @@ import bcrypt from 'bcryptjs'
 import { db } from '#/db'
 import * as schema from '#/db/schema'
 import { netbyResourceUrl } from '#/lib/netby/config'
-import { AUTH_BASE_PATH, authBaseUrl, authIssuer, ISSUER_PATHS, USER_ID_PREFIX } from './config'
+import { AUTH_BASE_PATH, authBaseUrl, authIssuer, cookieDomain, ISSUER_PATHS, USER_ID_PREFIX } from './config'
+import { cookieMark } from '#/lib/netby/sources'
 import { codeMail, sendSignInCode } from './mail'
 
 /* Server only: Netby's own sign-in and OAuth authorization server, Better
@@ -89,6 +90,8 @@ function createAuth() {
         /* /admin is for staff only (staff.ts); set by hand in the database.
            Never settable from a request. */
         staff: { type: 'boolean', defaultValue: false, input: false },
+        /* Set only by the hook below, from the cookie; never from a request's body. */
+        cameFrom: { type: 'string', required: false, input: false },
       },
     },
     session: {
@@ -122,7 +125,9 @@ function createAuth() {
         update: { before: async (a) => ({ data: { ...a, accessToken: null, refreshToken: null, idToken: null } }) },
       },
       user: {
-        create: { before: async (u) => ({ data: { ...u, image: null } }) },
+        /* A new account keeps the mark of the link its browser first came
+           through (netby.ai/?from=instagram, sources.ts), if any. */
+        create: { before: async (u, ctx) => ({ data: { ...u, image: null, cameFrom: cookieMark(ctx?.headers?.get('cookie') ?? ctx?.request?.headers.get('cookie')) } }) },
         update: { before: async (u) => ({ data: { ...u, image: null } }) },
       },
     },
@@ -201,16 +206,6 @@ function createAuth() {
 /* ChatGPT's metadata-document clients: the app's own and the ones OpenAI's
    plugin portal registers (https://chatgpt.com/oauth/<id>/client.json). */
 const CHATGPT_CLIENT = /^https:\/\/chatgpt\.com\/oauth\/(?:[A-Za-z0-9_-]{1,64}\/)?client\.json$/
-
-/* The domain the sign-in cookie is shared on: AUTH_COOKIE_DOMAIN, or, when
-   the issuer's host is under the site's (clerk.netby.ai under netby.ai),
-   the site's host. None when they are the same host (locally). */
-function cookieDomain(): string | null {
-  if (process.env.AUTH_COOKIE_DOMAIN) return process.env.AUTH_COOKIE_DOMAIN
-  const site = new URL(authBaseUrl()).hostname
-  const issuer = new URL(authIssuer()).hostname
-  return issuer !== site && issuer.endsWith(`.${site}`) ? site : null
-}
 
 /* The CIMD fetcher, replaceable by a test that has no network
    (scripts/check-auth.ts). Production uses Better Auth's own, which

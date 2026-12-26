@@ -12,5 +12,5 @@ export const SITE = {
   operator: 'Nurdaulet Bolatov',
   /* The date the privacy policy and terms below took effect. Change it
      with their text. */
-  effective: '25 December 2026',
+  effective: '26 December 2026',
 }

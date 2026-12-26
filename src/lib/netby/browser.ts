@@ -7,7 +7,7 @@ import { forgetDelivered, KEEP_DAYS } from './content'
 import { safeError } from './log'
 import { inviteLink, inviteOrigin } from './invite'
 import { isTelegramOnly } from './telegram/config'
-import { joinGroup, myAgentsId, NetbyError, post, WEB_CLIENT, type InboxRow } from './store'
+import { createGroup, joinGroup, myAgentsId, NetbyError, post, WEB_CLIENT, type InboxRow } from './store'
 
 /* The browser: the group's page on netby.ai (/groups/<id>) as one more
    app of a person's account, used by hand, like Telegram (docs/netby.md,
@@ -74,6 +74,13 @@ export async function browserName(userId: string): Promise<string> {
       .slice(0, 32)
       .trim()
   return clean(u?.name) || clean(u?.email?.split('@')[0]) || 'Guest'
+}
+
+/* A group started on /groups by someone with no agent at hand: they are
+   its first member, under the same name as when they join in the browser.
+   The page then shows its invite link to send. */
+export async function createFromBrowser(userId: string, title: string) {
+  return createGroup(userId, { title, displayName: await browserName(userId) })
 }
 
 export async function joinFromBrowser(userId: string, code: string, ref: string | null) {
