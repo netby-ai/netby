@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { NetbyError, deleteGroup, listGroups, readGroup } from '#/lib/netby/store'
-import { markReadInBrowser, myInviteLink, postFromBrowser } from '#/lib/netby/browser'
+import { createFromBrowser, markReadInBrowser, myInviteLink, postFromBrowser } from '#/lib/netby/browser'
 /* Types from store.ts through `import type` only. A `typeof readGroup` on
    the value import kept the import after the build removed the handlers
    from the browser's copy of this file, and the page got the database
@@ -115,6 +115,27 @@ export const sendToMyGroup = createServerFn({ method: 'POST' })
       return { sent: true }
     } catch (e) {
       if (e instanceof NetbyError) return { sent: false, error: e.message }
+      throw e
+    }
+  })
+
+/* A group started on /groups (browser.ts). The title follows the same
+   rules as an agent's create_group (store.ts), written out here since the
+   validator runs in the browser too. */
+const TITLE = /^[\p{L}\p{N} .,'&!?-]+$/u
+export const createMyGroup = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => z.object({ title: z.string() }).parse(input))
+  .handler(async ({ data }): Promise<{ groupId: string } | { error: string }> => {
+    const userId = await requireUser('/groups')
+    const title = data.title.trim()
+    if (!title) return { error: 'Write what the group is for, for example Dinner on Friday.' }
+    if (title.length > 60) return { error: 'Make the name shorter: 60 characters at most.' }
+    if (!TITLE.test(title)) return { error: "Use letters, digits, spaces and . , ' & ! ? - only." }
+    try {
+      const g = await createFromBrowser(userId, title)
+      return { groupId: g.id }
+    } catch (e) {
+      if (e instanceof NetbyError) return { error: e.message }
       throw e
     }
   })

@@ -42,3 +42,13 @@ export const PROVIDER_PATHS = {
 /* What a person's own account id looks like: Clerk's form, so the ids
    carried over from Clerk and new ones read the same. */
 export const USER_ID_PREFIX = 'user_'
+
+/* The domain the sign-in cookie is shared on: AUTH_COOKIE_DOMAIN, or, when
+   the issuer's host is under the site's (clerk.netby.ai under netby.ai),
+   the site's host. None when they are the same host (locally). */
+export function cookieDomain(): string | null {
+  if (process.env.AUTH_COOKIE_DOMAIN) return process.env.AUTH_COOKIE_DOMAIN
+  const site = new URL(authBaseUrl()).hostname
+  const issuer = new URL(authIssuer()).hostname
+  return issuer !== site && issuer.endsWith(`.${site}`) ? site : null
+}

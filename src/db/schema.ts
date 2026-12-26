@@ -387,6 +387,20 @@ export const inviteOpens = pgTable(
   (t) => [primaryKey({ columns: [t.groupId, t.day] })],
 )
 
+/* How many browsers first arrived through a marked link
+   (netby.ai/?from=<mark>, sources.ts) each day: counted once per browser,
+   when the mark's cookie is set. A count only: no address, no browser, no
+   account. */
+export const sourceVisits = pgTable(
+  'source_visits',
+  {
+    source: text().notNull(),
+    day: date().notNull(),
+    visits: integer().notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.source, t.day] })],
+)
+
 /* The email that tells someone who uses Netby only in the browser that a
    group has a new message (notices.ts): when the last one was sent and
    when they last opened the group's page, so they get one per group until

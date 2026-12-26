@@ -30,6 +30,10 @@ export const authUsers = pgTable("auth_users", {
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
   staff: boolean("staff").default(false).notNull(),
+  /* Where the person came from when they made the account: the mark of a
+     link such as netby.ai/?from=instagram, kept in a cookie for 30 days
+     (src/lib/netby/sources.ts). Null when they came with none. */
+  cameFrom: text("came_from"),
 });
 
 export const authSessions = pgTable(

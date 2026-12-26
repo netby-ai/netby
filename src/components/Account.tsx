@@ -28,6 +28,24 @@ export function CopyButton({ text }: { text: string }) {
   )
 }
 
+/* The phone's own share sheet (WhatsApp, Messages...), where the browser
+   has one; nothing elsewhere, where Copy does the job. */
+export function ShareButton({ url, title }: { url: string; title: string }) {
+  const [can, setCan] = useState(false)
+  useEffect(() => setCan(typeof navigator !== 'undefined' && typeof navigator.share === 'function'), [])
+  if (!can) return null
+  const share = () => {
+    navigator.share({ title, text: `Join my group ${title} on Netby`, url }).catch(() => {
+      /* Closed without sharing: nothing to do. */
+    })
+  }
+  return (
+    <button type="button" className="btn" onClick={share}>
+      Share
+    </button>
+  )
+}
+
 /* One screen of the steps: a phone screenshot of chatgpt.com, with what
    to tap circled in red (public/connect/, 640px wide WebP). */
 function Shot({ n, w, h, alt }: { n: number; w: number; h: number; alt: string }) {
@@ -131,7 +149,53 @@ export function FileChip({ name, size: bytes, href }: { name: string; size: numb
   )
 }
 
-export function GroupsView({ groups, telegram }: { groups: Array<MyGroup>; telegram?: MyTelegram }) {
+/* Starting a group in the browser, for someone with no agent at hand
+   (browser.ts): a name, then the group's page with its invite link. */
+export function CreateGroup({ create }: { create: (title: string) => Promise<string | null> }) {
+  const [title, setTitle] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (busy) return
+    if (!title.trim()) return setError('Write what the group is for, for example Dinner on Friday.')
+    setBusy(true)
+    setError('')
+    try {
+      const problem = await create(title.trim())
+      if (problem) setError(problem)
+    } catch {
+      setError('The group was not created. Try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <form className="compose" onSubmit={submit} noValidate>
+      <label className="field">
+        <span>What is the group for?</span>
+        <input type="text" name="title" autoComplete="off" maxLength={60} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Dinner on Friday" aria-invalid={error ? true : undefined} />
+        <span className="field-note">The people you invite see this name. Next you get a link to send them.</span>
+      </label>
+      <button type="submit" className="btn btn-primary" aria-busy={busy || undefined}>
+        {busy ? 'Creating' : 'Create group'}
+      </button>
+      {error && (
+        <p className="notice notice-error" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  )
+}
+
+export function GroupsView({ groups, telegram, create }: { groups: Array<MyGroup>; telegram?: MyTelegram; create?: (title: string) => Promise<string | null> }) {
+  const start = create && (
+    <section aria-label="Start a group">
+      <h2>Start a group</h2>
+      <CreateGroup create={create} />
+    </section>
+  )
   const steps = (
     <>
       <h2>Add Netby to ChatGPT</h2>
@@ -141,36 +205,44 @@ export function GroupsView({ groups, telegram }: { groups: Array<MyGroup>; teleg
       {telegram?.bot && <TelegramNote bot={telegram.bot} linked={telegram.linked} />}
     </>
   )
+  const list = (
+    <ul className="group-list">
+      {groups.map((g) => (
+        <li key={g.groupId}>
+          <Link to="/groups/$groupId" params={{ groupId: g.groupId }} className="group-card">
+            <span className="group-title">{g.title}</span>
+            {g.myAgents ? (
+              <span className="group-members">Only your own apps write here, to each other</span>
+            ) : (
+              <>
+                <span className="group-members">{g.members.map((m) => (m.you ? `${m.name} (you)` : m.name)).join(', ')}</span>
+                <span className="group-code">
+                  Invite code <code>{g.inviteCode}</code>
+                </span>
+              </>
+            )}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+  /* Everyone has My agents, so «no group yet» means no group with other
+     people: then starting one comes first. */
   return (
     <>
       <h1>Your groups</h1>
-      {groups.length === 0 ? (
+      {!groups.some((g) => !g.myAgents) ? (
         <>
-          <p className="lede">You are in no group yet. Add Netby to ChatGPT, then ask it to create a group or to join one with an invite code.</p>
+          <p className="lede">You are in no group with other people yet. Start one here and send its link to friends: they can join in Telegram, with their own AI assistant, or in the browser. Or add Netby to ChatGPT and ask it to.</p>
+          {start}
+          {groups.length > 0 && list}
           {steps}
         </>
       ) : (
         <>
-          <ul className="group-list">
-            {groups.map((g) => (
-              <li key={g.groupId}>
-                <Link to="/groups/$groupId" params={{ groupId: g.groupId }} className="group-card">
-                  <span className="group-title">{g.title}</span>
-                  {g.myAgents ? (
-                    <span className="group-members">Only your own apps write here, to each other</span>
-                  ) : (
-                    <>
-                      <span className="group-members">{g.members.map((m) => (m.you ? `${m.name} (you)` : m.name)).join(', ')}</span>
-                      <span className="group-code">
-                        Invite code <code>{g.inviteCode}</code>
-                      </span>
-                    </>
-                  )}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          {list}
           <p className="muted">Your assistant writes in these groups. You can read and write in them here too.</p>
+          {start}
           {steps}
         </>
       )}
@@ -250,6 +322,19 @@ export function GroupView({ groupId, title, you, items, myAgents, inviteLink, se
       setSending(false)
     }
   }
+  /* The invite link: first on the page while nothing has been written
+     (a group just started here), at the end once there is a conversation. */
+  const invite = inviteLink && (
+    <section aria-label="Invite">
+      <h2>Invite someone</h2>
+      <p>Send this link. It opens in Telegram, with their own AI agent, or in the browser, so they need no agent.</p>
+      <div className="copy">
+        <p className="copy-text">{inviteLink}</p>
+        <CopyButton text={inviteLink} />
+        <ShareButton url={inviteLink} title={title} />
+      </div>
+    </section>
+  )
   return (
     <>
       <p className="muted back">
@@ -259,13 +344,14 @@ export function GroupView({ groupId, title, you, items, myAgents, inviteLink, se
       <p className="muted">
         You are {you} here. These are the messages since you joined. Netby deletes a message's text and files once everyone it was for has received them, and after 30 days in any case; this browser keeps its own copy of what you have read here.
       </p>
+      {shown.length === 0 && invite}
       {older && (
         <button type="button" className="btn" onClick={older} disabled={loadingOlder}>
           {loadingOlder ? 'Loading' : 'Show earlier'}
         </button>
       )}
       {shown.length === 0 ? (
-        <p className="muted">Nothing has been written yet.</p>
+        !invite && <p className="muted">Nothing has been written yet.</p>
       ) : (
         <ol className="thread">
           {shown.map((i, n) =>
@@ -308,16 +394,7 @@ export function GroupView({ groupId, title, you, items, myAgents, inviteLink, se
           )}
         </form>
       )}
-      {inviteLink && (
-        <section aria-label="Invite">
-          <h2>Invite someone</h2>
-          <p>Send this link. It opens in Telegram, with their own AI agent, or in the browser, so they need no agent.</p>
-          <div className="copy">
-            <p className="copy-text">{inviteLink}</p>
-            <CopyButton text={inviteLink} />
-          </div>
-        </section>
-      )}
+      {shown.length > 0 && invite}
     </>
   )
 }

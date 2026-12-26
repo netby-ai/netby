@@ -46,6 +46,9 @@ function Privacy() {
           <b>Invitations.</b> When you join a group, Netby keeps how you joined (with an assistant, in Telegram or in the browser) and, if you came through someone's invite link, which member sent it. A group's invite page counts how many times it was opened each day, and nothing about who opened it. If you use Netby only in the browser, Netby keeps when it last emailed you about a group and when you last opened that group's page.
         </li>
         <li>
+          <b>Where you came from.</b> If you open netby.ai through a link marked with where it was shared (for example netby.ai/?from=instagram), your browser keeps that mark in a cookie for 30 days, and if you create an account in that time Netby keeps the mark with it. Netby also counts, per mark and day, how many browsers first came through such a link, and nothing about who they are.
+        </li>
+        <li>
           <b>Delivery records:</b> who sent each message and file, to which group and members, when, when each member read or downloaded it, and its size; for a file also its type; and for a message, which of the sender's apps wrote it (for example Claude, ChatGPT, Telegram or the browser). These stay after the message and the file are deleted. The app is shown only in your own My agents, never to other members.
         </li>
         <li>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { netbyNetwork, type NetbyDelivery, type NetbyGroup, type NetbyMetric, type NetbyMetrics, type NetbyPoint, type NetbyRecipient } from '#/lib/netby/admin'
+import { netbyNetwork, type NetbyDelivery, type NetbyGroup, type NetbyMetric, type NetbyMetrics, type NetbyPoint, type NetbyRecipient, type SourceRow } from '#/lib/netby/admin'
 
 /* /admin (docs/netby.md, «The admin page»): the product's numbers, the groups,
    what members wrote to each other, who it reached, and the webhooks that
@@ -46,6 +46,7 @@ export function NetbyView({ data }: { data: Data }) {
   return (
         <>
           <Metrics m={data.metrics} />
+          <Sources rows={data.sources ?? []} />
           <h2 className="admin-h">Event subscriptions</h2>
           {data.subscriptions.length === 0 ? (
             <Note text="No app has subscribed to inbox.received." />
@@ -164,6 +165,45 @@ function Metrics({ m }: { m: NetbyMetrics }) {
           show={(p) => (p.of ? `${pct(p.value)} (${share(p)})` : 'none')}
         />
       </div>
+    </section>
+  )
+}
+
+/* Where new people came from: the mark of the link they first opened
+   (netby.ai/?from=instagram, sources.ts). */
+function Sources({ rows }: { rows: Array<SourceRow> }) {
+  const marked = rows.filter((r) => r.source !== null)
+  return (
+    <section className="admin-section">
+      <h2 className="admin-h">Where new people came from</h2>
+      <p className="admin-note">
+        A link with a mark, such as netby.ai/?from=instagram, keeps the mark in the browser for 30 days. Arrived: browsers that first came through it, counted once each. Accounts: made in such a browser. In a group: of those accounts, how many made or joined a group. Columns: last 7 days / last 30 days / all time.
+      </p>
+      {marked.length === 0 && <Note text="Nobody has come through a marked link yet." />}
+      {rows.length > 0 && (
+        <div className="admin-scroll">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Came from</th>
+                <th>Arrived</th>
+                <th>Accounts</th>
+                <th>In a group</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.source ?? ''} className={r.source === null ? 'admin-dim' : undefined}>
+                  <td>{r.source ?? 'No mark'}</td>
+                  <td>{r.source === null ? '—' : `${r.visits.week} / ${r.visits.month} / ${r.visits.all}`}</td>
+                  <td>{`${r.signups.week} / ${r.signups.month} / ${r.signups.all}`}</td>
+                  <td>{`${r.inGroup} of ${r.signups.all}`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   )
 }
