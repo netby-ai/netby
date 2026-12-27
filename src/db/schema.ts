@@ -418,4 +418,32 @@ export const webNotices = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.groupId] })],
 )
 
+/* The email that tells someone a message in a group reached none of their
+   apps within 10 minutes (missed.ts): when the last one about that group
+   was sent, so there is at most one per group every 6 hours. No text of
+   any message. Goes with the group. */
+export const missedNotices = pgTable(
+  'missed_notices',
+  {
+    userId: text('user_id').notNull(),
+    groupId: uuid('group_id')
+      .notNull()
+      .references(() => netbyGroups.id, { onDelete: 'cascade' }),
+    notifiedAt: timestamp('notified_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.groupId] })],
+)
+
+/* Emails a person asked not to get, by kind ('missed': the note above),
+   from the link at the bottom of the email (/unsubscribe). */
+export const emailOptOuts = pgTable(
+  'email_opt_outs',
+  {
+    userId: text('user_id').notNull(),
+    kind: text().$type<'missed'>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.kind] })],
+)
+
 export * from './auth-schema'

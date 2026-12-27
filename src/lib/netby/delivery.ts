@@ -5,6 +5,7 @@ import { open } from '#/lib/seal'
 import { noticeBrowserOnly } from './browser'
 import { sealKey } from './config'
 import { sweepContent } from './content'
+import { noticeMissed } from './missed'
 import { safeError } from './log'
 import { alert } from './alerts'
 import { drainTelegram, enqueueTelegram, pruneTelegram } from './telegram/outbox'
@@ -241,7 +242,8 @@ async function attempt(d: typeof netbyDeliveries.$inferSelect): Promise<void> {
 export const previousSecretUntil = () => new Date(Date.now() + PREVIOUS_SECRET_GRACE_MS)
 
 /* The retry loop: send what is due, every minute delete what members
-   wrote that has been delivered or kept 30 days (content.ts), and once in
+   wrote that has been delivered or kept 30 days (content.ts) and email
+   whoever a message reached none of the apps of (missed.ts), and once in
    a while forget what is long done. */
 export async function runDeliveries(opts: { stop: () => boolean; log?: (m: string) => void }) {
   const log = opts.log ?? ((m: string) => console.log(m))
@@ -256,6 +258,7 @@ export async function runDeliveries(opts: { stop: () => boolean; log?: (m: strin
       if (Date.now() - swept > 60_000) {
         swept = Date.now()
         await sweepContent(log)
+        await noticeMissed().catch((e) => log(`netby missed notice failed: ${safeError(e)}`))
       }
       if (Date.now() - pruned > 600_000) {
         pruned = Date.now()
