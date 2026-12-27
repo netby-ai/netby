@@ -36,11 +36,15 @@ export async function sendSignInCode(email: string, code: string): Promise<boole
   return sendMail(email, `${code} is your ${SITE.name} code`, text, 'the sign-in email')
 }
 
-/* One plain-text email through Resend. Also the note to someone who uses
-   Netby only in the browser that a group has a new message
-   (src/lib/netby/browser.ts). Neither the address nor the text is logged.
-   True once Resend has taken it. */
-export async function sendMail(to: string, subject: string, text: string, what = 'an email'): Promise<boolean> {
+/* One email through Resend: plain text, and an HTML version when given.
+   Also the note to someone who uses Netby only in the browser that a
+   group has a new message (src/lib/netby/browser.ts) and the note that a
+   message reached none of someone's apps (src/lib/netby/missed.ts).
+   Neither the address nor the text is logged. True once Resend has taken
+   it. */
+export type MailExtras = { html?: string; headers?: Record<string, string> }
+
+export async function sendMail(to: string, subject: string, text: string, what = 'an email', extras: MailExtras = {}): Promise<boolean> {
   if (!emailCodesEnabled()) return false
   try {
     const res = await fetch('https://api.resend.com/emails', {
@@ -50,7 +54,7 @@ export async function sendMail(to: string, subject: string, text: string, what =
         'content-type': 'application/json',
         'user-agent': USER_AGENT,
       },
-      body: JSON.stringify({ from: mailFrom(), to: [to], subject, text }),
+      body: JSON.stringify({ from: mailFrom(), to: [to], subject, text, ...(extras.html ? { html: extras.html } : {}), ...(extras.headers ? { headers: extras.headers } : {}) }),
       signal: AbortSignal.timeout(10_000),
     })
     if (!res.ok) {
