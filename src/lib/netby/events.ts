@@ -61,8 +61,12 @@ const argumentsSchema = z.object({ groupId: z.uuid().optional() }).strict()
 type Args = z.infer<typeof argumentsSchema>
 
 const MIN_TTL_MS = 60_000
-const DEFAULT_TTL_MS = 3_600_000
 const MAX_TTL_MS = 86_400_000
+/* A day when the client gives no ttlMs. It was an hour, and a ChatGPT
+   subscription made without one was never refreshed and lapsed after that
+   hour (2026-12-27): nobody was woken and nothing said why. A client that
+   refreshes keeps doing so; one that does not now stays woken for a day. */
+const DEFAULT_TTL_MS = MAX_TTL_MS
 const MAX_SUBSCRIPTIONS = 10
 const MAX_REPLAY = 100
 const VERIFIED_FOR_MS = 86_400_000

@@ -480,7 +480,11 @@ const refreshed = await rpc('bob', 'events/subscribe', { name: 'inbox.received',
 check('a refresh keeps the id and reports delivery status', refreshed.result?.id === sub.result?.id && refreshed.result?.deliveryStatus?.active === true && !!refreshed.result.deliveryStatus.lastDeliveryAt, refreshed)
 check('the refresh cursor has caught up', Number(String(refreshed.result?.cursor).slice(3)) >= Math.max(...seqs), refreshed.result?.cursor)
 const newSecret = `whsec_${randomBytes(32).toString('base64')}`
-await rpc('bob', 'events/subscribe', { name: 'inbox.received', arguments: {}, delivery: { url: bobHook, secret: newSecret } })
+const rotated = await rpc('bob', 'events/subscribe', { name: 'inbox.received', arguments: {}, delivery: { url: bobHook, secret: newSecret } })
+{
+  const ms = Date.parse(rotated.result?.refreshBefore) - Date.now()
+  check('a subscribe without ttlMs is granted a day', ms > 86_400_000 - 10_000 && ms <= 86_400_000, rotated.result?.refreshBefore)
+}
 
 console.log('retries')
 /* Bob joined the files group late, so its last message is on its way to

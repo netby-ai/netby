@@ -605,9 +605,10 @@ sent both (2026-12-14). Both are sent.
 - `delivery.secret` must be `whsec_` plus base64 of 24 to 64 bytes. It is
   sealed in `subscriptions`. A refresh with a new secret rotates it:
   for 5 minutes deliveries are signed with both secrets.
-- TTL: the client's `ttlMs`, held between 1 minute and 1 day; 1 hour when
-  absent. A request for no expiry (`ttlMs: null`) is granted a day, which
-  the spec allows.
+- TTL: the client's `ttlMs`, held between 1 minute and 1 day; 1 day when
+  absent. It was 1 hour until 2026-12-27, when a ChatGPT subscription made
+  without `ttlMs` was never refreshed and lapsed after that hour. A request
+  for no expiry (`ttlMs: null`) is granted a day, which the spec allows.
 - Before anything is delivered to a URL, the server POSTs a signed
   `verification` envelope and the endpoint must echo the `challenge`.
   This is cached per `(user, url)` for a day (`endpoints`). The
