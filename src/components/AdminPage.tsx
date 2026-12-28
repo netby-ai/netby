@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { netbyNetwork, type NetbyDelivery, type NetbyGroup, type NetbyMetric, type NetbyMetrics, type NetbyPoint, type NetbyRecipient, type SourceRow } from '#/lib/netby/admin'
+import { netbyNetwork, type NetbyDelivery, type NetbyGroup, type NetbyMetric, type NetbyMetrics, type NetbyPoint, type NetbyRecipient, type DayRow, type SourceRow } from '#/lib/netby/admin'
 
 /* /admin (docs/netby.md, «The admin page»): the product's numbers, the groups,
    what members wrote to each other, who it reached, and the webhooks that
@@ -46,6 +46,7 @@ export function NetbyView({ data }: { data: Data }) {
   return (
         <>
           <Metrics m={data.metrics} />
+          <Days rows={data.days ?? []} />
           <Sources rows={data.sources ?? []} />
           <h2 className="admin-h">Event subscriptions</h2>
           {data.subscriptions.length === 0 ? (
@@ -164,6 +165,52 @@ function Metrics({ m }: { m: NetbyMetrics }) {
           metric={m.delivery}
           show={(p) => (p.of ? `${pct(p.value)} (${share(p)})` : 'none')}
         />
+      </div>
+    </section>
+  )
+}
+
+/* Every day, from a visit to someone bringing in someone else
+   (sources.ts, funnelOf). */
+function Days({ rows }: { rows: Array<DayRow> }) {
+  const arrived = (a: Record<string, number>) => {
+    const parts = Object.entries(a).sort((x, y) => y[1] - x[1])
+    const total = parts.reduce((n, [, v]) => n + v, 0)
+    return total === 0 ? '0' : `${total} (${parts.map(([k, v]) => `${k} ${v}`).join(', ')})`
+  }
+  return (
+    <section className="admin-section">
+      <h2 className="admin-h">Every day</h2>
+      <p className="admin-note">
+        The last 14 days, UTC. Arrived: browsers that first came, by mark; direct is the front page opened with no mark. Accounts: made that day. First group: people who made or joined their first group (My agents does not count). First message: people whose agent first wrote in a group. Link joins: people who joined through someone's invite link. Invite opens: invite pages opened.
+      </p>
+      <div className="admin-scroll">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Day</th>
+              <th>Arrived</th>
+              <th>Accounts</th>
+              <th>First group</th>
+              <th>First message</th>
+              <th>Link joins</th>
+              <th>Invite opens</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.day}>
+                <td className="admin-nowrap">{new Date(`${r.day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</td>
+                <td>{arrived(r.arrived)}</td>
+                <td>{r.accounts}</td>
+                <td>{r.firstGroup}</td>
+                <td>{r.firstMessage}</td>
+                <td>{r.linkJoins}</td>
+                <td>{r.inviteOpens}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </section>
   )

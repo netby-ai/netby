@@ -1078,6 +1078,12 @@ ignored.
   cookie), unless it has one already: the first place counts. That page
   is counted once in `source_visits` (mark, day, number), nothing about
   who opened it. Only pages: not `/api`, `/mcp`, files or server functions.
+- The front page shown with no mark (200: someone signed in is sent to
+  `/groups` and is not counted), to a browser with none, is marked
+  `direct` the same way (2026-12-28), so the marks can be set against
+  everyone else who comes to the site. Other pages with no mark, an
+  invite page for one, set nothing. Bots that load the front page are
+  counted too.
 - An account made while the cookie lasts keeps the mark in
   `auth_users.came_from` (Better Auth's `user.create.before` hook reads
   the cookie from the sign-up request: Google's callback and the code
@@ -1085,6 +1091,12 @@ ignored.
 - `/admin` shows, per mark and for people with none, the browsers that
   arrived, the accounts made and how many of them are in a group, over 7
   days, 30 days and all time.
+- `/admin` also shows every day of the last 14 (UTC, `funnelOf`): the
+  browsers that arrived, by mark; accounts made; people who made or joined
+  their first group (My agents does not count); people whose agent first
+  wrote in a group; joins through someone's invite link; invite page
+  opens. A person counts on the day of their first group or first
+  message, so each day reads as one step of the way after another.
 
 Not counted: someone who opens the marked link in one browser and signs
 up in another (Instagram's own browser, then Safari; or ChatGPT's sign-in
