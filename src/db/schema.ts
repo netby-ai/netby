@@ -436,6 +436,14 @@ export const missedNotices = pgTable(
 
 /* Emails a person asked not to get, by kind ('missed': the note above),
    from the link at the bottom of the email (/unsubscribe). */
+/* The one email to someone in no group with anyone yet, a day or two
+   after they signed up (src/lib/netby/welcome.ts): one row per person,
+   so it goes once. */
+export const welcomeNotices = pgTable('welcome_notices', {
+  userId: text('user_id').primaryKey(),
+  sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
+})
+
 export const emailOptOuts = pgTable(
   'email_opt_outs',
   {

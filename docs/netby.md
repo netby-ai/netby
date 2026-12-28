@@ -351,6 +351,32 @@ message could wait unread while its person thought nothing had happened.
   agents.
 - The log has counts only: `netby missed notice: sent N`.
 
+### The first group
+
+Since 2026-12-28 (`welcome.ts`, `list_groups`). Netby is useful only once
+someone else is in a group with you, and people who sign up from a
+directory or the front page arrive alone: two who connected Claude on
+24 December never joined a group and did not come back.
+
+- **The agent.** When the person is in no group with anyone else (only
+  My agents, or nothing), `list_groups` answers with `next`: offer once
+  to start a group for something they are arranging with other people,
+  and give them the invite link to send. The server's instructions say
+  the same.
+- **One email.** 30 minutes to 48 hours after an account is made, if the
+  person is still in no group with another member, they get one email:
+  what to ask their agent («Create a Netby group for … and give me the
+  invite link»), that the others can join in Telegram, in the browser or
+  with their own agent, and a button to `/groups`, where they can start
+  a group themselves. `welcome_notices` keeps that it was sent, so it
+  goes once; it is claimed before sending, so a failed send is not
+  tried again. Older accounts are not looked at, so a deploy does not
+  email everyone who signed up before it.
+- **Who does not get it.** Someone who joined a group (everyone who came
+  through an invite), a Telegram-only account (no email), anyone in
+  `email_opt_outs`. Its stop link is the missed-message email's.
+- The log has counts only: `netby welcome notice: sent N`.
+
 ### A group's conversation, and names
 
 An agent's own posts never reach its inbox, so in a new chat it could not
