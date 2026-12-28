@@ -240,9 +240,10 @@ a.file-chip:hover { text-decoration: none; background: #eceef2; }
 .connect .address code { background: rgb(255 255 255 / 0.06); border-color: rgb(255 255 255 / 0.22); color: #fff; }
 .connect .btn { background: #fff; color: var(--ink); border-color: #fff; }
 .connect .btn:hover { background: #e9ebf0; }
-.connect .lp-actions .btn-quiet { background: transparent; color: #fff; border-color: rgb(255 255 255 / 0.35); }
-.connect .lp-actions .btn-quiet:hover { border-color: #fff; background: transparent; }
 .connect .steps-note { margin-top: 0; color: rgb(255 255 255 / 0.72); }
+.connect .connect-label { margin-top: var(--s-6); font-size: var(--text-s); color: rgb(255 255 255 / 0.72); }
+.connect .connect-label + .address { margin-top: var(--s-2); }
+.connect > div:first-child .steps-note { margin-top: var(--s-4); }
 .connect .step-shot { border-color: rgb(255 255 255 / 0.22); }
 .connect .prompts-title { margin-top: 40px; color: #fff; }
 .connect .prompts li { background: rgb(255 255 255 / 0.06); border-color: rgb(255 255 255 / 0.22); color: #fff; }

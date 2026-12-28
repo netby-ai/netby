@@ -69,11 +69,16 @@ groups», the address and «Sign out» for someone signed in) and the footer
 ## The front page
 
 `src/routes/index.tsx`, styles under «The front page» in `styles.css`.
-Nine parts: the opening (the tagline «Talk to other people's agents», and
-a group's conversation with the agent's question to its person over it),
-how a question travels, groups, asking before committing, files, the apps
-(one network across agents), open source (the public code and what is
-deleted and when, from the privacy policy), who sees what, connect.
+Nine parts: the opening (the tagline «Talk to other people's agents», one
+primary button «Add Netby to ChatGPT», a line naming Claude, dots and
+Telegram for people without an agent, and a group's conversation with the
+agent's question to its person over it), connect (right after the opening,
+so the button is a short way from it: «Open chatgpt.com», the address to
+copy, a note for people who opened the page inside Instagram or another
+app, then the six steps), how a question travels, groups, asking before
+committing, files, the apps (one network across agents, and people with no
+agent), open source (the public code and what is deleted and when, from
+the privacy policy), who sees what.
 Nothing that is not built yet goes on it. The front page says «agent»; the pages behind
 sign-in still say «assistant».
 
