@@ -4,6 +4,9 @@
 
    - a marked page (/?from=Instagram) sets the cookie once, for a page and
      not for /api or /mcp, and a browser that has a mark keeps its first;
+   - the front page shown with no mark is marked «direct», not other pages
+     and not when it sends someone signed in to /groups;
+   - /admin's days count today's visits and accounts;
    - a junk mark is ignored;
    - an account made by an emailed code in a browser with the cookie keeps
      the mark (auth_users.came_from), one made without it has none, and a
@@ -21,7 +24,7 @@ process.env.AUTH_BASE_URL ??= 'http://localhost:3000'
 process.env.AUTH_ISSUER ??= 'http://localhost:3000'
 
 const { auth } = await import('../src/lib/auth/server')
-const { cookieMark, countVisit, markOf, markToSet, sourceCookie, sourcesOf } = await import('../src/lib/netby/sources')
+const { cookieMark, countVisit, funnelOf, markOf, markToSet, sourceCookie, sourcesOf } = await import('../src/lib/netby/sources')
 const { createFromBrowser } = await import('../src/lib/netby/browser')
 const { listGroups } = await import('../src/lib/netby/store')
 const { db } = await import('../src/db')
@@ -41,7 +44,9 @@ const page = (path: string, cookie?: string) => new Request(`http://localhost:30
 
 check('a marked page sets the mark, lowercased', markToSet(page('/?from=Instagram')) === 'instagram')
 check('a marked page deeper in the site too', markToSet(page('/sign-in?from=tiktok')) === 'tiktok')
-check('no mark, nothing set', markToSet(page('/')) === null)
+check('the front page with no mark is marked direct', markToSet(page('/')) === 'direct')
+check('not when the front page sends someone signed in on', markToSet(page('/'), 307) === null)
+check('another page with no mark, nothing set', markToSet(page('/sign-in')) === null && markToSet(page('/join/ABCD2345')) === null)
 check('a junk mark is ignored', markToSet(page('/?from=%3Cscript%3E')) === null && markOf('a'.repeat(40)) === null)
 check('not for /api or /mcp', markToSet(page('/api/auth/session?from=instagram')) === null && markToSet(page('/mcp?from=instagram')) === null)
 check('not for a request that is not a page', markToSet(new Request('http://localhost:3000/?from=instagram', { headers: { accept: 'application/json' } })) === null)
@@ -82,6 +87,9 @@ let rows = await sourcesOf()
 let row = rows.find((r) => r.source === mark)
 check('/admin counts the visits and the account', row?.visits.all === 2 && row.visits.week === 2 && row.signups.all === 1 && row.signups.week === 1 && row.inGroup === 0, row)
 check('people with no mark come last', rows.at(-1)?.source === null, rows.map((r) => r.source))
+let today = (await funnelOf())[0]!
+check('/admin days: 14 rows, today first, with the visits by mark and the accounts', (await funnelOf()).length === 14 && today.arrived[mark] === 2 && today.accounts >= 3, today)
+const groupsBefore = today.firstGroup
 
 /* Starting a group in the browser. */
 const g = await createFromBrowser(marked.user!.id, 'Dinner on Friday')
@@ -94,6 +102,8 @@ check('and an invite link', typeof link === 'string' && /\/join\/[A-Z2-9]{8}\?by
 rows = await sourcesOf()
 row = rows.find((r) => r.source === mark)
 check('/admin counts the account as in a group', row?.inGroup === 1, row)
+today = (await funnelOf())[0]!
+check('/admin days count their first group today', today.firstGroup === groupsBefore + 1, { before: groupsBefore, after: today.firstGroup })
 
 console.log(failed ? `\n${failed} failed` : '\nall passed')
 process.exit(failed ? 1 : 0)

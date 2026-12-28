@@ -28,7 +28,7 @@ export default createServerEntry({
       throw e
     }
     if (res.status >= 500) alert('server error', { method: request.method, path: route(), status: res.status })
-    const mark = res.status < 400 ? markToSet(request) : null
+    const mark = res.status < 400 ? markToSet(request, res.status) : null
     if (!mark) return res
     void countVisit(mark)
     const marked = new Response(res.body, res)

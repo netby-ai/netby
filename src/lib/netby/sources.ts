@@ -37,17 +37,25 @@ export function cookieMark(cookie: string | null | undefined): string | null {
   return null
 }
 
+/* The front page opened with no mark, by a browser that has none: its
+   own mark, so /admin can set the marks against everyone else who came
+   to the site (2026-12-28). */
+export const DIRECT = 'direct'
+
 /* The page request a mark is taken from: a page the browser opens (not
    /api, /mcp, a file or a server function), with ?from= on it, from a
-   browser that has no mark yet. */
-export function markToSet(request: Request): string | null {
+   browser that has no mark yet; or the front page itself shown (200,
+   so not someone signed in, who is sent to /groups) with no ?from=, which
+   is marked «direct». */
+export function markToSet(request: Request, status = 200): string | null {
   if (request.method !== 'GET') return null
   if (!(request.headers.get('accept') ?? '').includes('text/html')) return null
   const url = new URL(request.url)
   if (/^\/(?:api|mcp|oauth|files|f|telegram|_serverFn|\.well-known)(?:\/|$)/.test(url.pathname)) return null
+  if (cookieMark(request.headers.get('cookie'))) return null
   const mark = markOf(url.searchParams.get('from'))
-  if (!mark || cookieMark(request.headers.get('cookie'))) return null
-  return mark
+  if (mark) return mark
+  return url.pathname === '/' && !url.searchParams.has('from') && status === 200 ? DIRECT : null
 }
 
 export function sourceCookie(mark: string, opts: { secure: boolean; domain: string | null }): string {
@@ -62,6 +70,53 @@ export async function countVisit(mark: string): Promise<void> {
   } catch (e) {
     console.error('netby source visit:', safeError(e))
   }
+}
+
+/* ── /admin: every day ───────────────────────────────────────────────
+   The last 14 days (UTC), one row each: browsers that arrived, per mark
+   («direct» for the front page with no mark); accounts made; people who
+   made or joined their first group (My agents does not count); people
+   whose agent wrote their first message in a group; joins
+   through someone's invite link; invite page opens. Counted from the
+   delivery records, never from what anyone wrote. */
+export type DayRow = {
+  day: string
+  arrived: Record<string, number>
+  accounts: number
+  firstGroup: number
+  firstMessage: number
+  linkJoins: number
+  inviteOpens: number
+}
+
+export const FUNNEL_DAYS = 14
+
+export async function funnelOf(days = FUNNEL_DAYS): Promise<Array<DayRow>> {
+  const r = await db.execute(sql`
+    with d as (select generate_series(current_date - ${days - 1}::int, current_date, interval '1 day')::date as day),
+    shared as (select m.* from members m join groups g on g.id = m.group_id and g.personal_of is null),
+    first_join as (select user_id, min(joined_at)::date as day from shared group by user_id),
+    first_msg as (
+      select p.author_id, min(p.created_at)::date as day from posts p
+      join groups g on g.id = p.group_id and g.personal_of is null
+      where p.kind = 'message' group by p.author_id)
+    select to_char(d.day, 'YYYY-MM-DD') as day,
+      coalesce((select json_object_agg(v.source, v.visits) from source_visits v where v.day = d.day), '{}'::json) as arrived,
+      (select count(*) from auth_users u where u.created_at::date = d.day)::int as accounts,
+      (select count(*) from first_join f where f.day = d.day)::int as first_group,
+      (select count(*) from first_msg f where f.day = d.day)::int as first_message,
+      (select count(*) from shared s where s.invited_by is not null and s.joined_at::date = d.day)::int as link_joins,
+      coalesce((select sum(o.opens) from invite_opens o where o.day = d.day), 0)::int as invite_opens
+    from d order by d.day desc`)
+  return (r.rows as Array<{ day: string; arrived: Record<string, number>; accounts: number; first_group: number; first_message: number; link_joins: number; invite_opens: number }>).map((x) => ({
+    day: x.day,
+    arrived: x.arrived ?? {},
+    accounts: x.accounts,
+    firstGroup: x.first_group,
+    firstMessage: x.first_message,
+    linkJoins: x.link_joins,
+    inviteOpens: x.invite_opens,
+  }))
 }
 
 /* ── /admin ──────────────────────────────────────────────────────────
