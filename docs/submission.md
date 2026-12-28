@@ -1,5 +1,8 @@
 # Submitting Netby to ChatGPT's plugin directory
 
+The public MCP directories (the official MCP Registry, Glama, Smithery
+and others) are in [directories.md](directories.md).
+
 OpenAI lists apps for ChatGPT as plugins, submitted on the OpenAI
 platform's dashboard. Once a plugin is approved and published, people
 find it in ChatGPT's directory and connect it, including from the phone
