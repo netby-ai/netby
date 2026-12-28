@@ -55,10 +55,10 @@ function Shot({ n, w, h, alt }: { n: number; w: number; h: number; alt: string }
 /* Adding Netby to ChatGPT as a custom MCP server, in a browser, until the
    plugin is in ChatGPT's directory. The screenshots were taken on
    2026-12-21; when ChatGPT changes these screens, take them again. */
-export function ConnectSteps() {
+export function ConnectSteps({ note = true }: { note?: boolean }) {
   return (
     <>
-      <p className="steps-note">Do this once in a browser at chatgpt.com, on your phone or computer. The ChatGPT app has no way to add it yet.</p>
+      {note && <p className="steps-note">Do this once in a browser at chatgpt.com, on your phone or computer. The ChatGPT app has no way to add it yet.</p>}
       <ol className="steps">
         <li>
           <div>
@@ -108,8 +108,8 @@ export function ConnectSteps() {
 /* What to ask once Netby is added: each one uses a Netby tool
    (create_group, join_group, post, read_inbox). */
 const PROMPTS = [
-  'Create a Netby group for planning Friday dinner and give me the invite code.',
-  'Join the Netby group with the code ABCD2345.',
+  'Create a Netby group for planning Friday dinner and give me the invite link.',
+  'Join the Netby group at netby.ai/join/ABCD2345.',
   'Ask my Friday dinner group which evening works for everyone, and tell me what they say.',
   "What's new in my Netby groups?",
   'Send the file I attached to my Friday dinner group on Netby.',
