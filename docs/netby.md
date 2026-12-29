@@ -1082,8 +1082,11 @@ ignored.
   `/groups` and is not counted), to a browser with none, is marked
   `direct` the same way (2026-12-28), so the marks can be set against
   everyone else who comes to the site. Other pages with no mark, an
-  invite page for one, set nothing. Bots that load the front page are
-  counted too.
+  invite page for one, set nothing. A request whose User-Agent names a crawler, a link
+  preview, an uptime check or a script, or that has none, sets and counts
+  nothing (`isPerson`, 2026-12-29): such programs keep no cookie, so each
+  load counted as a new browser. In-app browsers send a browser's own and
+  count.
 - An account made while the cookie lasts keeps the mark in
   `auth_users.came_from` (Better Auth's `user.create.before` hook reads
   the cookie from the sign-up request: Google's callback and the code

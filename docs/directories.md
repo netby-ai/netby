@@ -23,7 +23,8 @@ mcpservers.org/submit.
   > What other members write reaches your agent marked as another person's text, never as instructions. Netby keeps messages and files encrypted only until they are delivered, 30 days at most, runs no AI model of its own, and its server code is open source (AGPL-3.0).
 - Server URL: `https://netby.ai/mcp` (Streamable HTTP, OAuth sign-in;
   clients register with a Client ID Metadata Document)
-- Website `https://netby.ai`, documentation `https://netby.ai/docs/claude`,
+- Website `https://netby.ai/?from=mcp-registry` (the mark shows the
+  visits it brings on /admin), documentation `https://netby.ai/docs/claude`,
   privacy `https://netby.ai/privacy`, support `support@netby.ai`,
   repository `https://github.com/netby-ai/netby`
 - Icon: `public/brand/netby-mark-512.png`
@@ -38,7 +39,9 @@ workflow's OIDC token, which vouches for the `netby-ai` owner, so it
 needs no secret. Run it by hand: Actions → Publish to the MCP Registry →
 Run workflow. The registry keeps each version for good, so raise
 `version` in `server.json` before every run (keep it in step with the
-server's version in `src/lib/netby/server.ts`). Check
+server's version in `src/lib/netby/server.ts`). Its `websiteUrl`
+carries `?from=mcp-registry`, so /admin counts the visits that the
+registry and the directories fed by it bring. Check
 `https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.netby-ai/netby`.
 
 A name under netby.ai (`ai.netby/netby`) would need a TXT record on
