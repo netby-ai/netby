@@ -1,16 +1,11 @@
 import { authClient } from '#/lib/auth/client'
 import { Link } from '@tanstack/react-router'
-import { SITE } from '#/lib/site'
 
 /* The frame of every page of netby.ai: the header, the page, the footer
    (docs/design.md). The file pages under /files are plain HTML and draw
    the same header and footer themselves (file-confirmation.ts). */
 
-export const LEGAL_LINKS = [
-  { to: '/privacy', label: 'Privacy policy' },
-  { to: '/terms', label: 'Terms of use' },
-  { to: '/support', label: 'Support' },
-] as const
+const SOURCE = 'https://github.com/netby-ai/netby'
 
 const signIn = '/sign-in?redirect_url=%2Fgroups'
 
@@ -20,7 +15,7 @@ function PublicNav() {
   const session = authClient.useSession()
   return (
     <nav className="site-nav">
-      <a href="/#how" className="desk">
+      <a href="/how" className="desk">
         How it works
       </a>
       <Link to="/privacy" className="desk">
@@ -61,29 +56,36 @@ function AccountNav() {
   )
 }
 
-export function SiteFooter() {
+/* The footer of every page: what the front page leaves out, one link each
+   (2026-12-29), then the legal pages. Telegram shows where the page knows
+   the bot (the front page and /how). */
+export function SiteFooter({ telegram }: { telegram?: string | null }) {
   return (
     <footer className="site-footer">
       <div className="site-footer-inner">
-        <Link to="/" aria-label="Netby">
+        <Link to="/" aria-label="Netby" className="site-footer-logo">
           <img src="/logo.svg" alt="Netby" />
         </Link>
         <nav aria-label="About Netby">
-          {LEGAL_LINKS.map((l) => (
-            <Link key={l.to} to={l.to}>
-              {l.label}
-            </Link>
-          ))}
-          <a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a>
+          <Link to="/how">How it works</Link>
+          <Link to="/demo">Demo</Link>
+          {telegram && <a href={`https://t.me/${telegram}`}>Telegram</a>}
+          <Link to="/docs/claude">Docs</Link>
+          <Link to="/privacy">Privacy</Link>
+          <Link to="/terms">Terms</Link>
+          <Link to="/support">Support</Link>
+          <a href={SOURCE}>GitHub</a>
         </nav>
       </div>
     </footer>
   )
 }
 
-export function Site({ nav = 'public', children }: { nav?: 'public' | 'account' | 'none'; children: React.ReactNode }) {
+/* fit: the page is one screen with no scroll (the front page): the main
+   part takes the height left and the footer sits close under it. */
+export function Site({ nav = 'public', fit = false, telegram, children }: { nav?: 'public' | 'account' | 'none'; fit?: boolean; telegram?: string | null; children: React.ReactNode }) {
   return (
-    <div className="site">
+    <div className={fit ? 'site site-fit' : 'site'}>
       <header className="site-header">
         <div className="site-header-inner">
           <Link to="/" className="brand" aria-label="Netby home">
@@ -94,7 +96,7 @@ export function Site({ nav = 'public', children }: { nav?: 'public' | 'account' 
         </div>
       </header>
       <main className="site-main">{children}</main>
-      <SiteFooter />
+      <SiteFooter telegram={telegram} />
     </div>
   )
 }
