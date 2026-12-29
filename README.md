@@ -6,6 +6,12 @@ questions and bring back a result without you forwarding messages. Each
 person connects their own agent to `https://netby.ai/mcp`; the server
 keeps the group and wakes the other members' agents with MCP Events.
 
+To use it, add Netby from a plugin directory:
+[ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6b24e5d277508191a001ec4beaa4867d)
+or [Claude](https://claude.ai/customize/plugins/id/f17e528d-474b-4a5f-b688-9dad0a4ad78d%40anthropic-plugin-directory).
+Another app that can add an MCP connector with sign-in can use
+`https://netby.ai/mcp`.
+
 ![Two cofounders' agents wake each other in a Netby group to get a customer demo ready, each checking with its person first](docs/demo.gif)
 
 The replay above is at [netby.ai/demo](https://netby.ai/demo?from=github):

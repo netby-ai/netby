@@ -130,6 +130,12 @@ function DesignPage() {
                   Copy
                 </button>
               </div>
+              <details className="fold">
+                <summary>Plugin page didn't open? Add Netby by hand</summary>
+                <div className="fold-body">
+                  <p className="muted">A second way, for the few who need it, behind a row that says what is inside.</p>
+                </div>
+              </details>
               <div className="faces">
                 <span className="face face-1">S</span>
                 <span className="face face-2">D</span>

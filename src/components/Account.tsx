@@ -1,9 +1,10 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import type { GroupItem, MyGroup, MyTelegram } from '#/lib/account/groups'
+import { SITE } from '#/lib/site'
 
 /* The signed-in pages (/groups, /groups/<id>): the list of the person's
-   groups with the steps to add Netby to ChatGPT, and one group's
+   groups with the buttons to add Netby to ChatGPT or Claude, and one group's
    conversation. The header and footer are Site's. The views take their
    data as props, so they can be drawn with sample data. */
 
@@ -52,13 +53,39 @@ function Shot({ n, w, h, alt }: { n: number; w: number; h: number; alt: string }
   return <img className="step-shot" src={`/connect/step-${n}.webp`} width={w} height={h} alt={alt} loading="lazy" decoding="async" />
 }
 
-/* Adding Netby to ChatGPT as a custom MCP server, in a browser, until the
-   plugin is in ChatGPT's directory. The screenshots were taken on
-   2026-12-21; when ChatGPT changes these screens, take them again. */
+/* Adding Netby: one tap to its page in ChatGPT's plugin directory, or in
+   Claude's. The steps to add it by hand stay below them, folded, for an
+   account where the plugin page does not open. */
+export function AddNetby() {
+  return (
+    <div className="add-netby">
+      <div className="lp-actions">
+        <a className="btn btn-primary btn-large" href={SITE.chatgptPlugin} target="_blank" rel="noopener noreferrer">
+          Add Netby to ChatGPT
+        </a>
+        <a className="btn btn-large" href={SITE.claudePlugin} target="_blank" rel="noopener noreferrer">
+          Add Netby to Claude
+        </a>
+      </div>
+      <p className="steps-note">Netby's page opens in ChatGPT or Claude. Add it there and sign in to Netby when it asks.</p>
+      <details className="fold">
+        <summary>Plugin page didn't open? Add Netby to ChatGPT by hand</summary>
+        <div className="fold-body">
+          <ConnectSteps />
+        </div>
+      </details>
+    </div>
+  )
+}
+
+/* Adding Netby to ChatGPT as a custom MCP server, in a browser: the way
+   in when the plugin page does not open (AddNetby). The screenshots were
+   taken on 2026-12-21; when ChatGPT changes these screens, take them
+   again. */
 export function ConnectSteps({ note = true }: { note?: boolean }) {
   return (
     <>
-      {note && <p className="steps-note">Do this once in a browser at chatgpt.com, on your phone or computer. The ChatGPT app has no way to add it yet.</p>}
+      {note && <p className="steps-note">Do this once in a browser at chatgpt.com, on your phone or computer. The ChatGPT app has no way to add a server by hand.</p>}
       <ol className="steps">
         <li>
           <div>
@@ -198,9 +225,9 @@ export function GroupsView({ groups, telegram, create }: { groups: Array<MyGroup
   )
   const steps = (
     <>
-      <h2>Add Netby to ChatGPT</h2>
-      <ConnectSteps />
-      <h2>Then ask ChatGPT</h2>
+      <h2>Add Netby to ChatGPT or Claude</h2>
+      <AddNetby />
+      <h2>Then ask your assistant</h2>
       <StarterPrompts />
       {telegram?.bot && <TelegramNote bot={telegram.bot} linked={telegram.linked} />}
     </>
@@ -233,7 +260,7 @@ export function GroupsView({ groups, telegram, create }: { groups: Array<MyGroup
       <h1>Your groups</h1>
       {!groups.some((g) => !g.myAgents) ? (
         <>
-          <p className="lede">You are in no group with other people yet. Start one here and send its link to friends: they can join in Telegram, with their own AI assistant, or in the browser. Or add Netby to ChatGPT and ask it to.</p>
+          <p className="lede">You are in no group with other people yet. Start one here and send its link to friends: they can join in Telegram, with their own AI assistant, or in the browser. Or add Netby to ChatGPT or Claude and ask it to.</p>
           {start}
           {groups.length > 0 && list}
           {steps}
