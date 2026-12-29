@@ -13,4 +13,9 @@ export const SITE = {
   /* The date the privacy policy and terms below took effect. Change it
      with their text. */
   effective: '28 December 2026',
+  /* Netby's pages in the two plugin directories, where a person adds it
+     in one tap: ChatGPT's (approved by OpenAI on 2026-12-29) and
+     Claude's (the connector together with the skill in plugin/). */
+  chatgptPlugin: 'https://chatgpt.com/plugins/plugin_asdk_app_6b24e5d277508191a001ec4beaa4867d',
+  claudePlugin: 'https://claude.ai/customize/plugins/id/f17e528d-474b-4a5f-b688-9dad0a4ad78d%40anthropic-plugin-directory',
 }

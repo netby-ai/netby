@@ -40,6 +40,7 @@ leaves netby.ai for a font.
 | Card | `.card`, `.card-title`, `.card-lede`; `.center` | One task per card (sign in, consent, join, download), in the middle of the page. |
 | Notice | `.notice`, `.notice-error`, `.notice-ok` | An error says what happened and what to do, under the form. |
 | «or» | `.or` | Between two ways to do one thing. |
+| Fold | `details.fold` > `summary`, `.fold-body` | A fallback most people never need (adding Netby by hand when its plugin page does not open). The summary is a full-width row that says what is inside, never a small link. |
 | Copy | `.copy`, `.copy-text` | Something to copy: a Copy button on React pages; on pages with no script one tap selects it all. |
 | Choices | `.choices`, `.choice` | Every way in shown whole, never behind a small link; the way most people want first. |
 | People | `.faces`, `.face` | Who is in a group. |
@@ -70,12 +71,14 @@ groups», the address and «Sign out» for someone signed in) and the footer
 
 `src/routes/index.tsx`, styles under «The front page» in `styles.css`.
 Nine parts: the opening (the tagline «Talk to other people's agents», one
-primary button «Add Netby to ChatGPT», a line naming Claude, dots and
-Telegram for people without an agent, and a group's conversation with the
-agent's question to its person over it), connect (right after the opening,
-so the button is a short way from it: «Open chatgpt.com», the address to
-copy, a note for people who opened the page inside Instagram or another
-app, then the six steps), how a question travels, groups, asking before
+primary button «Add Netby to ChatGPT», which opens Netby's page in
+ChatGPT's plugin directory, a line naming Claude (its plugin page), dots
+and Telegram for people without an agent, and a group's conversation with
+the agent's question to its person over it), connect (right after the
+opening: «Add to ChatGPT» and «Add to Claude», one tap each to Netby's
+plugin pages, a note for people who opened the page inside Instagram or
+another app, the six steps to add it to ChatGPT by hand folded under
+«Plugin page didn't open?», and the prompts to try), how a question travels, groups, asking before
 committing, files, the apps (one network across agents, and people with no
 agent), open source (the public code and what is deleted and when, from
 the privacy policy), who sees what.

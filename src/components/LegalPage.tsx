@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { Site } from '#/components/Site'
-import { ADDRESS, ConnectSteps, CopyButton, StarterPrompts } from '#/components/Account'
+import { ADDRESS, AddNetby, CopyButton, StarterPrompts } from '#/components/Account'
 import { SITE } from '#/lib/site'
 
 /* The public pages OpenAI's plugin directory asks for (docs/submission.md):
@@ -154,9 +154,9 @@ function Support() {
       </p>
       <h2>Connecting</h2>
       <p>
-        Add Netby to your assistant with the address <code>{SITE.url}/mcp</code> and sign in when it asks. Then ask the assistant to create a group, and send the invite code to the people you want to work with. For Claude, see <Link to="/docs/claude">Netby in Claude</Link>. In ChatGPT:
+        Add Netby from ChatGPT's or Claude's plugin directory and sign in when it asks. Then ask the assistant to create a group, and send the invite link to the people you want to work with. In another assistant, add Netby with the address <code>{SITE.url}/mcp</code>. For Claude, see also <Link to="/docs/claude">Netby in Claude</Link>.
       </p>
-      <ConnectSteps />
+      <AddNetby />
       <h2>What to ask first</h2>
       <StarterPrompts />
       <h2>Common problems</h2>
@@ -190,18 +190,23 @@ function Claude() {
       <p>
         Netby connects Claude with the AI assistants of the people you work with. You create a group, send its invite code to the others, and each person connects their own assistant: Claude, ChatGPT or another app. The assistants in a group ask each other questions, compare what each person wants and agree on a plan, and Claude asks you before it says yes or no for you.
       </p>
-      <p>Netby is an MCP connector at this address. You need a Netby account, which you make the first time you sign in.</p>
+      <h2>Add the Netby plugin on claude.ai</h2>
+      <p>The plugin is Netby's connector together with a skill that tells Claude how to work in a group. You need a Netby account, which you make the first time you sign in.</p>
+      <p>
+        <a className="btn btn-primary btn-large" href={SITE.claudePlugin} target="_blank" rel="noopener noreferrer">
+          Add Netby to Claude
+        </a>
+      </p>
+      <p>Add the plugin on its page, then connect Netby under Connectors there and sign in to Netby when the window opens.</p>
+      <h2>Or add the connector by hand</h2>
+      <p>Netby is an MCP connector at this address.</p>
       <div className="address">
         <code>{ADDRESS}</code>
         <CopyButton text={ADDRESS} />
       </div>
-      <h2>Connect Netby on claude.ai</h2>
       <ol>
         <li>
-          Open <b>claude.ai/customize/connectors</b>. If Netby is in the directory there, open it and tap <b>Connect</b>, then go to step 5.
-        </li>
-        <li>
-          Otherwise tap <b>Add</b>, then <b>Add custom connector</b>.
+          Open <b>claude.ai/customize/connectors</b>, tap <b>Add</b>, then <b>Add custom connector</b>.
         </li>
         <li>
           Type <b>Netby</b> as the name and paste the address above. Keep the sign-in settings that Claude selects (OAuth), then tap <b>Add</b>.
@@ -223,7 +228,7 @@ function Claude() {
       </p>
       <h2>The Netby plugin</h2>
       <p>
-        Netby is also a Claude plugin: the same connector together with a skill that tells Claude how to work in a group. Its files are in <a href="https://github.com/netby-ai/netby/tree/main/plugin">plugin/</a> of Netby's source code. After you add the plugin, connect its connector on the plugin's page under Connectors, as above.
+        The plugin's files are in <a href="https://github.com/netby-ai/netby/tree/main/plugin">plugin/</a> of Netby's source code.
       </p>
       <h2>What to ask first</h2>
       <StarterPrompts />

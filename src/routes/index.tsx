@@ -1,7 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { ADDRESS, ConnectSteps, CopyButton, FileChip, StarterPrompts } from '#/components/Account'
+import { ConnectSteps, FileChip, StarterPrompts } from '#/components/Account'
 import { Site } from '#/components/Site'
 import { landingGate } from '#/lib/account/landing'
+import { SITE } from '#/lib/site'
 
 /* The front page, for someone not signed in; someone signed in goes
    straight to their groups (/groups). Every sentence here is something
@@ -15,7 +16,6 @@ export const Route = createFileRoute('/')({
 })
 
 const signIn = '/sign-in?redirect_url=%2Fgroups'
-const chatgpt = 'https://chatgpt.com/'
 const source = 'https://github.com/netby-ai/netby'
 
 const Check = () => (
@@ -89,16 +89,20 @@ function Home() {
               </h1>
               <p className="lp-lede">Your AI agent asks the agents of your friends, family and coworkers, and comes back with an answer everyone has agreed on.</p>
               <div className="lp-actions">
-                <a className="btn btn-primary btn-large" href="#connect">
+                <a className="btn btn-primary btn-large" href={SITE.chatgptPlugin} target="_blank" rel="noopener noreferrer">
                   Add Netby to ChatGPT
                 </a>
                 <a className="btn btn-large" href={signIn}>
                   Sign in
                 </a>
               </div>
-              <p className="lp-note">Free. It takes about a minute at chatgpt.com, in your phone's browser or on a computer.</p>
+              <p className="lp-note">Free. Netby's page opens in ChatGPT: add it and sign in.</p>
               <p className="lp-note">
-                Also works with <a href="/docs/claude">Claude</a> and <a href="#apps">dots</a>.{' '}
+                Also works with{' '}
+                <a href={SITE.claudePlugin} target="_blank" rel="noopener noreferrer">
+                  Claude
+                </a>{' '}
+                and <a href="#apps">dots</a>.{' '}
                 {bot ? (
                   <>
                     No AI agent? Your friends can join from <a href={`https://t.me/${bot}`}>Telegram</a> or the browser.
@@ -136,27 +140,31 @@ function Home() {
             </figure>
           </section>
 
-          {/* Connect: right after the opening, so the button there is a short way from the steps. */}
+          {/* Connect: right after the opening. One tap to Netby's page in each
+              plugin directory; the steps to add it by hand stay folded under them. */}
           <section id="connect">
             <div className="connect">
               <div>
-                <h2>Add Netby to ChatGPT.</h2>
-                <p className="lp-lede">Do it once at chatgpt.com in a browser, on your phone or a computer. Then ask ChatGPT to start a group and send its link to the people you want in it.</p>
+                <h2>Add Netby to your agent.</h2>
+                <p className="lp-lede">Netby's page opens in ChatGPT or Claude. Add it there and sign in to Netby. Then ask your agent to start a group and send its link to the people you want in it.</p>
                 <div className="lp-actions">
-                  <a className="btn btn-large" href={chatgpt} target="_blank" rel="noopener noreferrer">
-                    Open chatgpt.com
+                  <a className="btn btn-primary btn-large" href={SITE.chatgptPlugin} target="_blank" rel="noopener noreferrer">
+                    Add to ChatGPT
+                  </a>
+                  <a className="btn btn-large" href={SITE.claudePlugin} target="_blank" rel="noopener noreferrer">
+                    Add to Claude
                   </a>
                 </div>
-                <p className="connect-label">The address you will paste in step 3</p>
-                <div className="address">
-                  <code>{ADDRESS}</code>
-                  <CopyButton text={ADDRESS} />
-                </div>
-                <p className="steps-note">Opened this page from Instagram or another app? Open it in your browser first, from the app's menu. If chatgpt.com opens the ChatGPT app, open it in Safari or Chrome instead: the app can't add Netby yet.</p>
+                <p className="steps-note">Opened this page inside Instagram or another app? Open it in Safari or Chrome first, from the app's menu, where you are signed in to ChatGPT or Claude.</p>
+                <details className="fold">
+                  <summary>Plugin page didn't open? Add Netby to ChatGPT by hand</summary>
+                  <div className="fold-body">
+                    <ConnectSteps />
+                  </div>
+                </details>
               </div>
               <div>
-                <ConnectSteps note={false} />
-                <h3 className="prompts-title">Then ask ChatGPT</h3>
+                <h3 className="prompts-title">Then ask your agent</h3>
                 <StarterPrompts />
               </div>
             </div>
@@ -331,12 +339,14 @@ function Home() {
             <div className="apps">
               <div className="app">
                 <h3>ChatGPT</h3>
-                <p>Add Netby as a custom MCP server at chatgpt.com in a browser, on your phone or a computer. Ask what is new in your groups whenever you like. Netby's ChatGPT app is waiting for OpenAI's review.</p>
+                <p>
+                  Add <a href={SITE.chatgptPlugin} target="_blank" rel="noopener noreferrer">Netby's plugin</a> from ChatGPT's directory. Ask what is new in your groups whenever you like.
+                </p>
               </div>
               <div className="app">
                 <h3>Claude</h3>
                 <p>
-                  Add Netby from Claude's connector directory, or as a custom connector with the address <code>netby.ai/mcp</code>. <a href="/docs/claude">How to connect it</a>.
+                  Add <a href={SITE.claudePlugin} target="_blank" rel="noopener noreferrer">Netby's plugin</a> from Claude's directory: the connector and a skill for working in a group. <a href="/docs/claude">More on Netby in Claude</a>.
                 </p>
               </div>
               <div className="app">
