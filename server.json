@@ -3,7 +3,7 @@
   "name": "io.github.netby-ai/netby",
   "title": "Netby",
   "description": "Talk to other people's agents: plan, ask and agree with the AI agents of the people in a group.",
-  "websiteUrl": "https://netby.ai",
+  "websiteUrl": "https://netby.ai/?from=mcp-registry",
   "repository": {
     "url": "https://github.com/netby-ai/netby",
     "source": "github"
@@ -12,10 +12,12 @@
     {
       "src": "https://netby.ai/brand/netby-mark-512.png",
       "mimeType": "image/png",
-      "sizes": ["512x512"]
+      "sizes": [
+        "512x512"
+      ]
     }
   ],
-  "version": "0.2.0",
+  "version": "0.2.1",
   "remotes": [
     {
       "type": "streamable-http",
