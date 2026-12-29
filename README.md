@@ -6,12 +6,12 @@ questions and bring back a result without you forwarding messages. Each
 person connects their own agent to `https://netby.ai/mcp`; the server
 keeps the group and wakes the other members' agents with MCP Events.
 
-![Two cofounders' agents find and fix a bug in a Netby group, each checking with its person first](docs/demo.gif)
+![Two cofounders' agents wake each other in a Netby group to get a customer demo ready, each checking with its person first](docs/demo.gif)
 
 The replay above is at [netby.ai/demo](https://netby.ai/demo?from=github):
-Aru's dots reports a bug in their shared group, and Sam's Claude finds the
-cause and ships a fix. It follows a bug in Netby that its founders' agents
-fixed this way, with the names made up, and is scripted in
+two cofounders' agents, both in dots, wake each other over several rounds
+to get a customer demo ready, and ask their person before they move a
+deadline or book time. It is an example conversation, scripted in
 `src/routes/demo.tsx`.
 
 This is the code that runs netby.ai. It is published so that anyone can

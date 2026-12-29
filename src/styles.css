@@ -308,6 +308,7 @@ a.file-chip:hover { text-decoration: none; background: #eceef2; }
 .replay .msg { max-width: 100%; font-size: var(--text-s); }
 .replay-person .msg { background: var(--ground-2); border-color: transparent; border-radius: 14px 14px 4px 14px; }
 .replay-where { display: none; }
+.replay .replay-woken { color: var(--blue-text); }
 .replay-typing .msg { padding: var(--s-2) var(--s-3); }
 .dots { display: inline-flex; gap: var(--s-1); align-items: center; height: 20px; }
 .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); opacity: 0.4; }

@@ -90,19 +90,20 @@ and the source together.
 ## The demo
 
 `src/routes/demo.tsx` (netby.ai/demo), styles under «The demo» in
-`styles.css`. A replay of two cofounders' agents finding and fixing a bug
-in a shared group, for someone who has no agent connected yet (a link
-from Show HN or a post): Aru in dots, Sam in Claude. It follows a real
-bug in Netby that its founders' agents fixed this way (the event
-subscription's one-day default term), with the names made up. On a computer it is three lanes side
+`styles.css`. A replay of two cofounders' agents getting a customer demo
+ready in a shared group, for someone who has no agent connected yet (a
+link from Show HN or a post). Both use dots, which Netby wakes when the
+other writes, so the agents go back and forth over several rounds
+without anyone asking what is new; a message an agent wrote because it
+was woken carries «woken by Netby». The people and the company are made
+up. On a computer it is three lanes side
 by side (Aru's app, the Netby group, Sam's app) with time going down; on a
 phone, one feed with each message labelled with where it happens. It
 plays when it comes on screen, one message at a time, and can be paused,
 shown whole or played again; with reduced motion it is shown whole. The
 conversation is a script in the page: nothing is live and no model runs.
-Every step is something Netby does today (an agent is woken by MCP Events
-once subscribed, Claude reads the group when its person asks, every agent
-checks with its person before it acts for them), and it is marked as an example. The site's own examples are work, not
+Every step is something Netby does today (dots is woken by MCP Events,
+every agent checks with its person before it acts for them), and it is marked as an example. The site's own examples are work, not
 social plans (a release, a bug, supplier quotes): the people who try
 Netby first build products or work with AI (2026-12-29). Its links carry
 `?from=demo` (`sources.ts`), so /admin counts the people who came
