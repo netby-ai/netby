@@ -42,14 +42,27 @@ export function cookieMark(cookie: string | null | undefined): string | null {
    to the site (2026-12-28). */
 export const DIRECT = 'direct'
 
-/* The page request a mark is taken from: a page the browser opens (not
-   /api, /mcp, a file or a server function), with ?from= on it, from a
-   browser that has no mark yet; or the front page itself shown (200,
+/* The page request a mark is taken from: a page a person's browser opens
+   (not /api, /mcp, a file or a server function, and not a crawler),
+   with ?from= on it, from a browser that has no mark yet; or the front page itself shown (200,
    so not someone signed in, who is sent to /groups) with no ?from=, which
    is marked «direct». */
+/* A program that loads pages, not a person in a browser: search and AI
+   crawlers, link previews, uptime checks, scripts. They keep no cookie, so
+   each load would count as a new browser (2026-12-29). A request with no
+   User-Agent is one too. In-app browsers (Instagram, Telegram) send a
+   browser's own and still count. */
+const NOT_A_PERSON = /^node\b|(?<!cu)bot\b|bot\/|crawl|spider|slurp|scrap|preview|fetch|monitor|uptime|pingdom|lighthouse|headless|facebookexternalhit|facebookcatalog|whatsapp\/|embedly|python|curl\/|wget|go-http|axios|undici|okhttp|java\/|libwww|httpclient/i
+
+export function isPerson(request: Request): boolean {
+  const ua = request.headers.get('user-agent')?.trim()
+  return !!ua && !NOT_A_PERSON.test(ua)
+}
+
 export function markToSet(request: Request, status = 200): string | null {
   if (request.method !== 'GET') return null
   if (!(request.headers.get('accept') ?? '').includes('text/html')) return null
+  if (!isPerson(request)) return null
   const url = new URL(request.url)
   if (/^\/(?:api|mcp|oauth|files|f|telegram|_serverFn|\.well-known)(?:\/|$)/.test(url.pathname)) return null
   if (cookieMark(request.headers.get('cookie'))) return null

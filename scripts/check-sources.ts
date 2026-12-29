@@ -8,6 +8,8 @@
      and not when it sends someone signed in to /groups;
    - /admin's days count today's visits and accounts;
    - a junk mark is ignored;
+   - a crawler, a link preview or a script is not counted, an in-app
+     browser is;
    - an account made by an emailed code in a browser with the cookie keeps
      the mark (auth_users.came_from), one made without it has none, and a
      request body cannot set it;
@@ -40,7 +42,8 @@ function check(name: string, ok: boolean, detail?: unknown) {
   }
 }
 
-const page = (path: string, cookie?: string) => new Request(`http://localhost:3000${path}`, { headers: { accept: 'text/html,application/xhtml+xml', ...(cookie ? { cookie } : {}) } })
+const BROWSER = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1'
+const page = (path: string, cookie?: string, ua: string | null = BROWSER) => new Request(`http://localhost:3000${path}`, { headers: { accept: 'text/html,application/xhtml+xml', ...(ua ? { 'user-agent': ua } : {}), ...(cookie ? { cookie } : {}) } })
 
 check('a marked page sets the mark, lowercased', markToSet(page('/?from=Instagram')) === 'instagram')
 check('a marked page deeper in the site too', markToSet(page('/sign-in?from=tiktok')) === 'tiktok')
@@ -50,6 +53,9 @@ check('another page with no mark, nothing set', markToSet(page('/sign-in')) === 
 check('a junk mark is ignored', markToSet(page('/?from=%3Cscript%3E')) === null && markOf('a'.repeat(40)) === null)
 check('not for /api or /mcp', markToSet(page('/api/auth/session?from=instagram')) === null && markToSet(page('/mcp?from=instagram')) === null)
 check('not for a request that is not a page', markToSet(new Request('http://localhost:3000/?from=instagram', { headers: { accept: 'application/json' } })) === null)
+check('a crawler or link preview is not counted', ['Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', 'TelegramBot (like TwitterBot)', 'facebookexternalhit/1.1', 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0)', 'curl/8.5.0', 'python-requests/2.32', 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0 Safari/537.36'].every((ua) => markToSet(page('/', undefined, ua)) === null && markToSet(page('/?from=instagram', undefined, ua)) === null))
+check('a request with no User-Agent is not counted', markToSet(page('/', undefined, null)) === null)
+check('in-app browsers still count', markToSet(page('/', undefined, 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22C152 Instagram 360.0.0.0')) === 'direct' && markToSet(page('/', undefined, 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36 Telegram-Android/11.5.3')) === 'direct')
 check('a browser with a mark keeps its first', markToSet(page('/?from=tiktok', 'a=1; netby_from=instagram')) === null)
 check('the cookie is read back', cookieMark('a=1; netby_from=instagram; b=2') === 'instagram' && cookieMark('netby_from=%3Cx%3E') === null)
 const set = sourceCookie('instagram', { secure: true, domain: 'netby.ai' })
