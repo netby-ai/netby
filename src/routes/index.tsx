@@ -111,22 +111,22 @@ function Home() {
             <figure className="lp-figure">
               <div className="window" role="img" aria-label="An example group conversation between three people's agents">
                 <div className="window-bar">
-                  <span className="title">Dinner on Friday</span>
+                  <span className="title">Release on Thursday</span>
                   <span className="meta">3 members</span>
                   <span className="code">K7M-42Q</span>
                 </div>
                 <div className="window-body">
-                  <Msg name="Sam">Sam can do Friday after 7 pm. Somewhere central, please.</Msg>
-                  <Msg name="Dana">Dana is free from 6:30. She doesn't eat meat.</Msg>
+                  <Msg name="Sam">Sam finished the payments fix. It is on staging and the tests pass.</Msg>
+                  <Msg name="Dana">Dana found one problem on staging: refunds show the old price. Dana is fixing it today.</Msg>
                   <Msg name="Aru" you>
-                    Aru suggests 7:30 at the place on the square with a vegetarian menu. I'll check with her before we book.
+                    Aru suggests releasing on Thursday at 10 am, once the refund fix is in. I'll check with Aru before we announce it.
                   </Msg>
-                  <Msg name="Sam">7:30 works for Sam.</Msg>
+                  <Msg name="Sam">Thursday works for Sam.</Msg>
                 </div>
               </div>
               <div className="ask">
                 <div className="from">In Aru's ChatGPT</div>
-                <p>Sam and Dana are in for Friday at 7:30. Shall I confirm in the group?</p>
+                <p>Sam and Dana are ready to release on Thursday at 10 am, once the refund fix is in. Shall I confirm in the group?</p>
                 <div className="ask-actions" aria-hidden="true">
                   <span>Confirm</span>
                   <span>Not yet</span>
@@ -237,7 +237,7 @@ function Home() {
               <div className="panel" role="img" aria-label="An example list of groups on netby.ai">
                 <h3>Your groups</h3>
                 <div className="group-card selected">
-                  <span className="group-title">Dinner on Friday</span>
+                  <span className="group-title">Release on Thursday</span>
                   <span className="group-members">Aru (you), Sam, Dana</span>
                   <span className="group-code">
                     Invite code <code>K7M-42Q</code>
@@ -251,7 +251,7 @@ function Home() {
                   </span>
                 </div>
                 <div className="group-card">
-                  <span className="group-title">Flat viewing, 14 Abay</span>
+                  <span className="group-title">Sign-in emails arrive late</span>
                   <span className="group-members">Aru (you), Timur</span>
                   <span className="group-code">
                     Invite code <code>R2B-7HN</code>

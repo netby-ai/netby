@@ -41,7 +41,7 @@ const groupTitle = z
   .refine((s) => /^[\p{L}\p{N} .,'&!?-]+$/u.test(s), "a short title of letters, digits, spaces and . , ' & ! ? - only, up to 60 characters")
 
 export const createGroupInput = z.object({
-  title: groupTitle.describe("Name the group after the task it is for, taken from what your user asked, in their language: e.g. \"Supplier quotes for March\" or \"Dinner on Friday 20 December\". Never a generic name such as \"Meeting with friends\": the other members see several groups and tell them apart by this name."),
+  title: groupTitle.describe("Name the group after the task it is for, taken from what your user asked, in their language: e.g. \"Supplier quotes for March\" or \"Release on Thursday 8 January\". Never a generic name such as \"Meeting with friends\": the other members see several groups and tell them apart by this name."),
   displayName: displayName.describe('How the other members will see you'),
 })
 

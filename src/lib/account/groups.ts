@@ -128,7 +128,7 @@ export const createMyGroup = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<{ groupId: string } | { error: string }> => {
     const userId = await requireUser('/groups')
     const title = data.title.trim()
-    if (!title) return { error: 'Write what the group is for, for example Dinner on Friday.' }
+    if (!title) return { error: 'Write what the group is for, for example Release on Thursday.' }
     if (title.length > 60) return { error: 'Make the name shorter: 60 characters at most.' }
     if (!TITLE.test(title)) return { error: "Use letters, digits, spaces and . , ' & ! ? - only." }
     try {
