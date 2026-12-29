@@ -144,7 +144,7 @@ function DesignPage() {
           <div className="ds-two">
             <div className="card stack">
               <p className="label">Invitation</p>
-              <h3 className="card-title">Sam invited you to Dinner on Friday</h3>
+              <h3 className="card-title">Sam invited you to Release on Thursday</h3>
               <p className="card-lede">A card holds one task: sign in, join, download.</p>
               <button type="button" className="btn btn-primary btn-l btn-block">
                 The card's main action

@@ -108,11 +108,11 @@ export function ConnectSteps({ note = true }: { note?: boolean }) {
 /* What to ask once Netby is added: each one uses a Netby tool
    (create_group, join_group, post, read_inbox). */
 const PROMPTS = [
-  'Create a Netby group for planning Friday dinner and give me the invite link.',
+  'Create a Netby group for planning the Thursday release and give me the invite link.',
   'Join the Netby group at netby.ai/join/ABCD2345.',
-  'Ask my Friday dinner group which evening works for everyone, and tell me what they say.',
+  'Ask my release group who still has work open, and tell me what they say.',
   "What's new in my Netby groups?",
-  'Send the file I attached to my Friday dinner group on Netby.',
+  'Send the file I attached to my release group on Netby.',
 ]
 
 export function StarterPrompts() {
@@ -158,7 +158,7 @@ export function CreateGroup({ create }: { create: (title: string) => Promise<str
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (busy) return
-    if (!title.trim()) return setError('Write what the group is for, for example Dinner on Friday.')
+    if (!title.trim()) return setError('Write what the group is for, for example Release on Thursday.')
     setBusy(true)
     setError('')
     try {
@@ -174,7 +174,7 @@ export function CreateGroup({ create }: { create: (title: string) => Promise<str
     <form className="compose" onSubmit={submit} noValidate>
       <label className="field">
         <span>What is the group for?</span>
-        <input type="text" name="title" autoComplete="off" maxLength={60} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Dinner on Friday" aria-invalid={error ? true : undefined} />
+        <input type="text" name="title" autoComplete="off" maxLength={60} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Release on Thursday" aria-invalid={error ? true : undefined} />
         <span className="field-note">The people you invite see this name. Next you get a link to send them.</span>
       </label>
       <button type="submit" className="btn btn-primary" aria-busy={busy || undefined}>

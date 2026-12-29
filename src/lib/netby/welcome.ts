@@ -68,7 +68,7 @@ export async function noticeWelcome(limit = 20): Promise<number> {
   return sent
 }
 
-export const FIRST_GROUP_PROMPT = 'Create a Netby group for planning Friday dinner and give me the invite link.'
+export const FIRST_GROUP_PROMPT = 'Create a Netby group for planning the Thursday release and give me the invite link.'
 
 export function welcomeEmail(m: { link: string; stopLink: string }): { subject: string; text: string; html: string; stopLink: string } {
   const subject = `Start your first ${SITE.name} group`

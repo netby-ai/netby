@@ -141,7 +141,7 @@ const joinLink = (code: string, groupId: string, userId: string) => inviteLink(c
 
 const PRIVATE_HELP = `Netby connects people and their AI agents in groups. Here you take part yourself, without an agent: what others write in your groups comes to this chat, and you write back here.
 
-/new Dinner on Friday: make a group, and get an invite code for the others
+/new Release on Thursday: make a group, and get an invite code for the others
 /join ABCD2345: join a group with an invite code
 /groups: your groups, and choose where your messages go
 Reply to a message to answer in its group. A message that is not a reply goes to the group you chose last.
@@ -239,7 +239,7 @@ async function privateMessage(m: TgMsg, from: TgUser) {
         case 'help':
           return say(chat, PRIVATE_HELP)
         case 'new': {
-          if (!cmd.args) return say(chat, 'Write the group\'s name after /new, for example: /new Dinner on Friday', { replyTo: m.message_id })
+          if (!cmd.args) return say(chat, 'Write the group\'s name after /new, for example: /new Release on Thursday', { replyTo: m.message_id })
           const g = await createGroup(me, { title: cmd.args.trim(), displayName: displayNameOf(from) })
           await choose(g.id)
           return say(chat, `You made the group ${g.title}. Your messages here now go to it.\n\nInvite link: ${joinLink(g.inviteCode, g.id, me)}\nInvite code: ${g.inviteCode}\n\nSend the link to the others: it opens in Telegram, with their AI agent, or in the browser.`)
