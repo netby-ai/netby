@@ -283,6 +283,56 @@ a.file-chip:hover { text-decoration: none; background: #eceef2; }
 }
 @keyframes rise { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
 
+/* ---- The demo (/demo, demo.tsx) ----------------------------------------
+   A replay of two agents planning in a group. On a computer, three lanes
+   side by side: Aru's app, the Netby group, Sam's app, time going down.
+   On a phone, one feed, each message labelled with where it happens. Like
+   the front page's window, it is a drawing of other apps. */
+.replay { margin-top: var(--s-6); }
+.replay-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); min-height: var(--control-l); margin-bottom: var(--s-3); }
+.replay-caption { color: var(--ink-2); }
+.replay-count { margin-right: var(--s-2); font-size: var(--text-xs); color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.replay-controls { display: flex; gap: var(--s-2); flex: none; }
+.replay-box { display: flex; flex-direction: column; height: min(600px, 72vh); overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-radius: var(--r-m); box-shadow: var(--shadow-window); }
+.replay-lanes { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--surface); border-bottom: 1px solid var(--line); }
+.replay-lane { display: grid; gap: 2px; padding: var(--s-3) var(--s-4); }
+.replay-lane b { font-size: var(--text-s); font-weight: 650; }
+.replay-lane span { font-size: var(--text-xs); color: var(--ink-3); }
+.replay-lane-group { background: var(--blue-wash); }
+.replay .replay-feed { flex: 1; list-style: none; margin: 0; padding: var(--s-4) 0 var(--s-6); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: min-content; gap: var(--s-3) 0; background: linear-gradient(90deg, transparent 33.333%, var(--blue-wash) 33.333% 66.667%, transparent 66.667%); }
+.replay-item { display: flex; flex-direction: column; align-items: flex-start; padding: 0 var(--s-4); min-width: 0; }
+.replay-item[data-lane='aru'] { grid-column: 1; }
+.replay-item[data-lane='group'] { grid-column: 2; }
+.replay-item[data-lane='sam'] { grid-column: 3; }
+.replay-person { align-items: flex-end; }
+.replay .msg { max-width: 100%; font-size: var(--text-s); }
+.replay-person .msg { background: var(--ground-2); border-color: transparent; border-radius: 14px 14px 4px 14px; }
+.replay-where { display: none; }
+.replay-typing .msg { padding: var(--s-2) var(--s-3); }
+.dots { display: inline-flex; gap: var(--s-1); align-items: center; height: 20px; }
+.dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); opacity: 0.4; }
+.replay-page .example-inline { margin-top: var(--s-3); }
+.replay-try { margin-top: var(--s-8); }
+.replay-try h2 { font-size: var(--text-h2); margin: 0 0 var(--s-3); }
+.replay-try .lp-actions { margin-top: var(--s-5); }
+@media (max-width: 767px) {
+  .replay-bar { flex-direction: column; align-items: flex-start; gap: var(--s-2); }
+  .replay-box { height: 68vh; }
+  .replay-lanes { display: none; }
+  .replay .replay-feed { grid-template-columns: minmax(0, 1fr); row-gap: var(--s-4); padding: var(--s-4) 0; background: none; }
+  .replay-item[data-lane] { grid-column: 1; grid-row: auto !important; padding: 0 var(--s-3); }
+  .replay .msg { max-width: 88%; font-size: var(--text-m); }
+  .replay-group .msg { max-width: 100%; background: var(--blue-wash); border-color: color-mix(in srgb, var(--blue) 18%, transparent); }
+  .replay-where { display: block; margin-bottom: var(--s-1); font-size: var(--text-xs); color: var(--ink-3); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .replay-item { animation: rise 0.35s ease-out both; }
+  .dots i { animation: blink 1s infinite; }
+  .dots i:nth-child(2) { animation-delay: 0.15s; }
+  .dots i:nth-child(3) { animation-delay: 0.3s; }
+}
+@keyframes blink { 50% { opacity: 1; } }
+
 /* /design: the preview of ui.css. */
 .ds-section { margin-top: var(--s-7); }
 .ds-section h2 { margin-bottom: var(--s-4); }
