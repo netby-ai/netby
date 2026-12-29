@@ -4,6 +4,7 @@ import { createLocalJWKSet, decodeProtectedHeader, jwtVerify, type JSONWebKeySet
 import { auth } from '#/lib/auth/server'
 import { alert } from './alerts'
 import { noteApp } from './apps'
+import { renewSubscriptions } from './subscriptions'
 import { authIssuer, netbyResourceUrl } from './config'
 
 /* Who is calling /mcp: a Netby account, from an OAuth access token whose
@@ -71,6 +72,8 @@ async function accepted(token: string, t: { subject: string; clientId: string; s
   console.log('netby auth: accepted', JSON.stringify({ by, client: t.clientId, scopes: t.scopes }))
   /* Which apps the person uses, for My agents (apps.ts). */
   await noteApp(t.subject, t.clientId)
+  /* The app is in use: its subscriptions stay (subscriptions.ts). */
+  await renewSubscriptions(t.subject, t.clientId)
   return {
     token,
     clientId: t.clientId,

@@ -483,7 +483,9 @@ const newSecret = `whsec_${randomBytes(32).toString('base64')}`
 const rotated = await rpc('bob', 'events/subscribe', { name: 'inbox.received', arguments: {}, delivery: { url: bobHook, secret: newSecret } })
 {
   const ms = Date.parse(rotated.result?.refreshBefore) - Date.now()
-  check('a subscribe without ttlMs is granted a day', ms > 86_400_000 - 10_000 && ms <= 86_400_000, rotated.result?.refreshBefore)
+  check('a subscribe without ttlMs is granted 30 days', ms > 30 * 86_400_000 - 10_000 && ms <= 30 * 86_400_000, rotated.result?.refreshBefore)
+  const [row] = await db.select({ ttlMs: netbySubscriptions.ttlMs }).from(netbySubscriptions).where(eq(netbySubscriptions.id, sub.result!.id))
+  check('a refresh without ttlMs hands the lifetime to the server (ttl_ms null)', row?.ttlMs === null, row)
 }
 
 console.log('retries')
@@ -1001,6 +1003,57 @@ console.log('my agents')
   const [soloRow] = await db.select().from(netbyPosts).where(eq(netbyPosts.id, soloPost.postId))
   check('a person with one app: their note to My agents is deleted at once', !!soloRow?.contentDeletedAt, soloRow)
   await settle()
+}
+
+console.log('subscription lifetime')
+{
+  /* subscriptions.ts: renewal on the app's calls, revival within 7 days,
+     removal after 3 days of failing deliveries. Rows made by hand, for a
+     person of their own, so nothing above is touched. */
+  const { renewSubscriptions, dropFailingSubscriptions, pruneLapsedSubscriptions } = await import('../src/lib/netby/subscriptions')
+  const who = `check_life_${run}`
+  const H = 3_600_000
+  const D = 24 * H
+  const at = (offset: number) => new Date(Date.now() + offset)
+  const row = (id: string, values: Partial<typeof netbySubscriptions.$inferInsert>) => ({ id: `sub_life_${run}_${id}`, userId: who, clientId: 'appA', url: `https://hooks.example/${id}`, name: 'inbox.received', arguments: {}, secretSealed: 'x', refreshBefore: at(H), ...values })
+  await db.insert(netbySubscriptions).values([
+    row('soon', {}),
+    row('asked', { ttlMs: 600_000, refreshBefore: at(5 * 60_000) }),
+    row('other', { clientId: 'appB' }),
+    row('lapsed', { refreshBefore: at(-2 * D) }),
+    row('long', { refreshBefore: at(-8 * D) }),
+    row('legacy', { clientId: null }),
+    row('fresh', { refreshBefore: at(29.5 * D) }),
+  ])
+  const before = Object.fromEntries((await db.select().from(netbySubscriptions).where(eq(netbySubscriptions.userId, who))).map((r) => [r.id.split('_').at(-1)!, r.refreshBefore.getTime()]))
+  await renewSubscriptions(who, 'appA')
+  const after = Object.fromEntries((await db.select().from(netbySubscriptions).where(eq(netbySubscriptions.userId, who))).map((r) => [r.id.split('_').at(-1)!, r.refreshBefore.getTime()]))
+  const month = (t: number | undefined) => !!t && Math.abs(t - Date.now() - 30 * D) < 60_000
+  check('a call of the app renews its subscription for 30 days', month(after.soon), after.soon)
+  check('a subscription with a ttlMs of its own is left to the client', after.asked === before.asked)
+  check('another app of the same person renews nothing of this one', after.other === before.other)
+  check('a subscription that lapsed 2 days ago is brought back for 30 days', month(after.lapsed))
+  check('one that lapsed 8 days ago is not brought back', after.long === before.long)
+  check('a row from before client ids were kept counts for every app', month(after.legacy))
+  check('a subscription with more than 29 days left is not written again', after.fresh === before.fresh)
+  await pruneLapsedSubscriptions()
+  const left = (await db.select({ id: netbySubscriptions.id }).from(netbySubscriptions).where(eq(netbySubscriptions.userId, who))).map((r) => r.id.split('_').at(-1))
+  check('prune deletes what lapsed more than 7 days ago, and only that', !left.includes('long') && left.length === 6, left)
+
+  const failing = (id: string, failedFor: number, lastError: string, finishedAgo: number) => [
+    row(id, { refreshBefore: at(10 * D), failedSince: at(-failedFor), lastError: 'timeout' }),
+    { subscriptionId: `sub_life_${run}_${id}`, webhookId: newWebhookId(), status: 'abandoned' as const, lastError, finishedAt: at(-finishedAgo), attempts: 5 },
+  ] as const
+  const cases = [failing('dead', 4 * D, 'timeout', H), failing('quiet', 4 * D, 'timeout', 2 * D), failing('new', D, 'http_5xx', H), failing('gone', 4 * D, 'expired', H)]
+  await db.insert(netbySubscriptions).values(cases.map((c) => c[0]))
+  await db.insert(netbyDeliveries).values(cases.map((c) => c[1]))
+  await db.insert(netbyDeliveries).values({ subscriptionId: `sub_life_${run}_dead`, webhookId: newWebhookId(), nextAttemptAt: at(D) })
+  const dropped = (await dropFailingSubscriptions()).filter((id) => id.startsWith(`sub_life_${run}_`)).map((id) => id.split('_').at(-1))
+  check('failing for 3 days and still failing today: the subscription is removed', dropped.join() === 'dead', dropped)
+  const deadDeliveries = await db.select({ status: netbyDeliveries.status }).from(netbyDeliveries).where(eq(netbyDeliveries.subscriptionId, `sub_life_${run}_dead`))
+  check('its pending deliveries go, the abandoned ones stay for the admin page', deadDeliveries.length === 1 && deadDeliveries[0]!.status === 'abandoned', deadDeliveries)
+  await db.delete(netbySubscriptions).where(eq(netbySubscriptions.userId, who))
+  await db.delete(netbyDeliveries).where(sql`${netbyDeliveries.subscriptionId} like ${`sub_life_${run}_%`}`)
 }
 
 console.log('deploy')

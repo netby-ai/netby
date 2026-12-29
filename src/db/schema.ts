@@ -175,6 +175,10 @@ export const netbySubscriptions = pgTable(
     previousSecretSealed: text('previous_secret_sealed'),
     previousSecretUntil: timestamp('previous_secret_until', { withTimezone: true }),
     refreshBefore: timestamp('refresh_before', { withTimezone: true }).notNull(),
+    /* The lifetime the client asked for (ttlMs) and was granted; null
+       when it gave none, and then each call of its app renews the
+       subscription (subscriptions.ts). */
+    ttlMs: bigint('ttl_ms', { mode: 'number' }),
     lastDeliveryAt: timestamp('last_delivery_at', { withTimezone: true }),
     lastError: text('last_error'),
     failedSince: timestamp('failed_since', { withTimezone: true }),
@@ -203,7 +207,8 @@ export const netbyDeliveries = pgTable(
   {
     id: uuid().defaultRandom().primaryKey(),
     /* Not a foreign key: a delivery outlives its subscription (an
-       unsubscribe, or one pruned a day after it lapsed), so the admin page
+       unsubscribe, one pruned a week after it lapsed, or one dropped after
+       its deliveries kept failing), so the admin page
        still shows what was sent. events/unsubscribe deletes the pending
        ones; delivery.ts abandons any whose subscription is gone. */
     subscriptionId: text('subscription_id').notNull(),

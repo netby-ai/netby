@@ -667,10 +667,30 @@ sent both (2026-12-14). Both are sent.
 - `delivery.secret` must be `whsec_` plus base64 of 24 to 64 bytes. It is
   sealed in `subscriptions`. A refresh with a new secret rotates it:
   for 5 minutes deliveries are signed with both secrets.
-- TTL: the client's `ttlMs`, held between 1 minute and 1 day; 1 day when
-  absent. It was 1 hour until 2026-12-27, when a ChatGPT subscription made
-  without `ttlMs` was never refreshed and lapsed after that hour. A request
-  for no expiry (`ttlMs: null`) is granted a day, which the spec allows.
+- TTL (`subscriptions.ts`): the client's `ttlMs`, held between 1 minute
+  and 30 days; 30 days when absent, and for a request for no expiry
+  (`ttlMs: null`), which the spec allows (it names a day only as advice,
+  "not a ceiling"; Postgres keeps subscriptions across restarts, as a long
+  grant requires). ChatGPT subscribes without `ttlMs` and does not refresh:
+  with 1 hour (until 2026-12-27) and then 1 day, its subscriptions lapsed
+  while people still used Netby, and their agents were not woken.
+- A subscription made without a numeric `ttlMs` (`ttl_ms` null) is renewed
+  for another 30 days whenever the same app (OAuth client) calls Netby
+  with the person's token: `renewSubscriptions`, from `auth.ts`, writes
+  only when under 29 days are left. One that lapsed in the last 7 days is
+  brought back the same way; it is deleted 7 days after it lapsed. Items
+  that arrived while it was lapsed are not sent again; read_inbox has them.
+  A subscription made with a numeric `ttlMs` is left to the client, since
+  the spec says a grant should not exceed what was asked.
+- A subscription whose deliveries have failed for 3 days (`failed_since`)
+  and failed again in the last day is removed with its pending deliveries
+  (`dropFailingSubscriptions`, in the 10-minute prune). One failure followed
+  by quiet days does not count. No `terminated` envelope is sent: the spec
+  asks for one only when a no-expiry subscription is dropped, and an
+  endpoint that has failed for 3 days would not take it.
+- Subscribe, refresh, unsubscribe (and an unsubscribe that found nothing),
+  renewal, revival and removal are logged with the first 10 characters of
+  the subscription id and the client id, never the URL.
 - Before anything is delivered to a URL, the server POSTs a signed
   `verification` envelope and the endpoint must echo the `challenge`.
   This is cached per `(user, url)` for a day (`endpoints`). The

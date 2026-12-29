@@ -9,6 +9,7 @@ import { noticeMissed } from './missed'
 import { noticeWelcome } from './welcome'
 import { safeError } from './log'
 import { alert } from './alerts'
+import { dropFailingSubscriptions, pruneLapsedSubscriptions } from './subscriptions'
 import { drainTelegram, enqueueTelegram, pruneTelegram } from './telegram/outbox'
 import { newWebhookId, postSigned, type ErrorCategory } from './webhook'
 
@@ -279,7 +280,8 @@ async function prune() {
   await pruneTelegram()
   const week = new Date(Date.now() - 7 * 86_400_000)
   await db.delete(netbyDeliveries).where(and(inArray(netbyDeliveries.status, ['delivered', 'abandoned']), lt(netbyDeliveries.createdAt, week)))
-  await db.delete(netbySubscriptions).where(lt(netbySubscriptions.refreshBefore, new Date(Date.now() - 86_400_000)))
+  await dropFailingSubscriptions()
+  await pruneLapsedSubscriptions()
 }
 
 /* The retry loop runs in the web process: there is no worker service
