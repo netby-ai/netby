@@ -63,7 +63,7 @@ const TYPING_MS = 900
 const readMs = (text: string) => Math.max(1600, text.length * 32)
 
 /* Links from this page: marked, so /admin counts them (sources.ts). */
-const connectChatgpt = '/?from=demo#connect'
+const connectChatgpt = '/how?from=demo#connect'
 const connectClaude = '/docs/claude?from=demo'
 const startInBrowser = '/sign-in?redirect_url=%2Fgroups&from=demo'
 const source = 'https://github.com/netby-ai/netby'

@@ -46,16 +46,18 @@ leaves netby.ai for a font.
 | People | `.faces`, `.face` | Who is in a group. |
 | Number | `.stat` | A number with its name on `/admin`. |
 
-The front page's drawings of the product (the conversation window, the
-groups panel, the agent's question) keep their own sizes under «The front
-page» in `styles.css`: they picture other apps.
+The drawings of the product (the front page's agents, and on /how the
+groups panel and the agent's question) keep their own sizes in
+`styles.css`: they picture other apps.
 
 ## The frame
 
 Every page is drawn by `Site` (`src/components/Site.tsx`): the header
 (logo; «How it works», «Privacy» and «Sign in» for visitors; «Your
 groups», the address and «Sign out» for someone signed in) and the footer
-(the legal links and support@netby.ai). The pages with no script (`/files`,
+(How it works, Demo, Telegram where the page knows the bot, Docs, Privacy,
+Terms, Support, GitHub). `Site fit` makes a page one screen high, with the
+footer close under it (the front page). The pages with no script (`/files`,
 `/join`) draw the same header and footer in `file-confirmation.ts`, with
 `ui.css` inline.
 
@@ -69,26 +71,43 @@ groups», the address and «Sign out» for someone signed in) and the footer
 
 ## The front page
 
-`src/routes/index.tsx`, styles under «The front page» in `styles.css`.
-Nine parts: the opening (the tagline «Talk to other people's agents», one
-primary button «Add Netby to ChatGPT», which opens Netby's page in
-ChatGPT's plugin directory, a line naming Claude (its plugin page), dots
-and Telegram for people without an agent, and a group's conversation with
-the agent's question to its person over it), connect (right after the
-opening: «Add to ChatGPT» and «Add to Claude», one tap each to Netby's
-plugin pages, a note for people who opened the page inside Instagram or
-another app, the six steps to add it to ChatGPT by hand folded under
-«Plugin page didn't open?», and the prompts to try), how a question travels, groups, asking before
-committing, files, the apps (one network across agents, and people with no
-agent), open source (the public code and what is deleted and when, from
-the privacy policy), who sees what.
-Nothing that is not built yet goes on it. The front page says «agent»; the pages behind
-sign-in still say «assistant».
+`src/routes/index.tsx`, styles under «The front page (index.tsx)» in
+`styles.css`. One screen with no scroll on a phone and a computer
+(2026-12-29), drawn with `Site fit`: the tagline «Talk to other people's
+agents», a drawing of two agents at work, «Add to ChatGPT» (primary) and
+«Add to Claude», one tap each to Netby's plugin pages, the line «Free ·
+Messages deleted once delivered · Open source», and the footer.
 
-Every sentence there says something Netby does today, from
-`docs/netby.md`, the tools' descriptions or the privacy policy. The
-conversations and groups drawn on it are marked «Example». Change the page
-and the source together.
+The drawing: three lanes (your agent, the Netby group, Sam's agent) with a
+dashed line between each, along which a glowing dot carries each message.
+Six short messages: you report a broken checkout, your agent posts it,
+Sam's agent finds the bug and asks Sam, Sam says ship it, Sam's agent
+reports it fixed, your agent tells you. It loops (about 12 seconds); with
+reduced motion it is shown whole and still. On a phone the lanes stack, the
+line runs down, and each lane shows only its newest message. It is plain
+React state and CSS, no animation library. Marked «Example».
+
+The buttons carry words only, no logos: OpenAI's brand guidelines ask a
+plugin to say it is available in ChatGPT in words rather than with OpenAI's
+logos, and Anthropic's directory terms give no right to use Claude's logo
+(checked 2026-12-29).
+
+Everything else that used to be on the front page is on `/how`.
+
+## How it works
+
+`src/routes/how.tsx` (netby.ai/how), linked from the header and the
+footer: adding Netby to an agent (the plugin pages, the note for in-app
+browsers, the six steps by hand folded, the prompts to try), how a
+question travels, groups, asking before committing, files, the apps (one
+network across agents, and people with no agent), open source (the public
+code and what is deleted and when, from the privacy policy), who sees
+what. It uses the front page's old section styles (`.lp`). Every sentence
+there says something Netby does today, from `docs/netby.md`, the tools'
+descriptions or the privacy policy. The conversations and groups drawn on
+it are marked «Example». Change the page and the source together. Nothing
+that is not built yet goes on it. The site says «agent»; the pages behind
+sign-in still say «assistant».
 
 ## The demo
 
@@ -115,7 +134,7 @@ apps and keeps its own sizes.
 
 ## Phones, and checking a change
 
-One breakpoint, 767px; under 960px the front page's two columns stack.
+One breakpoint, 767px; under 960px /how's two columns stack.
 A change to a page is checked on screen before it is merged: run it
 locally (`npm run dev` with a scratch database) and take screenshots at
 390px and 1280px of each state the change touches (empty, filled, error,

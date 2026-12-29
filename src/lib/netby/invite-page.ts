@@ -129,7 +129,7 @@ export async function serveInvite(request: Request, rawCode: string, d: Deps): P
   const agent = choice(
     ICON.agent,
     'With your own AI agent',
-    `Give it this sentence. Netby has to be added to your agent first: <a href="/#connect">how to add it</a>.`,
+    `Give it this sentence. Netby has to be added to your agent first: <a href="/how#connect">how to add it</a>.`,
     `<p class="copy-text">Join the Netby group ${escapeHtml(link)}</p>`,
   )
   const ways = member

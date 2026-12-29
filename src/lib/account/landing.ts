@@ -10,3 +10,11 @@ export const landingGate = createServerFn().handler(async () => {
   const bot = await botUsername().catch(() => null)
   return { bot }
 })
+
+/* The Telegram bot's username for /how and the footer's Telegram link, or
+   null when the bot is off. */
+export const telegramBot = createServerFn().handler(async () => {
+  const { botUsername } = await import('#/lib/netby/telegram/api')
+  const bot = await botUsername().catch(() => null)
+  return { bot }
+})

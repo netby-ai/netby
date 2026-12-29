@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as DemoRouteImport } from './routes/demo'
 import { Route as DesignRouteImport } from './routes/design'
+import { Route as HowRouteImport } from './routes/how'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SupportRouteImport } from './routes/support'
@@ -55,6 +56,11 @@ const DemoRoute = DemoRouteImport.update({
 const DesignRoute = DesignRouteImport.update({
   id: '/design',
   path: '/design',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HowRoute = HowRouteImport.update({
+  id: '/how',
+  path: '/how',
   getParentRoute: () => rootRouteImport,
 } as any)
 const McpRoute = McpRouteImport.update({
@@ -178,6 +184,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/demo': typeof DemoRoute
   '/design': typeof DesignRoute
+  '/how': typeof HowRoute
   '/mcp': typeof McpRoute
   '/privacy': typeof PrivacyRoute
   '/support': typeof SupportRoute
@@ -207,6 +214,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/demo': typeof DemoRoute
   '/design': typeof DesignRoute
+  '/how': typeof HowRoute
   '/mcp': typeof McpRoute
   '/privacy': typeof PrivacyRoute
   '/support': typeof SupportRoute
@@ -237,6 +245,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/demo': typeof DemoRoute
   '/design': typeof DesignRoute
+  '/how': typeof HowRoute
   '/mcp': typeof McpRoute
   '/privacy': typeof PrivacyRoute
   '/support': typeof SupportRoute
@@ -268,6 +277,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/demo'
     | '/design'
+    | '/how'
     | '/mcp'
     | '/privacy'
     | '/support'
@@ -297,6 +307,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/demo'
     | '/design'
+    | '/how'
     | '/mcp'
     | '/privacy'
     | '/support'
@@ -326,6 +337,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/demo'
     | '/design'
+    | '/how'
     | '/mcp'
     | '/privacy'
     | '/support'
@@ -356,6 +368,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   DemoRoute: typeof DemoRoute
   DesignRoute: typeof DesignRoute
+  HowRoute: typeof HowRoute
   McpRoute: typeof McpRoute
   PrivacyRoute: typeof PrivacyRoute
   SupportRoute: typeof SupportRoute
@@ -409,6 +422,13 @@ declare module '@tanstack/react-router' {
       path: '/design'
       fullPath: '/design'
       preLoaderRoute: typeof DesignRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/how': {
+      id: '/how'
+      path: '/how'
+      fullPath: '/how'
+      preLoaderRoute: typeof HowRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mcp': {
@@ -580,6 +600,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   DemoRoute: DemoRoute,
   DesignRoute: DesignRoute,
+  HowRoute: HowRoute,
   McpRoute: McpRoute,
   PrivacyRoute: PrivacyRoute,
   SupportRoute: SupportRoute,

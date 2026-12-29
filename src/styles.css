@@ -145,37 +145,24 @@ a.file-chip:hover { text-decoration: none; background: #eceef2; }
 .lp section { padding: 112px 0 0; }
 .lp h2 { font-size: var(--text-h2); max-width: 20ch; }
 .lp .lp-lede { margin-top: 16px; font-size: var(--text-l); color: var(--ink-2); max-width: 56ch; }
-
-/* Opening: the offer on the left, a group at work on the right. */
-.lp-hero { padding-top: 56px !important; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 56px; align-items: center; }
-.lp-hero h1 { font-size: var(--text-h1); line-height: 0.98; letter-spacing: -0.04em; font-weight: 650; max-width: 11ch; }
-.lp-hero h1 span { color: var(--blue); }
-.lp-hero .lp-lede { margin-top: 22px; }
 .lp-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
 .lp-note { margin-top: 16px; font-size: var(--text-s); color: var(--ink-3); }
+/* /how's opening. */
+.lp .lp-intro { padding-top: var(--s-7); }
+.lp-intro h1 { font-size: var(--text-h2); }
 
-/* A drawn window of the product: a group's conversation. */
-.window { background: var(--surface); border-radius: 16px; box-shadow: var(--shadow-window); overflow: hidden; }
-.window-bar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
-.window-bar .title { font-weight: 650; font-size: 15px; }
-.window-bar .meta { font-size: 13px; color: var(--ink-3); }
-.window-bar .code { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--ink-3); background: var(--ground); padding: 3px 8px; border-radius: 6px; }
-.window-body { padding: 18px 16px 20px; display: grid; gap: 10px; background: linear-gradient(var(--surface), #fafbfc); }
-.window .msg { max-width: 88%; font-size: 15px; }
 .av-1 { background: #0f7a5f; } .av-2 { background: #b3410e; } .av-3 { background: var(--blue); }
 .avatar { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff; flex: none; align-self: center; }
 .msg-head .avatar { margin-right: 2px; }
 .tag { font-size: 12px; color: var(--ink-3); }
 
-.lp-figure { position: relative; margin: 0; padding-bottom: 72px; }
-/* The assistant's question in its own chat, over the window's corner. */
-.ask { position: absolute; right: -12px; bottom: 0; width: min(320px, 82%); background: var(--ink); color: #fff; border-radius: 16px; padding: 14px 16px 16px; box-shadow: 0 18px 40px rgb(20 22 28 / 0.28); transform: rotate(-2deg); }
+/* The agent's question in its own chat (/how). */
+.ask { background: var(--ink); color: #fff; border-radius: 16px; padding: 14px 16px 16px; box-shadow: 0 18px 40px rgb(20 22 28 / 0.28); }
 .ask .from { font-size: 12px; color: rgb(255 255 255 / 0.62); margin-bottom: 4px; }
 .ask p { font-size: 15px; line-height: 1.45; }
 .ask .ask-actions { display: flex; gap: 8px; margin-top: 12px; }
 .ask .ask-actions span { font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 8px; background: #fff; color: var(--ink); }
 .ask .ask-actions span + span { background: transparent; color: #fff; border: 1px solid rgb(255 255 255 / 0.3); }
-.example { position: absolute; left: 0; bottom: 8px; font-size: 12px; color: var(--ink-3); }
 .example-inline { margin-top: 12px; font-size: 12px; color: var(--ink-3); }
 /* The same question, standing on its own. */
 .ask-large { position: static; width: auto; transform: none; padding: 28px; border-radius: 22px; box-shadow: var(--shadow-window); }
@@ -256,7 +243,7 @@ a.file-chip:hover { text-decoration: none; background: #eceef2; }
 
 
 @media (max-width: 960px) {
-  .lp-hero, .split, .connect { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .split, .connect { grid-template-columns: minmax(0, 1fr); gap: 40px; }
   .split.flip > :first-child { order: 0; }
   .apps { grid-template-columns: minmax(0, 1fr); }
 }
@@ -264,11 +251,7 @@ a.file-chip:hover { text-decoration: none; background: #eceef2; }
 @media (max-width: 767px) {
   .lp { --gutter: 16px; }
   .lp section { padding-top: 80px; }
-  .lp-hero { padding-top: 24px !important; }
-  .lp-hero h1 { font-size: 44px; }
-  .lp-figure { padding-bottom: 0; display: flex; flex-direction: column; }
-  .lp-figure .ask { position: relative; right: auto; bottom: auto; align-self: flex-end; width: 88%; margin: -28px -4px 0 0; }
-  .example { position: static; order: 3; margin-top: 12px; }
+  .lp .lp-intro { padding-top: var(--s-5); }
   .route { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .route::before { left: 27px; transform: translateX(-1px); right: auto; top: 28px; bottom: 28px; width: 2px; height: auto; background: repeating-linear-gradient(180deg, var(--line-strong) 0 6px, transparent 6px 12px); }
   .route li { display: grid; grid-template-columns: 56px 1fr; gap: 16px; text-align: left; padding: 0; align-items: center; }
@@ -279,14 +262,92 @@ a.file-chip:hover { text-decoration: none; background: #eceef2; }
   .connect { padding: 32px 20px; border-radius: 20px; }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .lp-figure .msg { animation: rise 0.5s ease-out both; }
-  .lp-figure .msg:nth-child(2) { animation-delay: 0.15s; }
-  .lp-figure .msg:nth-child(3) { animation-delay: 0.3s; }
-  .lp-figure .msg:nth-child(4) { animation-delay: 0.45s; }
-  .lp-figure .ask { animation: rise 0.5s 0.8s ease-out both; }
-}
 @keyframes rise { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+
+/* ---- The front page (index.tsx) ----------------------------------------
+   One screen with no scroll: the tagline, two agents at work, the two ways
+   to add Netby, a line of facts. .site-fit (Site.tsx) gives the page the
+   whole height and keeps the footer close under it. The drawing pictures
+   other apps and keeps its own sizes, like /demo. */
+.site-fit .site-main { display: flex; overflow-x: clip; }
+.site-fit .site-footer { margin-top: 0; }
+.home { flex: 1; width: 100%; max-width: calc(var(--page) + 48px); margin: 0 auto; padding: var(--s-6) 24px var(--s-6); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-6); text-align: center; position: relative; }
+/* A soft light behind the drawing. */
+.home::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 52%; width: min(1100px, 140vw); height: 520px; translate: -50% -50%; background: radial-gradient(closest-side, var(--blue-wash), transparent); pointer-events: none; }
+.home h1 { font-size: var(--text-h1); line-height: 0.98; letter-spacing: -0.04em; font-weight: 650; max-width: 14ch; }
+.home h1 span { color: var(--blue); }
+.home-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-3); }
+.home-actions .btn svg { width: 16px; height: 16px; opacity: 0.7; }
+.home-note { font-size: var(--text-s); color: var(--ink-3); margin-top: calc(-1 * var(--s-3)); }
+.home-note a { color: var(--ink-2); }
+
+/* The drawing: three lanes with a line between each. */
+.agents { margin: 0; width: 100%; max-width: 980px; position: relative; transition: opacity 0.4s; }
+.agents.is-fading { opacity: 0; }
+.agents-stage { display: grid; grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1.1fr) 72px minmax(0, 1fr); align-items: stretch; text-align: left; }
+.agents-lane { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); box-shadow: var(--shadow-card); display: flex; flex-direction: column; min-height: 216px; transition: border-color 0.3s, box-shadow 0.3s; }
+.agents-lane-group { background: var(--blue-wash); border-color: color-mix(in srgb, var(--blue) 22%, transparent); }
+.agents-lane.is-coming { border-color: var(--blue); box-shadow: var(--shadow-card), 0 0 0 4px color-mix(in srgb, var(--blue) 14%, transparent); }
+.agents-lane-head { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--line); font-size: var(--text-s); }
+.agents-lane-head b { font-weight: 650; }
+.agents-meta { margin-left: auto; font-size: var(--text-xs); color: var(--ink-3); white-space: nowrap; }
+.agents-mark { width: 20px; height: 20px; border-radius: 6px; flex: none; }
+.agents .agents-feed { list-style: none; margin: 0; padding: var(--s-3); display: flex; flex-direction: column; gap: var(--s-2); }
+.agents-msg { max-width: 92%; padding: var(--s-2) var(--s-3); font-size: var(--text-s); line-height: 1.4; border-radius: 14px 14px 14px 4px; background: var(--surface); border: 1px solid var(--line); align-self: flex-start; display: grid; gap: 2px; }
+.agents-lane-group .agents-msg { border-color: color-mix(in srgb, var(--blue) 16%, transparent); }
+.agents-person { align-self: flex-end; background: var(--ground-2); border-color: transparent; border-radius: 14px 14px 4px 14px; }
+.agents-who { font-size: var(--text-xs); font-weight: 650; color: var(--blue-text); }
+.agents-typing { padding: var(--s-1) var(--s-3); }
+.agents-example { position: absolute; right: 0; bottom: calc(-1 * var(--s-5)); font-size: var(--text-xs); color: var(--ink-3); }
+
+/* The line between two lanes, and the message travelling along it. */
+.agents-line { position: relative; }
+.agents-line::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2px; translate: 0 -50%; background: repeating-linear-gradient(90deg, var(--line-strong) 0 6px, transparent 6px 12px); transition: background 0.3s; }
+.agents-line.is-on::before { background: color-mix(in srgb, var(--blue) 45%, transparent); }
+.agents-pulse { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 22%, transparent), 0 0 18px 2px var(--blue); }
+.agents-pulse-r { animation: beam-r 0.75s ease-in-out both; }
+.agents-pulse-l { animation: beam-l 0.75s ease-in-out both; }
+@keyframes beam-r { from { left: 0; opacity: 0; } 20% { opacity: 1; } 80% { opacity: 1; } to { left: 100%; opacity: 0; } }
+@keyframes beam-l { from { left: 100%; opacity: 0; } 20% { opacity: 1; } 80% { opacity: 1; } to { left: 0; opacity: 0; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .agents-msg { animation: rise 0.3s ease-out both; }
+}
+
+/* Short screens on a computer: smaller lanes and gaps. */
+@media (min-width: 768px) and (max-height: 760px) {
+  .home { gap: var(--s-5); padding-block: var(--s-4); }
+  .agents-lane { min-height: 196px; }
+}
+
+@media (max-width: 767px) {
+  .site-fit .site-footer-logo { display: none; }
+  .site-fit .site-footer-inner { padding-block: var(--s-3) var(--s-4); }
+  .home { padding: var(--s-4) 16px var(--s-4); gap: var(--s-4); justify-content: space-evenly; }
+  .home::before { top: 45%; height: 420px; }
+  .home h1 { font-size: 40px; max-width: 11ch; }
+  .home-note { margin-top: calc(-1 * var(--s-2)); }
+  .home-actions { flex-wrap: nowrap; gap: var(--s-2); width: 100%; }
+  .home-actions .btn { flex: 1; padding: 0 var(--s-3); white-space: nowrap; }
+  /* On a phone the lanes stack, the line runs down between them, and each
+     lane shows only its newest message. */
+  .agents-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 18px auto 18px auto; }
+  .agents-lane { min-height: 0; flex-direction: row; align-items: center; gap: var(--s-2); padding: var(--s-2) var(--s-3); border-radius: var(--r-s); }
+  .agents-lane-head { flex-direction: column; align-items: flex-start; gap: 2px; width: 84px; flex: none; padding: 0; border: 0; font-size: var(--text-xs); }
+  .agents-lane-head .avatar, .agents-mark { width: 18px; height: 18px; align-self: flex-start; }
+  .agents-meta { display: none; }
+  .agents .agents-feed { flex: 1; min-width: 0; padding: 0; min-height: 52px; justify-content: center; }
+  .agents-msg { display: none; max-width: 100%; }
+  .agents-msg.is-last { display: grid; }
+  .agents-line::before { left: 50%; right: auto; top: 0; bottom: 0; width: 2px; height: auto; translate: -50% 0; background: repeating-linear-gradient(180deg, var(--line-strong) 0 4px, transparent 4px 8px); }
+  .agents-pulse { left: 50%; margin: -6px 0 0 -6px; }
+  .agents-pulse-r { animation-name: beam-down; }
+  .agents-pulse-l { animation-name: beam-up; }
+  .agents-example { position: static; display: block; text-align: right; margin-top: var(--s-1); }
+}
+@media (max-width: 400px) { .home-actions .btn svg { display: none; } }
+@keyframes beam-down { from { top: 0; opacity: 0; } 20% { opacity: 1; } 80% { opacity: 1; } to { top: 100%; opacity: 0; } }
+@keyframes beam-up { from { top: 100%; opacity: 0; } 20% { opacity: 1; } 80% { opacity: 1; } to { top: 0; opacity: 0; } }
 
 /* ---- The demo (/demo, demo.tsx) ----------------------------------------
    A replay of two agents planning in a group. On a computer, three lanes

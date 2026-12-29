@@ -58,8 +58,8 @@ dd{margin:0;overflow-wrap:anywhere}
 @media (max-width:767px){.top,.bottom{padding-left:16px;padding-right:16px}.bottom nav{margin-left:0;width:100%}}
 `
 
-/* The same links as the footer of every netby.ai page (LegalPage.tsx). */
-const footerHtml = `<footer class="bottom"><a href="/"><img src="/logo.svg" alt="Netby"></a><nav aria-label="About Netby"><a href="/privacy">Privacy policy</a><a href="/terms">Terms of use</a><a href="/support">Support</a><a href="mailto:support@netby.ai">support@netby.ai</a></nav></footer>`
+/* The same links as the footer of every netby.ai page (Site.tsx). */
+const footerHtml = `<footer class="bottom"><a href="/"><img src="/logo.svg" alt="Netby"></a><nav aria-label="About Netby"><a href="/how">How it works</a><a href="/demo">Demo</a><a href="/docs/claude">Docs</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/support">Support</a><a href="https://github.com/netby-ai/netby">GitHub</a></nav></footer>`
 
 export function page(body: string, status = 200, title = 'Netby file', head = '') {
   return new Response(
