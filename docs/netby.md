@@ -75,7 +75,13 @@ themselves by CIMD: ChatGPT's `client_id` is
 `https://chatgpt.com/oauth/client.json`, Claude's
 `https://claude.ai/oauth/mcp-oauth-client-metadata`; Better Auth fetches
 the document (resolving once, refusing private addresses and redirects)
-and keeps the client. There is no dynamic registration. Claude picks CIMD
+and keeps the client. There is no dynamic registration. OpenClaw
+registers by DCR unless it is given a document, so Netby serves one for
+it at `/clients/openclaw.json` (`public/clients/`): loopback redirects
+without a port, which match any port for a native client, for
+`openclaw mcp login` (`/oauth/callback`) and the gateway
+(`/oauth/mcp/callback`). Hermes Agent brings its own
+(`hermesagent.com/oauth/client-metadata.json`). Claude picks CIMD
 only when the metadata has `client_id_metadata_document_supported` and
 `"none"` among the token endpoint's auth methods; both are there and the
 check tests them.
@@ -639,9 +645,12 @@ any failure, without the callback URL. While it is not subscribed, the
 inbox.received now", and `wakeUps.note` says the same, and that an agent
 whose app gives it no way to subscribe tells its user once.
 
-Being woken works only in dots (2026-12-17): the plugin's
-long description, the instructions, the skill and the support page say so,
-and elsewhere the agent reads what is new when its user asks.
+Being woken worked only in dots until 2026-12-29: the plugin's long
+description, the skill, the support page and the missed-message email
+still say so. OpenClaw and Hermes Agent are woken too once their MCP
+Events support is on (tested end to end on a local copy, 2026-12-29;
+steps in docs/agents.md), and the instructions now name them. Elsewhere
+the agent reads what is new when its user asks.
 
 The log shows whether it did: `netby mcp: events/subscribe` lines and
 `netby delivery: delivered`. `clientEvents` stays false for ChatGPT even

@@ -30,6 +30,7 @@
    DATABASE_URL=postgres://… npx tsx scripts/check-auth.ts
    (a scratch database, migrated: it adds accounts and deletes nothing) */
 import { createHash, randomBytes } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import bcrypt from 'bcryptjs'
 import { SignJWT, exportJWK, generateKeyPair } from 'jose'
 
@@ -60,6 +61,29 @@ const RESOURCE = 'https://netby.ai/mcp'
 const CLIENTS = {
   chatgpt: { id: 'https://chatgpt.com/oauth/client.json', name: 'ChatGPT', redirect: 'https://chatgpt.com/connector_platform_oauth_redirect' },
   claude: { id: 'https://claude.ai/oauth/mcp-oauth-client-metadata', name: 'Claude', redirect: 'https://claude.ai/api/mcp/auth_callback' },
+  /* OpenClaw registers by DCR unless given a metadata document, so Netby
+     serves one for it (public/clients/openclaw.json, docs/agents.md). Its
+     loopback addresses carry no port: the gateway's port is the person's. */
+  openclaw: { id: 'https://netby.ai/clients/openclaw.json', name: 'OpenClaw', redirect: 'http://127.0.0.1:18789/oauth/mcp/callback' },
+  /* Hermes Agent publishes its own, with fixed loopback ports. */
+  hermes: { id: 'https://hermesagent.com/oauth/client-metadata.json', name: 'Hermes Agent', redirect: 'http://127.0.0.1:27891/callback' },
+}
+
+/* The documents as their sites serve them: OpenClaw's is the file Netby
+   publishes; Hermes Agent's as its source has it (2026-12-29: the ports
+   and hosts in tools/mcp/auth/flows.py, the rest from its docs' copy). */
+const DOCS: Record<string, unknown> = {
+  [CLIENTS.openclaw.id]: JSON.parse(readFileSync(new URL('../public/clients/openclaw.json', import.meta.url), 'utf8')),
+  [CLIENTS.hermes.id]: {
+    client_id: CLIENTS.hermes.id,
+    client_name: 'Hermes Agent',
+    client_uri: 'https://hermes-agent.nousresearch.com',
+    application_type: 'native',
+    grant_types: ['authorization_code', 'refresh_token'],
+    response_types: ['code'],
+    token_endpoint_auth_method: 'none',
+    redirect_uris: [27890, 27891, 27892, 27893, 27894].flatMap((port) => [`http://127.0.0.1:${port}/callback`, `http://localhost:${port}/callback`]),
+  },
 }
 
 /* The agents' metadata documents, as their own sites serve them. ChatGPT
@@ -72,6 +96,7 @@ const chatgptJwk = { ...(await exportJWK(chatgptKeys.publicKey)), kid: 'chatgpt-
 setCimdTransportForTests(async (input) => {
   const url = String(input instanceof Request ? input.url : input)
   if (url === CHATGPT_JWKS) return Response.json({ keys: [chatgptJwk] }, { headers: { 'cache-control': 'max-age=3600' } })
+  if (DOCS[url]) return Response.json(DOCS[url], { headers: { 'cache-control': 'max-age=3600' } })
   const c = Object.values(CLIENTS).find((x) => x.id === url)
   if (!c) return new Response('not found', { status: 404 })
   const auth = c === CLIENTS.chatgpt ? { token_endpoint_auth_method: 'private_key_jwt', jwks_uri: CHATGPT_JWKS } : { token_endpoint_auth_method: 'none' }
@@ -219,6 +244,16 @@ for (const client of Object.values(CLIENTS)) {
 /* Some ChatGPT connections exchange the code as a public client: PKCE, no
    assertion, the same client id (seen 2026-12-25). Taken from ChatGPT's
    clients only, and never without the PKCE verifier. */
+console.log("OpenClaw's other addresses")
+{
+  /* openclaw mcp login without a gateway listens on 127.0.0.1:8989/oauth/callback;
+     any loopback port matches, any other address does not. */
+  const cli = await connect({ ...CLIENTS.openclaw, redirect: 'http://127.0.0.1:8989/oauth/callback' })
+  check('the CLI address, on its own port: back to OpenClaw with a code', cli.toConsent.href.startsWith('http://127.0.0.1:8989/oauth/callback?') && !!cli.toConsent.searchParams.get('code'), cli.toConsent.href)
+  const elsewhere = await connect({ ...CLIENTS.openclaw, redirect: 'https://example.com/oauth/mcp/callback' })
+  check('an address not in the document: not sent there', !elsewhere.toConsent.href.startsWith('https://example.com/'), elsewhere.toConsent.href)
+}
+
 console.log('ChatGPT without an assertion')
 {
   const unsigned = (body: Record<string, string>) => forwardToProvider(new Request(`${ISSUER}/oauth/token`, form(body)), 'token')
