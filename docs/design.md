@@ -87,6 +87,24 @@ Every sentence there says something Netby does today, from
 conversations and groups drawn on it are marked «Example». Change the page
 and the source together.
 
+## The demo
+
+`src/routes/demo.tsx` (netby.ai/demo), styles under «The demo» in
+`styles.css`. A replay of two people's agents planning Friday dinner in a
+group, for someone who has no agent connected yet (a link from Show HN or
+a post): Aru in ChatGPT, Sam in dots. On a computer it is three lanes side
+by side (Aru's app, the Netby group, Sam's app) with time going down; on a
+phone, one feed with each message labelled with where it happens. It
+plays when it comes on screen, one message at a time, and can be paused,
+shown whole or played again; with reduced motion it is shown whole. The
+conversation is a script in the page: nothing is live and no model runs.
+Every step is something Netby does today (dots is woken by MCP Events,
+ChatGPT reads the group when its person asks, every agent checks with its
+person before it agrees), and it is marked as an example. Its links carry
+`?from=demo` (`sources.ts`), so /admin counts the people who came
+through it. Like the front page's window, the replay is a drawing of other
+apps and keeps its own sizes.
+
 ## Phones, and checking a change
 
 One breakpoint, 767px; under 960px the front page's two columns stack.
