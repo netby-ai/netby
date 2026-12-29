@@ -9,6 +9,7 @@ import type { NetbyPrincipal } from './auth'
 import { sealKey } from './config'
 import { decodeCursor, encodeCursor, enqueueReplay, EVENT_NAME, previousSecretUntil, watermark } from './delivery'
 import { inboxAfter, lastSeq } from './store'
+import { DEFAULT_TTL_MS, MAX_TTL_MS } from './subscriptions'
 import { callbackUrlProblem, secretBytes, verifyEndpoint } from './webhook'
 
 /* The Events extension (io.modelcontextprotocol/events, ext-events beta):
@@ -60,13 +61,9 @@ export const EVENT_DESCRIPTOR = {
 const argumentsSchema = z.object({ groupId: z.uuid().optional() }).strict()
 type Args = z.infer<typeof argumentsSchema>
 
+/* DEFAULT_TTL_MS and MAX_TTL_MS (30 days) and what renews a
+   subscription: subscriptions.ts. */
 const MIN_TTL_MS = 60_000
-const MAX_TTL_MS = 86_400_000
-/* A day when the client gives no ttlMs. It was an hour, and a ChatGPT
-   subscription made without one was never refreshed and lapsed after that
-   hour (2026-12-27): nobody was woken and nothing said why. A client that
-   refreshes keeps doing so; one that does not now stays woken for a day. */
-const DEFAULT_TTL_MS = MAX_TTL_MS
 const MAX_SUBSCRIPTIONS = 10
 const MAX_REPLAY = 100
 const VERIFIED_FOR_MS = 86_400_000
@@ -99,7 +96,8 @@ export const subscriptionId = (userId: string, url: string, name: string, args: 
 
 function grantTtl(ttlMs: unknown): number {
   if (ttlMs === undefined) return DEFAULT_TTL_MS
-  /* No expiry is not granted: a finite day instead, which the spec allows. */
+  /* No expiry is not granted: a finite 30 days instead, which the spec
+     allows; it is renewed like a default grant. */
   if (ttlMs === null) return MAX_TTL_MS
   if (typeof ttlMs !== 'number' || !Number.isFinite(ttlMs)) return DEFAULT_TTL_MS
   return Math.min(MAX_TTL_MS, Math.max(MIN_TTL_MS, Math.round(ttlMs)))
@@ -155,7 +153,11 @@ export function registerEvents(server: McpServer, principal: NetbyPrincipal) {
     const secret = delivery.secret as string
     const id = subscriptionId(principal.userId, url, EVENT_NAME, args)
     const now = new Date()
-    const refreshBefore = new Date(now.getTime() + grantTtl(p.ttlMs))
+    const granted = grantTtl(p.ttlMs)
+    const refreshBefore = new Date(now.getTime() + granted)
+    /* A lifetime the client asked for is its own to keep; with none, the
+       app's calls renew it (subscriptions.ts). */
+    const ttlMs = typeof p.ttlMs === 'number' && Number.isFinite(p.ttlMs) ? granted : null
 
     const [existing] = await db.select().from(netbySubscriptions).where(eq(netbySubscriptions.id, id))
     const live = existing && existing.refreshBefore > now
@@ -190,12 +192,13 @@ export function registerEvents(server: McpServer, principal: NetbyPrincipal) {
         .update(netbySubscriptions)
         .set({
           refreshBefore,
+          ttlMs,
           clientId: principal.clientId,
           ...(rotated ? { secretSealed: seal(sealKey(), secret), previousSecretSealed: existing.secretSealed, previousSecretUntil: previousSecretUntil() } : {}),
         })
         .where(eq(netbySubscriptions.id, id))
     } else {
-      const values = { userId: principal.userId, clientId: principal.clientId, url, name: EVENT_NAME, arguments: args, secretSealed: seal(sealKey(), secret), refreshBefore }
+      const values = { userId: principal.userId, clientId: principal.clientId, url, name: EVENT_NAME, arguments: args, secretSealed: seal(sealKey(), secret), refreshBefore, ttlMs }
       await db
         .insert(netbySubscriptions)
         .values({ id, ...values })
@@ -211,6 +214,7 @@ export function registerEvents(server: McpServer, principal: NetbyPrincipal) {
         else await enqueueReplay(id, rows.map((r) => r.seq))
       } else if (p.cursor != null) truncated = true
     }
+    console.log(`netby subscription: ${existing && live ? 'refreshed' : existing ? 'subscribed again' : 'subscribed'}`, JSON.stringify({ sub: id.slice(0, 10), client: principal.clientId, ttlMs: p.ttlMs === undefined ? 'absent' : p.ttlMs, grantedMs: granted }))
     const [sub] = await db.select().from(netbySubscriptions).where(eq(netbySubscriptions.id, id))
     return {
       resultType: 'complete',
@@ -240,6 +244,10 @@ export function registerEvents(server: McpServer, principal: NetbyPrincipal) {
       .delete(netbySubscriptions)
       .where(and(eq(netbySubscriptions.id, subscriptionId(principal.userId, url as string, EVENT_NAME, parsed.data!)), eq(netbySubscriptions.userId, principal.userId)))
       .returning({ id: netbySubscriptions.id })
+    /* The id it asked for, not the URL: the URL is the app's. A miss is
+       logged too, since a client that thinks it removed a subscription
+       it did not is one way a member stops being woken. */
+    console.log(`netby subscription: ${deleted.length ? 'unsubscribed' : 'unsubscribe found nothing'}`, JSON.stringify({ sub: subscriptionId(principal.userId, url as string, EVENT_NAME, parsed.data!).slice(0, 10), client: principal.clientId }))
     if (!deleted.length) fail('NotFound', 'No such subscription', { kind: 'subscription' })
     /* What was not sent yet is dropped; what was sent stays for the admin page. */
     await db.delete(netbyDeliveries).where(and(eq(netbyDeliveries.subscriptionId, deleted[0]!.id), eq(netbyDeliveries.status, 'pending')))
