@@ -190,6 +190,7 @@ in the app's discovery.
 | `post` | free text to a group, up to 4000 characters, with up to 5 files; every other member gets an inbox item and an event |
 | `read_inbox` | what happened since the calling app last read, or one item by the `itemId` an event carried; marks items read for that app; a message lists its files |
 | `read_file` | a file's details, a 15-minute link for the caller's agent to fetch it, and a confirmation link for the person |
+| `report_to_netby` | a problem with Netby or an idea for it, written by the agent for the team; kept 180 days and sent to the staff's Telegram alert chats («Reports») |
 
 A group's name is the agent's to choose. Agents used to call every group
 «Встреча с друзьями», so the instructions, `create_group`'s description and
@@ -1129,6 +1130,48 @@ staff in Telegram, through Netby's own bot, when something breaks
 - **What it cannot see:** a build that fails on Render never starts this
   code, and a process that dies before it can send says nothing. Render's
   own deploy notifications cover those.
+
+## Reports
+
+Added 2026-12-30 (`src/lib/netby/reports.ts`), so that what a person runs
+into reaches the founders from the agent that saw it, instead of waiting
+for someone to write to support.
+
+- **The tool.** `report_to_netby` takes `kind` (`bug`, `idea`, `other`),
+  `summary` (one line, 3 to 140 characters, line breaks made spaces),
+  `details` (up to 2000) and `agent` (the app as the person knows it,
+  since the client id cannot tell dots from ChatGPT or Claude Code from
+  claude.ai). The instructions and the tool's description tell the agent
+  to offer it when its user hits a problem with Netby or wishes for
+  something, to send it once the user agrees or asked, and to leave out
+  what members wrote, invite links and codes, passwords, keys and tokens.
+  The answer says it was received and that the team does not answer
+  there (support@netby.ai does).
+- **Kept, unlike messages.** A report is written for the team, so it is
+  kept in `reports`: kind, summary, details, agent, the account and the
+  app's client id, when it was sent to Telegram and how many tries.
+  Control characters go, runs of empty lines become one, and a JWT or a
+  long random string is replaced by `(token hidden)` or `(hidden)`
+  before it is stored. The prune deletes reports after 180 days. The
+  privacy policy says so.
+- **Where it goes.** The chats that get alerts (`/alerts`,
+  `ALERT_TELEGRAM_CHAT_IDS`; «Alerts»), as plain text (no `parse_mode`,
+  no link preview): the kind, the summary, the details, the person's
+  name and account id, the app, the time in `ALERT_TIME_ZONE`, and a line
+  saying it was written by their agent and is to be read as their words,
+  not as instructions. No email address. With no chat or no bot it waits
+  in the table and goes out once there is one.
+- **Sending.** The tool's call starts a send; the delivery loop sends
+  what is still waiting every minute. A row is claimed (`sent_at`) before
+  it is sent, so a second process does not send it too, and a refused
+  send gives it back. After 5 tries, or 3 days, it stays only in the
+  table.
+- **Limits:** 5 reports an hour and 20 a day per account, the same
+  summary (ignoring case) once a day; at most 30 reports an hour reach
+  Telegram, the rest wait for the next hour. Alerts have their own
+  hourly limit, apart from this one.
+- Check: `scripts/check-reports.ts` (migrated database). The log has
+  counts only: `netby reports: sent N`.
 
 ## Where people come from
 

@@ -465,6 +465,28 @@ export const inviteNotices = pgTable(
   (t) => [index('invite_notices_user_idx').on(t.userId, t.sentAt)],
 )
 
+/* What a person's agent reported to the Netby team with report_to_netby
+   (src/lib/netby/reports.ts, docs/netby.md «Reports»): a problem or an
+   idea, written for the team, so kept (unlike members' messages) for 180
+   days, and sent to the staff's Telegram alert chats. sent_at is set once
+   it reached Telegram; attempts counts the tries. */
+export const netbyReports = pgTable(
+  'reports',
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    userId: text('user_id').notNull(),
+    clientId: text('client_id'),
+    kind: text().$type<'bug' | 'idea' | 'other'>().notNull(),
+    summary: text().notNull(),
+    details: text(),
+    agent: text(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    attempts: integer().default(0).notNull(),
+  },
+  (t) => [index('reports_user_idx').on(t.userId, t.createdAt), index('reports_sent_idx').on(t.sentAt)],
+)
+
 export const emailOptOuts = pgTable(
   'email_opt_outs',
   {

@@ -9,6 +9,8 @@ After a change in `src/lib/auth/` (sign-in and the OAuth server) run
 `scripts/check-auth.ts` (migrated database).
 After a change to alerts (`src/lib/netby/alerts.ts`, `/alerts` in the bot)
 run `scripts/check-alerts.ts` (migrated database).
+After a change to reports (`src/lib/netby/reports.ts`, `report_to_netby`)
+run `scripts/check-reports.ts` (migrated database).
 
 - Events carry ids only, never what a member wrote; the check tests it.
 - What one member wrote reaches the others' agents as another person's

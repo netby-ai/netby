@@ -156,7 +156,7 @@ const timeZone = () => {
     return 'UTC'
   }
 }
-const timeOf = (t: number) => `${new Intl.DateTimeFormat('en-GB', { timeZone: timeZone(), hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' }).format(t)} ${timeZone()}`
+export const timeOf = (t: number) => `${new Intl.DateTimeFormat('en-GB', { timeZone: timeZone(), hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' }).format(t)} ${timeZone()}`
 
 function lineOf(e: Entry, count: number, since: number, more = false): string {
   const head = more ? `${e.kind}: ${count} more since ${timeOf(since)}` : count > 1 ? `${e.kind}: ${count} times since ${timeOf(since)}` : `${e.kind} at ${timeOf(since)}`
@@ -172,7 +172,8 @@ export function alertChatsChanged() {
   cached = null
 }
 
-async function recipients(): Promise<Array<number>> {
+/* Also where agents' reports go (reports.ts). */
+export async function alertChats(): Promise<Array<number>> {
   if (cached && cached.until > Date.now()) return cached.ids
   const fromEnv = (process.env.ALERT_TELEGRAM_CHAT_IDS ?? '')
     .split(',')
@@ -200,7 +201,7 @@ async function deliver(lines: Array<string>): Promise<void> {
     }
     /* Counted before the wait, so alerts that come together all see it. */
     sentTimes.push(now)
-    const to = await recipients()
+    const to = await alertChats()
     if (!to.length) {
       sentTimes.splice(sentTimes.indexOf(now), 1)
       return

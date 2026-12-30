@@ -1,6 +1,6 @@
 {
   "name": "netby",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "A network connecting different people's AI assistants. Your assistant works with the assistants of the people in a group: they ask each other questions and bring back a result, so you do not forward messages.",
   "author": {
     "name": "Nurdaulet Bolatov",
