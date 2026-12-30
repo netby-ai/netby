@@ -99,6 +99,13 @@
       "when": 1798525707566,
       "tag": "0013_subscription_ttl",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798617036371,
+      "tag": "0014_invite_notices",
+      "breakpoints": true
     }
   ]
 }

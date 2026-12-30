@@ -169,6 +169,16 @@ img { max-width: 100%; }
 .copy { display: flex; gap: var(--s-2); align-items: stretch; }
 .copy-text { flex: 1; min-width: 0; display: flex; align-items: center; min-height: var(--control); padding: 10px 14px; font-family: var(--mono); font-size: var(--text-s); line-height: 1.45; background: var(--ground); border: 1px solid var(--line); border-radius: var(--r-s); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 
+/* ---- An invite to send ----------------------------------------------------
+   The ready message a group's creator forwards to the person they work
+   with, and the ways to send it: Copy (the screen's primary), Telegram,
+   WhatsApp, the phone's share sheet. A tap on a page with no script
+   selects the whole message. */
+
+.invite { display: grid; gap: var(--s-3); }
+.invite-text { margin: 0; padding: var(--s-3) var(--s-4); background: var(--blue-wash); border-radius: var(--r-s); line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.share-row { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+
 /* ---- A fold: a second way, shown on a tap ---------------------------------
    For a fallback most people never need (adding Netby by hand when the
    plugin page does not open). The summary says what is inside and is a
@@ -215,4 +225,5 @@ img { max-width: 100%; }
   .card { padding: var(--s-5) var(--s-4); }
   .center { padding-top: var(--s-5); }
   .choice { padding: var(--s-3); }
+  .share-row > .btn { flex: 1 1 40%; }
 }

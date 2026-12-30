@@ -1,6 +1,6 @@
 import { and, eq, gte, inArray, lt, sql } from 'drizzle-orm'
 import { db } from '#/db'
-import { authUsers, netbyGroups, netbyInbox, netbyInboxReads, netbyPosts } from '#/db/schema'
+import { authUsers, netbyGroups, netbyInbox, netbyInboxReads, netbyMembers, netbyPosts } from '#/db/schema'
 import { sendMail } from '#/lib/auth/mail'
 import { SITE } from '#/lib/site'
 import { forgetDelivered, KEEP_DAYS } from './content'
@@ -59,6 +59,13 @@ export async function postFromBrowser(userId: string, groupId: string, text: str
 export async function myInviteLink(userId: string, groupId: string): Promise<string | null> {
   const [g] = await db.select({ code: netbyGroups.inviteCode, personal: netbyGroups.personalOf }).from(netbyGroups).where(eq(netbyGroups.id, groupId))
   return g && !g.personal ? inviteLink(g.code, groupId, userId) : null
+}
+
+/* How many people are in a group: 1 while nobody else has joined, when
+   its page shows the ready invite first. */
+export async function memberCount(groupId: string): Promise<number> {
+  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(netbyMembers).where(eq(netbyMembers.groupId, groupId))
+  return r?.n ?? 0
 }
 
 /* The name the others see for someone who joins in the browser: their

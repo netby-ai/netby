@@ -314,6 +314,12 @@ check('a title of 61 characters is refused', !(await tool('alice', 'create_group
 check('a Cyrillic name is taken', (await tool('alice', 'create_group', { title: 'Ужин в пятницу', displayName: 'Алия' })).ok)
 const groupId = created.data.groupId as string
 const code = created.data.inviteCode as string
+check('create_group gives a ready invite message with the link, for alice to send', typeof created.data?.inviteMessage === 'string' && created.data.inviteMessage.includes(created.data.inviteLink) && created.data.inviteMessage.includes('Friday dinner') && /Never send it yourself/.test(created.data?.next ?? ''), created.data)
+{
+  const solo = await tool('alice', 'list_groups', {})
+  const g = solo.data?.groups?.find((x: { groupId: string }) => x.groupId === groupId)
+  check('list_groups marks a group nobody has joined, with its invite message, and says to offer it', g?.waitingForOthers === true && g?.inviteMessage?.includes(g?.inviteLink) && /waitingForOthers/.test(solo.data?.next ?? ''), solo.data)
+}
 
 /* Bob subscribes before anything happens, by webhook. */
 console.log('subscribe')
@@ -323,6 +329,11 @@ secrets.add(bobSecret)
 const unknownArg = await rpc('bob', 'events/subscribe', { name: 'inbox.received', arguments: { topic: 'x' }, delivery: { mode: 'webhook', url: bobHook, secret: bobSecret } })
 check('an argument the event does not take: InvalidParams', unknownArg.error?.code === -32602, unknownArg)
 check('bob joins with the code, lower case', (await tool('bob', 'join_group', { inviteCode: code.toLowerCase(), displayName: 'Bob' })).ok)
+{
+  const joined = await tool('alice', 'list_groups', {})
+  const g = joined.data?.groups?.find((x: { groupId: string }) => x.groupId === groupId)
+  check('once bob is in, the group is no longer marked waiting', g && !('waitingForOthers' in g) && !('inviteMessage' in g), g)
+}
 const badSecret = await rpc('bob', 'events/subscribe', { name: 'inbox.received', arguments: {}, delivery: { url: bobHook, secret: 'not-a-secret' } })
 check('a secret that is not whsec_: InvalidParams', badSecret.error?.code === -32602, badSecret)
 const badName = await rpc('bob', 'events/subscribe', { name: 'nope', arguments: {}, delivery: { url: bobHook, secret: bobSecret } })

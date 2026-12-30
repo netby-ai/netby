@@ -7,7 +7,7 @@ import { appName } from './apps'
 import { contentOf, forgetDelivered, GONE_NOTE, sealContent, sealName, textSize } from './content'
 import { enqueueForInbox } from './delivery'
 import { attachment, chatgptFile, fileLinks, fileForMember, filesOf, filesOfPosts, isFileError, MAX_FILES_PER_POST, prepareFiles, storeFiles, type ReadyFile } from './files'
-import { inviteLink, inviterOf, parseInvite } from './invite'
+import { inviteLink, inviteMessage, inviterOf, parseInvite } from './invite'
 import { isTelegramOnly, TELEGRAM_CLIENT } from './telegram/config'
 
 /* Groups, what is said in them, and each member's inbox. Every write that
@@ -653,16 +653,25 @@ export async function listGroups(userId: string, clientId: string) {
   /* My agents first, with no invite code: nobody else can join it. */
   return [
     ...virtual,
-    ...groups.map((g) => ({
-      groupId: g.groupId,
-      title: g.title,
-      inviteCode: g.personal ? null : g.inviteCode,
-      ...(g.personal ? {} : { inviteLink: inviteLink(g.inviteCode, g.groupId, userId) }),
-      canDelete: !g.personal && g.createdBy === userId,
-      ...(g.personal ? { myAgents: true as const } : {}),
-      members: members.filter((m) => m.groupId === g.groupId).map((m) => ({ name: m.displayName, you: m.userId === userId })),
-      unread: unreadOf.get(g.groupId) ?? 0,
-    })),
+    ...groups.map((g) => {
+      const its = members.filter((m) => m.groupId === g.groupId)
+      const link = g.personal ? null : inviteLink(g.inviteCode, g.groupId, userId)
+      /* A shared group nobody else has joined yet: it does nothing until
+         someone does, so it carries a ready invite to forward
+         (docs/netby.md, «Inviting the first teammate»). */
+      const waiting = !!link && its.length === 1
+      return {
+        groupId: g.groupId,
+        title: g.title,
+        inviteCode: g.personal ? null : g.inviteCode,
+        ...(link ? { inviteLink: link } : {}),
+        ...(waiting ? { waitingForOthers: true as const, inviteMessage: inviteMessage(g.title, link) } : {}),
+        canDelete: !g.personal && g.createdBy === userId,
+        ...(g.personal ? { myAgents: true as const } : {}),
+        members: its.map((m) => ({ name: m.displayName, you: m.userId === userId })),
+        unread: unreadOf.get(g.groupId) ?? 0,
+      }
+    }),
   ].sort((a, b) => Number(!!b.myAgents) - Number(!!a.myAgents))
 }
 

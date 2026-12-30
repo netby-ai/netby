@@ -6,6 +6,7 @@ import { noticeBrowserOnly } from './browser'
 import { sealKey } from './config'
 import { sweepContent } from './content'
 import { noticeMissed } from './missed'
+import { noticeLonelyGroups } from './teammate'
 import { noticeWelcome } from './welcome'
 import { safeError } from './log'
 import { alert } from './alerts'
@@ -246,7 +247,8 @@ export const previousSecretUntil = () => new Date(Date.now() + PREVIOUS_SECRET_G
 /* The retry loop: send what is due, every minute delete what members
    wrote that has been delivered or kept 30 days (content.ts) and email
    whoever a message reached none of the apps of (missed.ts) and whoever
-   is in no group with anyone a while after signing up (welcome.ts), and once in
+   is in no group with anyone a while after signing up (welcome.ts) or
+   still alone in a group they started a day ago (teammate.ts), and once in
    a while forget what is long done. */
 export async function runDeliveries(opts: { stop: () => boolean; log?: (m: string) => void }) {
   const log = opts.log ?? ((m: string) => console.log(m))
@@ -263,6 +265,7 @@ export async function runDeliveries(opts: { stop: () => boolean; log?: (m: strin
         await sweepContent(log)
         await noticeMissed().catch((e) => log(`netby missed notice failed: ${safeError(e)}`))
         await noticeWelcome().catch((e) => log(`netby welcome notice failed: ${safeError(e)}`))
+        await noticeLonelyGroups().catch((e) => log(`netby invite notice failed: ${safeError(e)}`))
       }
       if (Date.now() - pruned > 600_000) {
         pruned = Date.now()
