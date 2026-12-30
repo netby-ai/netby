@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import type { GroupItem, MyGroup, MyTelegram } from '#/lib/account/groups'
+import { inviteMessage, shareLinks } from '#/lib/invite-text'
 import { SITE } from '#/lib/site'
 
 /* The signed-in pages (/groups, /groups/<id>): the list of the person's
@@ -14,7 +15,7 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'nume
 const size = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)
 
 /* A Copy button for one piece of text. */
-export function CopyButton({ text }: { text: string }) {
+export function CopyButton({ text, label = 'Copy', className = 'btn' }: { text: string; label?: string; className?: string }) {
   const [copied, setCopied] = useState(false)
   const copy = () => {
     navigator.clipboard.writeText(text).then(() => {
@@ -23,27 +24,60 @@ export function CopyButton({ text }: { text: string }) {
     })
   }
   return (
-    <button type="button" className="btn" onClick={copy}>
-      {copied ? 'Copied' : 'Copy'}
+    <button type="button" className={className} onClick={copy}>
+      {copied ? 'Copied' : label}
     </button>
   )
 }
 
 /* The phone's own share sheet (WhatsApp, Messages...), where the browser
    has one; nothing elsewhere, where Copy does the job. */
-export function ShareButton({ url, title }: { url: string; title: string }) {
+export function ShareButton({ url, title, text, label = 'Share' }: { url: string; title: string; text?: string; label?: string }) {
   const [can, setCan] = useState(false)
   useEffect(() => setCan(typeof navigator !== 'undefined' && typeof navigator.share === 'function'), [])
   if (!can) return null
   const share = () => {
-    navigator.share({ title, text: `Join my group ${title} on Netby`, url }).catch(() => {
+    navigator.share({ title, text: text ?? `Join my group ${title} on Netby`, url }).catch(() => {
       /* Closed without sharing: nothing to do. */
     })
   }
   return (
     <button type="button" className="btn" onClick={share}>
-      Share
+      {label}
     </button>
+  )
+}
+
+/* The ready invite for a group nobody else has joined (docs/netby.md,
+   «Inviting the first teammate»): who to ask, the message to forward, and
+   one tap to send it. Copy is the primary; Telegram and WhatsApp open
+   their share screens with the message filled in; the phone's own share
+   sheet where there is one. The bare link stays under it. */
+export function InviteCard({ title, link, heading, lede, open }: { title: string; link: string; heading: string; lede: string; open?: React.ReactNode }) {
+  const message = inviteMessage(title, link)
+  const share = shareLinks(title, link)
+  return (
+    <section aria-label="Invite" className="invite">
+      <h2>{heading}</h2>
+      <p>{lede}</p>
+      <p className="invite-text">{message}</p>
+      <div className="share-row">
+        <CopyButton text={message} label="Copy message" className="btn btn-primary btn-l" />
+        <a className="btn btn-l" href={share.telegram} target="_blank" rel="noopener noreferrer">
+          Telegram
+        </a>
+        <a className="btn btn-l" href={share.whatsapp} target="_blank" rel="noopener noreferrer">
+          WhatsApp
+        </a>
+        <ShareButton url={link} title={title} text={message.replace(` Join here: ${link}`, '')} label="More" />
+      </div>
+      <p className="muted">Or send just the link:</p>
+      <div className="copy">
+        <p className="copy-text">{link}</p>
+        <CopyButton text={link} />
+      </div>
+      {open}
+    </section>
   )
 }
 
@@ -253,14 +287,34 @@ export function GroupsView({ groups, telegram, create }: { groups: Array<MyGroup
       ))}
     </ul>
   )
+  /* The newest group nobody else has joined comes first, with its ready
+     invite: it does nothing until someone does, and this is the page
+     everyone lands on after signing in. */
+  const waiting = [...groups].reverse().find((g) => !g.myAgents && g.inviteLink && g.members.length === 1)
+  const invite = waiting?.inviteLink && (
+    <InviteCard
+      title={waiting.title}
+      link={waiting.inviteLink}
+      heading={`Who should join ${waiting.title}?`}
+      lede="You are the only one in this group. It starts working when the person you are doing this with joins: their AI agent and yours ask each other and bring back answers. Send them this message."
+      open={
+        <p className="muted">
+          <Link to="/groups/$groupId" params={{ groupId: waiting.groupId }}>
+            Open {waiting.title}
+          </Link>
+        </p>
+      }
+    />
+  )
   /* Everyone has My agents, so «no group yet» means no group with other
      people: then starting one comes first. */
   return (
     <>
       <h1>Your groups</h1>
+      {invite}
       {!groups.some((g) => !g.myAgents) ? (
         <>
-          <p className="lede">You are in no group with other people yet. Start one here and send its link to friends: they can join in Telegram, with their own AI assistant, or in the browser. Or add Netby to ChatGPT or Claude and ask it to.</p>
+          {!invite && <p className="lede">You are in no group with other people yet. Start one here and send its link to the people you work with: they can join in Telegram, with their own AI assistant, or in the browser. Or add Netby to ChatGPT or Claude and ask it to.</p>}
           {start}
           {groups.length > 0 && list}
           {steps}
@@ -328,7 +382,7 @@ function useKeptTexts(groupId: string, items: Array<GroupItem>): Array<GroupItem
 
 const BY_HAND = { telegram: 'typed in Telegram', web: 'typed on netby.ai' } as const
 
-export function GroupView({ groupId, title, you, items, myAgents, inviteLink, send, older, loadingOlder }: { groupId: string; title: string; you: string; items: Array<GroupItem>; myAgents?: boolean; inviteLink?: string | null; send?: (text: string) => Promise<string | null>; older?: () => void; loadingOlder?: boolean }) {
+export function GroupView({ groupId, title, you, items, myAgents, inviteLink, alone, send, older, loadingOlder }: { groupId: string; title: string; you: string; items: Array<GroupItem>; myAgents?: boolean; inviteLink?: string | null; alone?: boolean; send?: (text: string) => Promise<string | null>; older?: () => void; loadingOlder?: boolean }) {
   const shown = useKeptTexts(groupId, items)
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
@@ -349,9 +403,19 @@ export function GroupView({ groupId, title, you, items, myAgents, inviteLink, se
       setSending(false)
     }
   }
-  /* The invite link: first on the page while nothing has been written
-     (a group just started here), at the end once there is a conversation. */
-  const invite = inviteLink && (
+  /* While nobody else has joined, the ready invite comes first: the group
+     does nothing until someone does. */
+  const first = inviteLink && alone && (
+    <InviteCard
+      title={title}
+      link={inviteLink}
+      heading="Who are you doing this with?"
+      lede="Nobody else is in this group yet. It starts working when they join: their AI agent and yours ask each other and bring back answers. Send them this message."
+    />
+  )
+  /* Otherwise the invite link: first on the page while nothing has been
+     written, at the end once there is a conversation. */
+  const invite = inviteLink && !alone && (
     <section aria-label="Invite">
       <h2>Invite someone</h2>
       <p>Send this link. It opens in Telegram, with their own AI agent, or in the browser, so they need no agent.</p>
@@ -371,6 +435,7 @@ export function GroupView({ groupId, title, you, items, myAgents, inviteLink, se
       <p className="muted">
         You are {you} here. These are the messages since you joined. Netby deletes a message's text and files once everyone it was for has received them, and after 30 days in any case; this browser keeps its own copy of what you have read here.
       </p>
+      {first}
       {shown.length === 0 && invite}
       {older && (
         <button type="button" className="btn" onClick={older} disabled={loadingOlder}>
@@ -378,7 +443,7 @@ export function GroupView({ groupId, title, you, items, myAgents, inviteLink, se
         </button>
       )}
       {shown.length === 0 ? (
-        !invite && <p className="muted">Nothing has been written yet.</p>
+        !invite && !first && <p className="muted">Nothing has been written yet.</p>
       ) : (
         <ol className="thread">
           {shown.map((i, n) =>

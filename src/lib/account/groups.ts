@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { NetbyError, deleteGroup, listGroups, readGroup } from '#/lib/netby/store'
-import { createFromBrowser, markReadInBrowser, myInviteLink, postFromBrowser } from '#/lib/netby/browser'
+import { createFromBrowser, markReadInBrowser, memberCount, myInviteLink, postFromBrowser } from '#/lib/netby/browser'
 /* Types from store.ts through `import type` only. A `typeof readGroup` on
    the value import kept the import after the build removed the handlers
    from the browser's copy of this file, and the page got the database
@@ -40,7 +40,7 @@ export const myTelegram = createServerFn().handler(async (): Promise<MyTelegram>
 export type GroupItem =
   | { kind: 'message'; at: string; you: boolean; from: string; byHand?: 'telegram' | 'web'; text: string | null; gone?: string; files: Array<{ fileId: string; name: string | null; size: number }> }
   | { kind: 'event'; at: string; text: string }
-export type GroupPage = { found: true; title: string; you: string; canDelete: boolean; myAgents: boolean; inviteLink: string | null; items: Array<GroupItem>; olderThan: string | null } | { found: false }
+export type GroupPage = { found: true; title: string; you: string; canDelete: boolean; myAgents: boolean; inviteLink: string | null; alone: boolean; items: Array<GroupItem>; olderThan: string | null } | { found: false }
 
 type Raw = Awaited<ReturnType<typeof ReadGroup>>['items'][number]
 
@@ -81,7 +81,7 @@ export const myGroup = createServerFn()
       /* What the page shows is read here, for someone who uses Netby
          only in the browser (browser.ts). */
       if (page.items.length) await markReadInBrowser(userId, data.groupId, new Date(page.items[0]!.at), data.before ? new Date(data.before) : null)
-      return { found: true, title: page.title ?? '', you: page.you, canDelete: page.canDelete, myAgents: !!page.myAgents, inviteLink: await myInviteLink(userId, data.groupId), items: page.items.map(itemOf), olderThan: page.olderThan }
+      return { found: true, title: page.title ?? '', you: page.you, canDelete: page.canDelete, myAgents: !!page.myAgents, inviteLink: await myInviteLink(userId, data.groupId), alone: !page.myAgents && (await memberCount(data.groupId)) === 1, items: page.items.map(itemOf), olderThan: page.olderThan }
     } catch (e) {
       if (e instanceof NetbyError) return { found: false }
       throw e

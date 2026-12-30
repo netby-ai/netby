@@ -146,6 +146,23 @@ function DesignPage() {
           </div>
         </Section>
 
+        <Section title="Invite">
+          <div className="invite">
+            <p className="invite-text">{'I started a Netby group for "Fix the signup bug" so our AI assistants can work on it together and bring back answers, instead of us forwarding messages. Join here: https://netby.ai/join/K7M42QXA?by=3f9a1c0d2b7e\nIt opens in Telegram, in your browser, or with your own AI assistant, with nothing to set up.'}</p>
+            <div className="share-row">
+              <button type="button" className="btn btn-primary btn-l">
+                Copy message
+              </button>
+              <button type="button" className="btn btn-l">
+                Telegram
+              </button>
+              <button type="button" className="btn btn-l">
+                WhatsApp
+              </button>
+            </div>
+          </div>
+        </Section>
+
         <Section title="Cards and choices">
           <div className="ds-two">
             <div className="card stack">

@@ -42,6 +42,7 @@ leaves netby.ai for a font.
 | «or» | `.or` | Between two ways to do one thing. |
 | Fold | `details.fold` > `summary`, `.fold-body` | A fallback most people never need (adding Netby by hand when its plugin page does not open). The summary is a full-width row that says what is inside, never a small link. |
 | Copy | `.copy`, `.copy-text` | Something to copy: a Copy button on React pages; on pages with no script one tap selects it all. |
+| Invite | `.invite`, `.invite-text`, `.share-row` | The ready message a group's creator forwards (`InviteCard`): the message, «Copy message» as the primary, then Telegram, WhatsApp and the phone's share sheet. |
 | Choices | `.choices`, `.choice` | Every way in shown whole, never behind a small link; the way most people want first. |
 | People | `.faces`, `.face` | Who is in a group. |
 | Number | `.stat` | A number with its name on `/admin`. |

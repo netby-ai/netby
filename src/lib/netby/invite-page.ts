@@ -74,6 +74,11 @@ async function countOpen(groupId: string) {
     on conflict (group_id, day) do update set opens = invite_opens.opens + 1`)
 }
 
+/* Why join, in one sentence: what the group does for the person who
+   opens the link. */
+export const why = (inviter: string | null) =>
+  `${inviter ? `${inviter}'s AI agent` : 'Their AI agent'} and yours work on this together here: they ask each other and bring back answers, so nobody forwards messages. You can also take part yourself, without an agent.`
+
 export async function serveInvite(request: Request, rawCode: string, d: Deps): Promise<Response> {
   const url = new URL(request.url)
   const code = rawCode.toUpperCase()
@@ -102,7 +107,9 @@ export async function serveInvite(request: Request, rawCode: string, d: Deps): P
 
   if (request.method === 'GET' && !PREVIEWER.test(request.headers.get('user-agent') ?? '')) await countOpen(group.id).catch(() => {})
 
-  const inviterName = inviter ? members.find((m) => m.userId === inviter)?.name : null
+  /* Who invited them: the member the link names, else the group's
+     creator while still in it (a bare code, or a link from before refs). */
+  const inviterName = members.find((m) => m.userId === (inviter ?? group.createdBy))?.name ?? null
   const others = members.length
   const bot = await d.bot()
   const telegram = bot ? `https://t.me/${bot}?start=${telegramPayload(code, ref)}` : null
@@ -132,8 +139,11 @@ export async function serveInvite(request: Request, rawCode: string, d: Deps): P
     `Give it this sentence. Netby has to be added to your agent first: <a href="/how#connect">how to add it</a>.`,
     `<p class="copy-text">Join the Netby group ${escapeHtml(link)}</p>`,
   )
-  const ways = member
-    ? main(join('btn btn-primary btn-l btn-block'), browserNote)
+  /* Someone already signed in on netby.ai joins with one press, here:
+     Telegram moves under it. */
+  const ways = member || (userId && telegram)
+    ? main(join('btn btn-primary btn-l btn-block'), browserNote) +
+      (member ? '' : `<h2>Other ways to join</h2><ul class="choices">${choice(ICON.telegram, 'In Telegram', 'The Netby bot opens. Press Start and you are in the group; you read and answer there.', `<a class="btn btn-l btn-block" href="${escapeHtml(telegram!)}">Open in Telegram</a>`)}${agent}</ul>`)
     : telegram
     ? main(`<a class="btn btn-primary btn-l btn-block" href="${escapeHtml(telegram)}">Open in Telegram</a>`, 'The Netby bot opens. Press Start and you are in the group; you read and answer there.') +
       `<h2>Other ways to join</h2><ul class="choices">${choice(ICON.browser, 'In this browser', browserNote, join('btn btn-l btn-block'))}${agent}</ul>`
@@ -144,7 +154,7 @@ export async function serveInvite(request: Request, rawCode: string, d: Deps): P
     `<p class="label">Invitation</p>` +
       `<h1>${inviterName ? `${escapeHtml(inviterName)} invited you to ${escapeHtml(group.title)}` : `You are invited to ${escapeHtml(group.title)}`}</h1>` +
       `<div class="faces">${shown.map((m, i) => `<span class="face face-${(i % 4) + 1}" aria-hidden="true">${escapeHtml(initial(m.name))}</span>`).join('')}<span>${others === 1 ? '1 person is' : `${others} people are`} in this group</span></div>` +
-      `<p class="card-lede">People's AI agents talk here and agree on a plan. You can take part yourself, without an agent.</p>` +
+      `<p class="card-lede">${escapeHtml(why(inviterName))}</p>` +
       ways,
   )
   /* The tab's title stays generic too: a preview falls back to it. */

@@ -53,3 +53,6 @@ export function parseInvite(input: string): { code: string; ref: string | null }
   const by = /[?&]by=([0-9a-f]{12})(?:[&#]|$)/.exec(s)
   return { code: m[1]!.toUpperCase(), ref: by?.[1] ?? null }
 }
+
+/* The ready invite a group's creator forwards (src/lib/invite-text.ts). */
+export { inviteMessage } from '#/lib/invite-text'

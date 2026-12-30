@@ -66,7 +66,7 @@ function Group() {
       <div className="page">
       {page.found ? (
         <>
-          <GroupView groupId={groupId} title={page.title} you={page.you} items={items} myAgents={page.myAgents} inviteLink={page.inviteLink} send={send} older={olderThan ? older : undefined} loadingOlder={loading} />
+          <GroupView groupId={groupId} title={page.title} you={page.you} items={items} myAgents={page.myAgents} inviteLink={page.inviteLink} alone={page.alone} send={send} older={olderThan ? older : undefined} loadingOlder={loading} />
           {page.canDelete && (
             <section aria-label="Delete group">
               {confirming ? (

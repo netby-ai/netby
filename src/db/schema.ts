@@ -449,6 +449,22 @@ export const welcomeNotices = pgTable('welcome_notices', {
   sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
 })
 
+/* The one email to a group's creator a day after they started a shared
+   group nobody else has joined (src/lib/netby/teammate.ts): one row per
+   group, so it goes once, and who it went to, so a person gets at most one
+   a week however many groups they start. Goes with the group. */
+export const inviteNotices = pgTable(
+  'invite_notices',
+  {
+    groupId: uuid('group_id')
+      .primaryKey()
+      .references(() => netbyGroups.id, { onDelete: 'cascade' }),
+    userId: text('user_id').notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('invite_notices_user_idx').on(t.userId, t.sentAt)],
+)
+
 export const emailOptOuts = pgTable(
   'email_opt_outs',
   {
