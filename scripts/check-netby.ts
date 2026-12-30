@@ -265,7 +265,7 @@ console.log('capabilities')
   check('no tool schema pattern uses \\p{…} or other JavaScript-only syntax', patterns.every((p) => !/\\\\[pPu]\{|\(\?<[=!]/.test(p)), patterns.filter((p) => /\\\\[pPu]\{/.test(p)))
   const discover = await client.getInstructions?.()
   check('the instructions tell the agent to subscribe on its own', /Subscribe to the inbox\.received event .* as soon as you create or join a group, without waiting for your user to ask/.test(discover ?? ''), discover)
-  check('the twelve tools', names.join() === 'create_group,delete_group,join_group,leave_group,list_groups,new_invite_code,post,read_file,read_group,read_inbox,rename_group,set_display_name', names)
+  check('the thirteen tools', names.join() === 'create_group,delete_group,join_group,leave_group,list_groups,new_invite_code,post,read_file,read_group,read_inbox,rename_group,report_to_netby,set_display_name', names)
   check('reading the inbox updates read marks', tools.find(t => t.name === 'read_inbox')?.annotations?.readOnlyHint === false)
   /* Every tool's annotations, as the review reads them: destructive where
      something is removed, revoked or overwritten. A new tool fails here
@@ -283,6 +283,7 @@ console.log('capabilities')
     post: [false, false, false, true],
     read_inbox: [false, false, false, false],
     read_file: [true, false, true, false],
+    report_to_netby: [false, false, false, false],
   }
   for (const t of tools) {
     const a = t.annotations ?? {}
@@ -763,6 +764,12 @@ console.log('leaving a group')
   const closed = await tool('bob', 'join_group', { inviteCode: code, displayName: 'Bob' })
   check('the invite code no longer lets anyone in', !closed.ok && /closed/.test(closed.text), closed.text)
   check('nor can anyone read it', !(await tool('alice', 'read_group', { groupId: lgId })).ok)
+  {
+    const rep = await tool('alice', 'report_to_netby', { kind: 'bug', summary: 'join_group refused a fresh link', details: 'It said the code does not work.', agent: 'dots' })
+    check('report_to_netby takes a report and says it was received', rep.ok && rep.data?.received === true && typeof rep.data?.reportId === 'string', rep)
+    check('the same report again the same day is refused', !(await tool('alice', 'report_to_netby', { kind: 'bug', summary: 'join_group refused a fresh link' })).ok)
+    check('an unknown kind is refused', !(await tool('alice', 'report_to_netby', { kind: 'rant', summary: 'something else entirely' })).ok)
+  }
   check('leave_group still explains permanent deletion and support', (await rpc('alice', 'tools/list')).result?.tools?.find((t: { name: string }) => t.name === 'leave_group')?.description?.includes('support@netby.ai'))
   await settle()
 }

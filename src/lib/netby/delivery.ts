@@ -8,6 +8,7 @@ import { sweepContent } from './content'
 import { noticeMissed } from './missed'
 import { noticeLonelyGroups } from './teammate'
 import { noticeWelcome } from './welcome'
+import { pruneReports, sendReports } from './reports'
 import { safeError } from './log'
 import { alert } from './alerts'
 import { dropFailingSubscriptions, pruneLapsedSubscriptions } from './subscriptions'
@@ -248,7 +249,8 @@ export const previousSecretUntil = () => new Date(Date.now() + PREVIOUS_SECRET_G
    wrote that has been delivered or kept 30 days (content.ts) and email
    whoever a message reached none of the apps of (missed.ts) and whoever
    is in no group with anyone a while after signing up (welcome.ts) or
-   still alone in a group they started a day ago (teammate.ts), and once in
+   still alone in a group they started a day ago (teammate.ts), send the
+   team agents' reports that are still waiting (reports.ts), and once in
    a while forget what is long done. */
 export async function runDeliveries(opts: { stop: () => boolean; log?: (m: string) => void }) {
   const log = opts.log ?? ((m: string) => console.log(m))
@@ -266,6 +268,7 @@ export async function runDeliveries(opts: { stop: () => boolean; log?: (m: strin
         await noticeMissed().catch((e) => log(`netby missed notice failed: ${safeError(e)}`))
         await noticeWelcome().catch((e) => log(`netby welcome notice failed: ${safeError(e)}`))
         await noticeLonelyGroups().catch((e) => log(`netby invite notice failed: ${safeError(e)}`))
+        await sendReports().catch((e) => log(`netby reports failed: ${safeError(e)}`))
       }
       if (Date.now() - pruned > 600_000) {
         pruned = Date.now()
@@ -285,6 +288,7 @@ async function prune() {
   await db.delete(netbyDeliveries).where(and(inArray(netbyDeliveries.status, ['delivered', 'abandoned']), lt(netbyDeliveries.createdAt, week)))
   await dropFailingSubscriptions()
   await pruneLapsedSubscriptions()
+  await pruneReports()
 }
 
 /* The retry loop runs in the web process: there is no worker service

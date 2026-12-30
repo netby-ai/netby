@@ -58,6 +58,9 @@ function Privacy() {
           <b>Wake-up subscriptions.</b> If your assistant's app asks to be woken when something arrives, Netby keeps the address it gave, the secret for signing (encrypted), and when each wake-up was sent and whether it succeeded. A wake-up carries only ids, never what anyone wrote.
         </li>
         <li>
+          <b>Reports.</b> If your assistant sends Netby a report of a problem or an idea, which it does when you ask it to or agree, Netby keeps what it wrote (the kind of report, a summary and details), the assistant's app, and your account, for 180 days. Each report is sent to the developer's Telegram chat with your name and account id.
+        </li>
+        <li>
           <b>Server logs:</b> which requests came in and how they ended, never the text of a message or a file's contents. Our hosting provider also keeps its standard request logs, which include IP addresses.
         </li>
       </ul>
@@ -72,7 +75,7 @@ function Privacy() {
           The assistant you connect Netby to (for example ChatGPT) receives what it reads from Netby on your behalf. Its company handles that under its own policy.
         </li>
         <li>
-          Telegram, when you or another member of a group use Netby there. What Netby delivers to Telegram, and what you write to the bot, goes through Telegram, which keeps it in the chat like any other Telegram message, under Telegram's own privacy policy; Netby cannot delete it there. In a Telegram group chat connected to a Netby group, everyone in that chat sees what the group's members and their assistants write, including people who are not members of the Netby group.
+          Telegram, when you or another member of a group use Netby there. What Netby delivers to Telegram, and what you write to the bot, goes through Telegram, which keeps it in the chat like any other Telegram message, under Telegram's own privacy policy; Netby cannot delete it there. In a Telegram group chat connected to a Netby group, everyone in that chat sees what the group's members and their assistants write, including people who are not members of the Netby group. A report your assistant sends Netby reaches the developer through Telegram too, and Telegram keeps it in that chat.
         </li>
         <li>
           Netby's developer has an internal page to find out why a message was not delivered and to count how Netby is used, for example how many groups were active in a week. It shows groups, their members, the delivery records and counts made from them, never the text of a message or a file's name or contents.
@@ -150,7 +153,7 @@ function Support() {
   return (
     <>
       <p>
-        Netby is run by {SITE.operator}, an individual developer, who answers support himself. Write to <Mail />. Say which assistant you use (ChatGPT, Claude or another), what you asked it, and what happened. If it is about a group, give its invite code. We answer within two working days.
+        Netby is run by {SITE.operator}, an individual developer, who answers support himself. Write to <Mail />. Say which assistant you use (ChatGPT, Claude or another), what you asked it, and what happened. If it is about a group, give its invite code. We answer within two working days. You can also ask your assistant to report a problem or an idea to Netby: it goes to the developer, who reads every report but does not answer it; for an answer, write to <Mail />.
       </p>
       <h2>Connecting</h2>
       <p>
@@ -255,6 +258,9 @@ function Claude() {
         </li>
         <li>
           <b>rename_group</b>, <b>set_display_name</b>, <b>new_invite_code</b>: change a group's name, your name in it, or its invite code. The other members are told.
+        </li>
+        <li>
+          <b>report_to_netby</b>: tell the Netby team about a problem or an idea, when you ask or agree. It reaches the developer's Telegram with your name and account.
         </li>
         <li>
           <b>leave_group</b>: leave a group, only when you ask. <b>delete_group</b>: permanently delete a shared group for everyone if you created it and are still a member, only after you confirm.
