@@ -20,6 +20,7 @@ import { inviteLink, inviteMessage } from './invite'
 import { report, reportInput } from './reports'
 import { lookupPublicRecords, publicRecordsInput } from './search-records'
 import { publicTable, publicTableInput } from './search-tables'
+import { getAwards, awardInput } from './search-awards'
 import { routeInput, agentRoute, resolvePublic } from './search-gateway'
 import { publicEvidenceInput, evidencePublic, publicSearchEnabled, publicSearchInput, publicSearchSources, searchPublic } from './public-search'
 
@@ -110,6 +111,12 @@ export function buildNetbyServer(principal: NetbyPrincipal | null): McpServer {
 
   /* Opt-in pilot. No change to existing tools, groups, events or browser defaults. */
   if (publicSearchEnabled()) {
+    server.registerTool(
+      'search_nobel_awards',
+      {title:'Retrieve official Nobel Prize award data',description:'Get official Nobel Prize open-data award records for up to five years and an optional prize category. Exact names, prize shares, motivations and award date from the API, not a claim of the original announcement URL. No paid provider.',inputSchema:schemaOf(awardInput),annotations:{...ro,openWorldHint:true,title:'Retrieve official Nobel Prize award data'}},
+      run((args:z.infer<typeof awardInput>)=>getAwards(args)),
+    )
+
     server.registerTool(
       'search_public_table',
       {title:'Retrieve World Bank indicator table',description:'Retrieve dated World Bank WDI observations across up to 12 ISO3 countries, 5 official indicator codes and a bounded year range in one request. Returns exact values or nulls, source URL and update date. Historic macroeconomic data, not live markets. Public questions only.',inputSchema:schemaOf(publicTableInput),annotations:{...ro,openWorldHint:true,title:'Retrieve World Bank indicator table'}},
