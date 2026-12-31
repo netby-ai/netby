@@ -21,3 +21,7 @@ Netby Search is the public search module of Netby, not a replacement for its aut
 - An invented legal provision with no reliable source: explicitly abstain, do not invent evidence.
 
 This pilot is a specification, not a claim of measured wins. Current local tests show the system selects route types, controls anonymous traffic and abstains when live-web or authoritative coverage is not established; they do not establish superiority over other search APIs. Publish real outcomes only after measurement.
+
+### First observed independent trial (2027-01-01 Almaty)
+
+Two isolated agents searched for five unusual YC-funded startup ideas. Native: 16 s, 2 web calls, 5 official YC citations. Old route planner + native: 38 s, 1 router call (1.46 s), 3 web calls, 5 official YC citations. The old planner did not reduce execution work. One comparison is noisy, but it motivated the prepared batch and stop criteria. Retest on newly chosen tasks, not the same YC examples; compare coverage and exact search invocations. Do not label a faster routing response a faster completed task.

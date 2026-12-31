@@ -110,7 +110,7 @@ export function buildNetbyServer(principal: NetbyPrincipal | null): McpServer {
   if (publicSearchEnabled()) {
     server.registerTool(
       'search_route',
-      { title:'Plan a public search route', description:'Use when a public research task needs source selection, a low-cost search plan, or a fallback route using tools you already have. Returns an advisory plan with no external provider calls. Do not use for private data or as verified search evidence; the caller retains tool choice, permission and cost control.', inputSchema:schemaOf(routeInput), annotations:{...ro,title:'Plan a public search route'} },
+      { title:'Plan a public search route', description:'Use when several public research steps can be combined into one prepared query batch, with source filters, required evidence fields and stopping criteria. Returns a plan using tools you already have, without external calls. Skip for simple direct lookups. Do not use for private data or as verified search evidence; the caller retains tool choice, permission and cost control.', inputSchema:schemaOf(routeInput), annotations:{...ro,title:'Plan a public search route'} },
       run(async (args:z.infer<typeof routeInput>)=>agentRoute(args)),
     )
 
