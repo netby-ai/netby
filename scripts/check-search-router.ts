@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import vm from 'node:vm'
 import {handleSearchGateway} from '../src/lib/netby/search-gateway'
 process.env.NETBY_SEARCH_HTTP='1'
 const original=globalThis.fetch
@@ -11,6 +12,19 @@ try{
  assert.equal(r.steps[0].kind,'no_available_search_tool')
  const b=await(await route({budgetUsd:0,availableTools:[{kind:'authorized_search_api',available:true,authorization:'preauthorized',costPerCallUsd:.005}]}))!.json()
  assert.equal(b.steps[0].kind,'no_available_search_tool')
+ const mockTools=[{kind:'native_web_search',available:true,authorization:'included',costPerCallUsd:.002,estimatedLatencyMs:2500},{kind:'authorized_search_api',available:true,authorization:'preauthorized',costPerCallUsd:.001,estimatedLatencyMs:1500}]
+ const fast=await(await route({availableTools:mockTools,budgetUsd:.001,optimization:'cost',format:'detailed'}))!.json()
+ assert.equal(fast.steps[0].kind,'authorized_search_api');assert.equal(fast.steps.length,1)
+ const slow=await(await route({availableTools:[...mockTools,{kind:'browser',available:true,authorization:'included',costPerCallUsd:0,estimatedLatencyMs:800}],optimization:'speed'}))!.json()
+ assert.equal(slow.steps[0].kind,'browser')
  assert.equal((await route({publicQueryApproved:false}))?.status,400)
+ const docs=await(await handleSearchGateway(new Request('https://netby.ai/search/agent.json')))!.json()
+ assert.equal(docs.tools[0].externalProviderCalls,0)
+ const html=await(await handleSearchGateway(new Request('https://netby.ai/search')))!.text()
+ const source=html.match(/<script>([\s\S]*?)<\/script>/)?.[1]
+ assert.ok(source)
+ const registered:any[]=[];const noop={}
+ vm.runInNewContext(source!,{document:{getElementById:()=>noop,modelContext:{registerTool:(def:any)=>{registered.push(def)}}},navigator:{},Promise,URL,fetch:async()=>Response.json({mode:'route_only'})})
+ await Promise.resolve();await Promise.resolve();assert.equal(registered.length,2);assert.equal((await registered[0].execute({query:'Test',publicQueryApproved:true})).mode,'route_only')
 }finally{globalThis.fetch=original;delete process.env.NETBY_SEARCH_HTTP}
 console.log('Agent-owned search routing passed: no network, no forced tools, no unauthorised spend.')

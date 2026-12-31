@@ -44,6 +44,7 @@ delete process.env.NETBY_PUBLIC_SEARCH
 assert.equal((await rpc('tools/list')).result.tools.some((t:any)=>t.name==='search_public'),false)
 process.env.NETBY_PUBLIC_SEARCH='1'
 const list=(await rpc('tools/list')).result.tools
+assert.equal(list.find((t:any)=>t.name==='search_route').annotations.openWorldHint,false)
 assert.equal(list.find((t:any)=>t.name==='search_public').annotations.openWorldHint,true)
 assert.equal(list.find((t:any)=>t.name==='search_sources').annotations.openWorldHint,false)
 assert.equal(list.find((t:any)=>t.name==='search_evidence').annotations.openWorldHint,true)
@@ -54,6 +55,9 @@ try{
  assert.equal(response.result.structuredContent.organic[0].url,'https://en.wikipedia.org/?curid=42')
  const evidence=await rpc('tools/call',{name:'search_evidence',arguments:{question:'public evidence',searches:[{query:'public evidence',mode:'knowledge'}],publicQueryApproved:true}})
  assert.equal(evidence.result.structuredContent.citations[0].id,'E01')
+ const route=await rpc('tools/call',{name:'search_route',arguments:{query:'MCP official docs',availableTools:[{kind:'native_web_search',available:true,authorization:'included',costPerCallUsd:0}],publicQueryApproved:true}})
+ assert.equal(route.result.structuredContent.providerCallsMade,0)
+ assert.equal(route.result.structuredContent.steps[0].kind,'native_web_search')
  const noApproval=await rpc('tools/call',{name:'search_public',arguments:{query:'public evidence',mode:'knowledge'}})
  assert.ok(noApproval.error||noApproval.result?.isError)
 }finally{globalThis.fetch=realFetch;delete process.env.NETBY_PUBLIC_SEARCH}
