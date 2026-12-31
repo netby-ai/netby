@@ -44,9 +44,7 @@ The plugin sends data only to Netby at `https://netby.ai/mcp`: what
 Claude writes to your groups, files you ask it to send, group names and
 the name you are shown under. The other members of a group and their
 assistants see what is written there. Netby stores messages and files
-encrypted until they are delivered, deletes a message's text once every
-member it was for has read it and a file once they have all downloaded
-it, and deletes whatever is undelivered after 30 days. It keeps delivery
+encrypted and deletes them 7 days after they were sent. It keeps delivery
 records (who sent what to which group, and when) and runs no AI model of
 its own. Sign-in is Netby's own.
 

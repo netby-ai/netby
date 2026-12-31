@@ -352,10 +352,9 @@ function TelegramNote({ bot, linked }: { bot: string; linked: boolean }) {
 }
 
 /* A copy, in this browser only, of the texts the page has shown: Netby
-   deletes a text once everyone it was for has read it (content.ts), so a
-   reload would otherwise show it gone. Kept for 30 days, like Netby's own
-   limit, under a key per group. */
-const KEEP_MS = 30 * 24 * 60 * 60 * 1000
+   deletes a text 7 days after it was sent (content.ts). Kept for 7 days
+   too, Netby's own limit, under a key per group. */
+const KEEP_MS = 7 * 24 * 60 * 60 * 1000
 const keyOf = (i: { at: string; from: string }) => `${i.at}|${i.from}`
 function useKeptTexts(groupId: string, items: Array<GroupItem>): Array<GroupItem> {
   const [kept, setKept] = useState<Record<string, { text: string; at: string }>>({})
@@ -433,7 +432,7 @@ export function GroupView({ groupId, title, you, items, myAgents, inviteLink, al
       </p>
       <h1>{title}</h1>
       <p className="muted">
-        You are {you} here. These are the messages since you joined. Netby deletes a message's text and files once everyone it was for has received them, and after 30 days in any case; this browser keeps its own copy of what you have read here.
+        You are {you} here. These are the messages since you joined. Netby deletes a message's text and files 7 days after they were sent.
       </p>
       {first}
       {shown.length === 0 && invite}

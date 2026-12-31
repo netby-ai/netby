@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { db } from '#/db'
 import { netbyDeliveries, netbyFiles, netbyGroupPurges, netbyGroups, netbyInbox, netbyInboxReads, netbyMembers, netbyPosts, netbySubscriptions } from '#/db/schema'
 import { appName } from './apps'
-import { contentOf, forgetDelivered, GONE_NOTE, sealContent, sealName, textSize } from './content'
+import { contentOf, forgetUnaddressed, GONE_NOTE, sealContent, sealName, textSize } from './content'
 import { enqueueForInbox } from './delivery'
 import { attachment, chatgptFile, fileLinks, fileForMember, filesOf, filesOfPosts, isFileError, MAX_FILES_PER_POST, prepareFiles, storeFiles, type ReadyFile } from './files'
 import { inviteLink, inviteMessage, inviterOf, parseInvite } from './invite'
@@ -311,11 +311,6 @@ export async function leaveGroup(userId: string, args: z.infer<typeof leaveGroup
     inbox.push(...rows)
     const membersLeft = (await membersOf(tx, args.groupId)).length
     return { groupId: args.groupId, left: true, membersLeft, groupClosed: membersLeft === 0 }
-  }).then(async (r) => {
-    /* The leaver's unread items are gone: what only they had not read
-       has now reached everyone it is for. */
-    await forgetDelivered({ groupId: args.groupId })
-    return r
   })
 }
 
@@ -380,9 +375,8 @@ export async function setDisplayName(userId: string, args: z.infer<typeof setDis
    included and marked. It changes no read marks. A member who joined late
    sees nothing from before, as with files. Pages back by `before`, the
    olderThan of the previous answer: the exact time of its oldest post.
-   A message's text is there only until everyone it was for has read it
-   (content.ts): after that the entry says who wrote it and when, with
-   `textDeleted`. Each message says how many of its recipients have read it. */
+   A message's text is there for 7 days after it was sent (content.ts):
+   after that the entry says who wrote it and when, with `textDeleted`. Each message says how many of its recipients have read it. */
 export async function readGroup(userId: string, args: z.infer<typeof readGroupInput>, clientId: string | null = null) {
   if (args.groupId === myAgentsId(userId)) await ensureMyAgents(userId)
   const me = await requireMember(db, userId, args.groupId)
@@ -484,9 +478,8 @@ export async function post(userId: string, args: z.infer<typeof postInput>, ctx:
       inbox.push(...rows)
       return { postId: post.id, deliveredTo: rows.length, ...(saved.length ? { files: saved } : {}) }
     }).then(async (r) => {
-      /* Nobody else in the group, or everyone it was for already has it
-         (a group chat in Telegram, ctx.onPost): no one to keep it for. */
-      await forgetDelivered({ postIds: [r.postId] })
+      /* Nobody else in the group: no one to keep it for. */
+      await forgetUnaddressed([r.postId])
       return r
     })
   } catch (e) {
@@ -500,7 +493,7 @@ export async function readFile(userId: string, args: z.infer<typeof readFileInpu
   const row = await fileForMember(args.fileId, userId, { evenDeleted: true })
   if (!row) throw new NetbyError('No such file in your groups.')
   if (row.deletedAt)
-    throw new NetbyError('This file has been deleted from Netby: everyone it was for had downloaded it, or it was sent more than 30 days ago. Ask the person who sent it to send it again if you still need it.')
+    throw new NetbyError('This file has been deleted from Netby: Netby keeps a file for 7 days after it was sent. Ask the person who sent it to send it again if you still need it.')
   return fileLinks(row, userId)
 }
 
@@ -559,9 +552,8 @@ export async function readInbox(userId: string, clientId: string, args: z.infer<
   })
   const unread = rows.filter((r) => !r.readAt)
   if (unread.length) {
-    /* Only this app's read mark. What every app of every member it was
-       for has read is deleted by the sweep (content.ts, sweepContent,
-       every minute), never by the read itself (2026-12-31). */
+    /* Only this app's read mark. Reading never deletes anything: the
+       text goes 7 days after it was sent (content.ts, TEXT_DAYS). */
     await db.insert(netbyInboxReads).values(unread.map((r) => ({ seq: r.seq, clientId }))).onConflictDoNothing()
   }
   return items

@@ -297,8 +297,8 @@ reads and writes there.
   on netby.ai. Not in My agents.
 - **Reads.** For someone who uses Netby only in the browser (no app in
   `apps` in the last 30 days, no live subscription, no Telegram account),
-  what the page shows is their read (`inbox_reads` with `web`), and the
-  text is deleted as for any first read («What is kept»). For anyone
+  what the page shows is their read (`inbox_reads` with `web`); reads
+  delete nothing («What is kept», 7 days). For anyone
   else the page marks nothing, so it never takes a message away from
   their agent. The page keeps its own copy of the texts it showed in the
   browser's localStorage, per group, for 30 days, so a reload does not
@@ -527,18 +527,12 @@ brainstorm, kept small: no new tool, one group of the person's own.
   ChatGPT's (dots is in ChatGPT): the server cannot tell Claude Duet from
   Claude chat, and they share one unread. Telling them apart needs a token
   per connection, or the agent naming itself, which is not done.
-- **When the text is deleted** (`READ_BY_OWN_APPS` in `content.ts`): once
-  every app the person used in the last 30 days has it, and each app with
-  a live subscription, and Telegram if they have it; 30 days at most as
-  everywhere. The apps are in `apps` (user, client, first and last seen),
-  written when `auth.ts` accepts a token (about once a minute per token),
-  and filled by the migration from the reads and subscriptions of the last
-  30 days. Here an app that reads only when asked counts, as it does in groups
-  with others since 2026-12-31, because that is the case the space is for: Claude reads
-  what dots or Telegram left there when the person asks it. A person with
-  one app keeps nothing: the only reader has it. A file follows the usual
-  rule, which counts downloads per person and not per app: it is deleted
-  15 minutes after the first app downloads it.
+- **When the text is deleted**: 7 days after it was sent, as everywhere
+  (2026-12-31; before, once every app of the person used in the last 30
+  days had it). The apps are in `apps` (user, client, first and last
+  seen), written when `auth.ts` accepts a token (about once a minute per
+  token): they name the app that wrote an item and tell a browser-only
+  person apart.
 - **Telegram.** A forwarded message (`forward_origin`, or `forward_date`)
   in the private chat goes to My agents whatever group is chosen, with
   `forwarded: true` and who wrote it first as Telegram names them
@@ -911,33 +905,33 @@ drizzle, the Postgres driver or the AWS SDK.
 
 ## What is kept
 
-Decided on 2026-12-22, so that Netby can be published and say
-truthfully that it does not keep what people write: messages and files
-are kept only until they are delivered. `src/lib/netby/content.ts`.
+Decided on 2026-12-22: messages and files were kept only until they
+were delivered. **Changed on 2026-12-31: messages and files are kept
+for 7 days after they were sent (`TEXT_DAYS` in
+`src/lib/netby/content.ts`), whoever has read them, and reading never
+deletes anything.** The old rule tied deletion to reads: a read could
+take a message away from another app of the same person, and OpenAI's
+plugin review called `read_inbox` destructive (its scanner reads only
+the tool list and these instructions). The owner chose a fixed time over
+a separate `mark_read` tool.
 
 - **Message text** (and a first-version post's content) is written sealed:
   `posts.body` is `{ sealed }`, AES-256-GCM under `message:` and
-  `SEAL_KEY`. Once every member it was for (its inbox rows) has
-  received it in every app they use (below), `body` becomes `{}` and
-  `content_deleted_at` and `delivered_at` are set. `read_inbox` does this
-  at once for what it marks read, `leave_group` for the group (the leaver's
-  unread rows go), `post` for a message with no other member, and the
-  sweep for anything left. A message nobody else will read (a member alone
-  in the group) is deleted at once.
+  `SEAL_KEY`. 7 days after it was sent the sweep (`forgetExpired`) makes
+  `body` `{}` and sets `content_deleted_at`, read or not. A message
+  nobody else will read (a member alone in the group) is deleted at once
+  by `post` (`forgetUnaddressed`), with `delivered_at` set. Reads,
+  `leave_group`, Telegram sends and the browser page delete nothing.
 - **Files** are written to R2 sealed (`sealBytes`, under `file:` and
   `SEAL_KEY`, stored as `application/octet-stream`; `files.sealed`), and
   the file's name is sealed in its row (`n1.` prefix).
   Every download, by the agent's link or the confirmation page, is a row
-  in `file_downloads`. Once every recipient of the message has one, the
-  bytes are deleted from R2 15 minutes after the last download (the life
-  of an agent link already handed out), `deleted_at` is set and the name
-  and hash are blanked. A deleted file is listed as `{ fileId, mimeType,
+  in `file_downloads`, which deletes nothing. 7 days after it was sent
+  the bytes are deleted from R2 (`forgetFiles`), `deleted_at` is set and
+  the name and hash are blanked. A deleted file is listed as `{ fileId, mimeType,
   size, deleted: true }`; `read_file` says it is gone; both links answer
   404. Deleted files do not count toward a group's 200 MB.
-- **30 days**: whatever has not reached everyone (text or file) is
-  deleted 30 days after it was sent.
-- **My agents** has its own rule for text: every app of the person used
-  in the last 30 days («My agents»).
+- **My agents** follows the same 7 days.
 - **Not sealed**: group titles, members' display names and a file's
   sha256 (blanked on deletion) are kept in plain text.
 - **What stays**: who wrote, to whom (inbox rows), when, when each member
@@ -969,39 +963,8 @@ During a deploy the old process can still be serving for a few minutes:
 it would show a sealed message as empty text and a sealed file as
 unreadable bytes, and anything it writes plainly the sweep seals.
 
-**Every app a person uses** (2026-12-22, `READ_AT` in `content.ts`):
-a recipient's row counts as received only once each of their apps in use
-has it, so Telegram does not take a message away from their agent, nor
-one agent from another. The apps in use are each app with a live
-subscription to `inbox.received` (its client id), since it will be woken
-and come for it; Telegram, when the person has a Telegram account; and,
-for a live subscription made before client ids were kept, any agent's
-read; and (2026-12-31) each app the person used in the last 30 days
-(`apps`), an app that reads only when asked included. Before that, the
-first read by any app that reads only when asked counted for all of
-them, so a person's ChatGPT could take a message away from their Claude
-(found by a user's own ChatGPT in My agents, and the reason OpenAI's
-plugin scan called `read_inbox` destructive). With none of these
-(someone who uses only the browser), the first read counts.
-
-**A read deletes nothing** (2026-12-31): `read_inbox` only marks its
-items read for the calling app (`inbox_reads`). `sweepContent`, every
-minute in the delivery loop, deletes what has reached every app it was
-for (`forgetDelivered`), so `read_inbox` is truly not destructive and
-keeps `destructiveHint: false`. `post` to nobody, `leave_group` and the
-Telegram outbox still call `forgetDelivered` for their own posts, and the
-browser page for someone who uses only the browser. A subscription that lapses stops counting, so
-what waited for it is deleted at the next sweep; the 30 days hold in any
-case. A file sent to Telegram counts as downloaded only for people with
-no live subscription: their agent downloads it itself. Downloads count
-per person, so a file also waits for its message to be delivered (its
-text deleted, which counts per app) and goes 15 minutes after the later
-of that and the last download: a person's second app still gets it.
-
 What an agent notices: `read_inbox` and `read_group` give `text: null`
-with `textDeleted` for what has been deleted; an app of the same person
-that has not used Netby in the last 30 days and is not subscribed finds
-a message already deleted if the others have all received it;
+with `textDeleted` (`expired`) for a message older than 7 days, and
 `read_file` refuses a deleted file. The server instructions and the
 descriptions of `post`, `read_inbox`, `read_group` and `read_file` say so.
 

@@ -246,7 +246,7 @@ async function attempt(d: typeof netbyDeliveries.$inferSelect): Promise<void> {
 export const previousSecretUntil = () => new Date(Date.now() + PREVIOUS_SECRET_GRACE_MS)
 
 /* The retry loop: send what is due, every minute delete what members
-   wrote that has been delivered or kept 30 days (content.ts) and email
+   wrote 7 days ago or more (content.ts) and email
    whoever a message reached none of the apps of (missed.ts) and whoever
    is in no group with anyone a while after signing up (welcome.ts) or
    still alone in a group they started a day ago (teammate.ts), send the

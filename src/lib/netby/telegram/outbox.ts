@@ -2,7 +2,7 @@ import { and, asc, eq, gt, inArray, lt, sql } from 'drizzle-orm'
 import { db } from '#/db'
 import { netbyFiles, netbyGroups, netbyInbox, netbyInboxReads, netbyMembers, netbyPosts, netbySubscriptions, telegramAccounts, telegramChatMembers, telegramChats, telegramMessages, telegramSends, telegramUpdates } from '#/db/schema'
 import { appName } from '../apps'
-import { contentOf, forgetDelivered, GONE_NOTE, openName, recordDownload } from '../content'
+import { contentOf, GONE_NOTE, openName, recordDownload } from '../content'
 import { fileBytes } from '../files'
 import { safeError } from '../log'
 import { alert } from '../alerts'
@@ -153,7 +153,6 @@ async function attempt(s: Send): Promise<void> {
   }
   if (s.seqs.length) await db.insert(netbyInboxReads).values(s.seqs.map((seq) => ({ seq, clientId: TELEGRAM_CLIENT }))).onConflictDoNothing()
   await finish(s, 'sent', null)
-  await forgetDelivered({ postIds: [p.id] })
   console.log('netby telegram: sent', JSON.stringify({ attempt: s.attempts, sincePost: Date.now() - p.createdAt.getTime() }))
 }
 

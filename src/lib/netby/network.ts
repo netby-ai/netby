@@ -40,8 +40,8 @@ export type NetbyPost = {
   author: string
   /* A message's size in bytes; its text is never shown here. */
   size: number | null
-  /* When every member it was for had read it, and when its text was
-     deleted (content.ts). */
+  /* When its text was deleted (content.ts), and, before 2026-12-31 or for
+     a post that reached nobody, when it counted as delivered. */
   deliveredAt: string | null
   contentDeletedAt: string | null
   /* What a group event changed (a new name), in words. Null for a message

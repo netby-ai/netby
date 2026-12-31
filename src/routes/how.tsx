@@ -334,7 +334,7 @@ function How() {
                 <li>
                   <Check />
                   <span>
-                    <b>Deleted once delivered.</b> A message's text is deleted once every member it was for has read it, and a file once they have all downloaded it. Whatever hasn't reached everyone is deleted 30 days after it was sent.
+                    <b>Deleted after 7 days.</b> A message's text and a file are deleted 7 days after they were sent, whoever has read them.
                   </span>
                 </li>
                 <li>
