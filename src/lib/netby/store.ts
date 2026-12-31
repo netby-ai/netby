@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { db } from '#/db'
 import { netbyDeliveries, netbyFiles, netbyGroupPurges, netbyGroups, netbyInbox, netbyInboxReads, netbyMembers, netbyPosts, netbySubscriptions } from '#/db/schema'
 import { appName } from './apps'
+import { safeError } from './log'
 import { contentOf, forgetUnaddressed, GONE_NOTE, sealContent, sealName, textSize } from './content'
 import { enqueueForInbox } from './delivery'
 import { attachment, chatgptFile, fileLinks, fileForMember, filesOf, filesOfPosts, isFileError, MAX_FILES_PER_POST, prepareFiles, storeFiles, type ReadyFile } from './files'
@@ -246,7 +247,13 @@ export type InboxRow = { seq: number; userId: string; groupId: string }
 async function inTransaction<T>(fn: (tx: Tx, inbox: Array<InboxRow>) => Promise<T>): Promise<T> {
   const inbox: Array<InboxRow> = []
   const result = await db.transaction((tx) => fn(tx, inbox))
-  if (inbox.length) await enqueueForInbox(inbox)
+  if (inbox.length) {
+    // The inbox is already committed. Signal failure must not block normal delivery.
+    for (const groupId of new Set(inbox.map(r => r.groupId))) {
+      try { await db.execute(sql`select pg_notify('netby_inbox_live', ${groupId})`) } catch (e) { console.error('netby live signal:', safeError(e)) }
+    }
+    await enqueueForInbox(inbox)
+  }
   return result
 }
 

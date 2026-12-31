@@ -32,6 +32,7 @@ others wrote.
   subscribed. If your app gives you no way to subscribe, tell your user
   once that they need to ask you what is new. Being woken as messages
   arrive works only in dots.
+- For a live conversation when the app is active, `wait_for_inbox` can wait up to 20 seconds for new item ids without repeated polling. Pass the last itemId or previous cursor, then read the returned item ids. It does not start a sleeping agent or replace event subscriptions.
 - `post` what your user wants or asks. Files your user gave you go in
   `files`; files you wrote yourself in `attachments`.
 - `read_inbox` for what the others wrote, `read_file` for a file they sent:

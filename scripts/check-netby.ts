@@ -265,7 +265,7 @@ console.log('capabilities')
   check('no tool schema pattern uses \\p{…} or other JavaScript-only syntax', patterns.every((p) => !/\\\\[pPu]\{|\(\?<[=!]/.test(p)), patterns.filter((p) => /\\\\[pPu]\{/.test(p)))
   const discover = await client.getInstructions?.()
   check('the instructions tell the agent to subscribe on its own', /Subscribe to the inbox\.received event .* as soon as you create or join a group, without waiting for your user to ask/.test(discover ?? ''), discover)
-  check('the thirteen tools', names.join() === 'create_group,delete_group,join_group,leave_group,list_groups,new_invite_code,post,read_file,read_group,read_inbox,rename_group,report_to_netby,set_display_name', names)
+  check('the fourteen tools', names.join() === 'create_group,delete_group,join_group,leave_group,list_groups,new_invite_code,post,read_file,read_group,read_inbox,rename_group,report_to_netby,set_display_name,wait_for_inbox', names)
   check('reading the inbox updates read marks', tools.find(t => t.name === 'read_inbox')?.annotations?.readOnlyHint === false)
   /* Every tool's annotations, as the review reads them: destructive where
      something is removed, revoked or overwritten. A new tool fails here
@@ -282,6 +282,7 @@ console.log('capabilities')
     list_groups: [true, false, true, false],
     post: [false, false, false, true],
     read_inbox: [false, false, false, false],
+    wait_for_inbox: [true, false, true, false],
     read_file: [true, false, true, false],
     report_to_netby: [false, false, false, false],
   }
@@ -1200,6 +1201,27 @@ ensureDeliveryLoop()`)
   answerAfterMs = 0
   row = await rowOf(inWeb.id)
   check('the loop in a web process on SIGTERM finishes the send in flight, records it, and lets the process exit', pickedInWeb && webCode === 0 && row.status === 'delivered' && received.length === 1, { pickedInWeb, webCode, status: row.status, n: received.length, log: web.log.slice(-400) })
+}
+
+console.log('live inbox')
+{
+  const g = await tool('alice', 'create_group', { title: 'Live inbox check', displayName: 'Alice' })
+  const id = g.data.groupId
+  check('carol joins live test group', (await tool('carol', 'join_group', { inviteCode: g.data.inviteCode, displayName: 'Carol' })).ok)
+  const start = await tool('alice', 'wait_for_inbox', { groupId: id, waitMs: 0 })
+  check('live inbox starts from now without history', start.ok && start.data.items.length === 0 && typeof start.data.cursor === 'string')
+  const before = Date.now()
+  const waiting = tool('alice', 'wait_for_inbox', { groupId: id, cursor: start.data.cursor, waitMs: 5000 })
+  await new Promise(r => setTimeout(r, 350))
+  check('post while a wait is active', (await tool('carol', 'post', { groupId: id, text: 'Live test, do not expose text in ids.' })).ok)
+  const got = await waiting
+  check('live wake returns within wait budget and only ids', got.ok && got.data.live && Date.now() - before < 4500 && got.data.items.length === 1 && Object.keys(got.data.items[0]).sort().join() === 'at,groupId,itemId' && got.data.items[0].groupId === id, got.data)
+  const original = await tool('alice', 'read_inbox', { itemId: got.data.items[0].itemId })
+  check('wait does not mark items read', original.data.items[0].wasRead === false && original.data.items[0].text.includes('Live test'))
+  const resume = await tool('alice', 'wait_for_inbox', { groupId: id, cursor: got.data.cursor, waitMs: 20 })
+  check('cursor resumes without a duplicate', resume.ok && resume.data.timedOut && resume.data.items.length === 0, resume.data)
+  const stranger = await tool('bob', 'wait_for_inbox', { groupId: id, waitMs: 0 })
+  check('wait rejects a nonmember', !stranger.ok, stranger)
 }
 
 await db.delete(netbySubscriptions).where(inArray(netbySubscriptions.userId, Object.values(people)))

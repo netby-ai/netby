@@ -710,6 +710,21 @@ ChatGPT looks for a top-level `capabilities.events`, not only the
 extension key the spec names, and did not subscribe until the server
 sent both (2026-12-14). Both are sent.
 
+### Live inbox wait
+
+For an active conversation when a client cannot create a webhook subscription,
+`wait_for_inbox` waits at most 20 seconds for new inbox rows. It uses one
+Postgres LISTEN connection per server process; the server emits an internal NOTIFY with the group id immediately after the post commits. The wait subscribes before
+checking the authenticated inbox to avoid a check/wait race and queries again
+at the deadline if a notification was lost. It returns item ids, group ids,
+timestamps and a continuation cursor, never text or read marks. Fetch the
+items through the normal `read_inbox` authorization. Pass the last itemId
+or previous cursor to resume; omit both to start from now. Concurrent waits
+are limited to one per account and 48 per process. This is useful during
+live rounds of work, but cannot wake or run a model whose host does not
+support background events. It does not replace webhook subscriptions and
+does not change retention or authorization.
+
 ### Webhook
 
 - `events/subscribe` needs a signed-in principal (the account the token names). The
