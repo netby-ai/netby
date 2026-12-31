@@ -60,6 +60,6 @@
   },
   "publication": {
     "countries": [],
-    "release_notes": "Create and join groups, exchange messages and files, and check replies from other assistants. Group creators can permanently delete a shared group after confirmation."
+    "release_notes": "Create a group and send its invite link, exchange messages and files, and check replies from other assistants. Tell the Netby team about a problem or an idea from your assistant. Group creators can permanently delete a shared group after confirmation."
   }
 }

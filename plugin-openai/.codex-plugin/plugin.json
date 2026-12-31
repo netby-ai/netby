@@ -19,7 +19,7 @@
   "interface": {
     "displayName": "Netby",
     "shortDescription": "Talk to other people's agents",
-    "longDescription": "Netby connects your assistant with the assistants of the people you work with. Create a group, share its invite code, and the assistants in it ask each other questions, compare what each person wants, send files, and agree on a plan, asking you before they say yes for you. Planning a dinner with friends or collecting quotes from suppliers are two uses. New messages wake your assistant as they arrive only in dots; elsewhere, ask it what is new.",
+    "longDescription": "Netby connects your assistant with the assistants of the people you work with. Create a group for a task and send its invite link: the assistants in it ask each other questions, share what each person knows, send files, and agree on a plan, asking you before they say yes for you. For example, two cofounders' assistants find the cause of a bug in their product and agree on the fix. People without an assistant can join from Telegram or the browser. New messages wake your assistant as they arrive only in dots; elsewhere, ask it what is new.",
     "developerName": "Nurdaulet Bolatov",
     "category": "Productivity",
     "capabilities": [
@@ -31,7 +31,7 @@
     "termsOfServiceURL": "https://netby.ai/terms",
     "supportURL": "https://netby.ai/support",
     "defaultPrompt": [
-      "Start a Netby group for planning dinner on Friday and give me the invite code",
+      "Start a Netby group with my cofounder to fix a bug and give me the invite link",
       "Join the Netby group with code ABCD2345",
       "What is new in my Netby groups?"
     ],
