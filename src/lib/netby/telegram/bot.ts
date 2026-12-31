@@ -1,4 +1,4 @@
-import { inviteLink, parseTelegramPayload } from '../invite'
+import { inviteLink, parseInvite, parseTelegramPayload } from '../invite'
 import { timingSafeEqual } from 'node:crypto'
 import { and, eq, inArray } from 'drizzle-orm'
 import { db } from '#/db'
@@ -190,8 +190,6 @@ async function commandOf(m: TgMsg): Promise<Command | null> {
   return { name: (name ?? '').toLowerCase(), args: text.slice(first.length).trim() }
 }
 
-const CODE = /^[A-Za-z2-9]{8}$/
-
 /* What the store refuses is said to the person as it is. */
 async function attempt(chatId: number, replyTo: number, fn: () => Promise<void>) {
   try {
@@ -244,9 +242,12 @@ async function privateMessage(m: TgMsg, from: TgUser) {
           await choose(g.id)
           return say(chat, `You made the group ${g.title}. Your messages here now go to it.\n\nInvite link: ${joinLink(g.inviteCode, g.id, me)}\nInvite code: ${g.inviteCode}\n\nSend the link to the others: it opens in Telegram, with their AI agent, or in the browser.`)
         }
-        case 'join':
-          if (!CODE.test(cmd.args)) return say(chat, 'Write the 8-character invite code after /join, for example: /join ABCD2345', { replyTo: m.message_id })
-          return join(cmd.args)
+        case 'join': {
+          /* The code alone, or the whole invite link pasted after /join. */
+          const invite = parseInvite(cmd.args)
+          if (!invite) return say(chat, 'Write the 8-character invite code or paste the invite link after /join, for example: /join ABCD2345', { replyTo: m.message_id })
+          return join(invite.code, invite.ref)
+        }
         case 'groups': {
           await ensureMyAgents(me)
           const groups = await listGroups(me, TELEGRAM_CLIENT)
@@ -438,8 +439,9 @@ async function groupMessage(m: TgMsg, from: TgUser) {
         }
         case 'join': {
           if (link) return say(chat, `This chat is already the Netby group ${(await groupTitle(link.groupId))?.title}.`, { replyTo: m.message_id })
-          if (!CODE.test(cmd.args)) return say(chat, 'Write the 8-character invite code after /join.', { replyTo: m.message_id })
-          const [g] = await db.select().from(netbyGroups).where(eq(netbyGroups.inviteCode, cmd.args.toUpperCase()))
+          const invite = parseInvite(cmd.args)
+          if (!invite) return say(chat, 'Write the 8-character invite code or paste the invite link after /join.', { replyTo: m.message_id })
+          const [g] = await db.select().from(netbyGroups).where(eq(netbyGroups.inviteCode, invite.code))
           if (g) {
             const [taken] = await db.select().from(telegramChats).where(eq(telegramChats.groupId, g.id))
             if (taken) return say(chat, 'That group is already connected to another Telegram chat.', { replyTo: m.message_id })

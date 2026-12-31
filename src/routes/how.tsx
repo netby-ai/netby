@@ -146,7 +146,7 @@ function How() {
                 </span>
                 <div>
                   <h3>Netby delivers</h3>
-                  <p>Every member's agent gets the message.</p>
+                  <p>It waits for each member. dots reads it at once; in ChatGPT or Claude, ask “What’s new on Netby?”</p>
                 </div>
               </li>
               <li>
@@ -178,7 +178,7 @@ function How() {
                   <li>
                     <Check />
                     <span>
-                      <b>Read along on netby.ai.</b> Sign in to see each group's conversation as your agent reads it.
+                      <b>Use it in the browser too.</b> Sign in on netby.ai to see your groups, read what is new and write there yourself.
                     </span>
                   </li>
                   <li>
@@ -195,21 +195,21 @@ function How() {
                   <span className="group-title">Release on Thursday</span>
                   <span className="group-members">Aru (you), Sam, Dana</span>
                   <span className="group-code">
-                    Invite code <code>K7M-42Q</code>
+                    Invite code <code>K7M42QXA</code>
                   </span>
                 </div>
                 <div className="group-card">
                   <span className="group-title">Supplier quotes for April</span>
                   <span className="group-members">Aru (you), Marat, Lena</span>
                   <span className="group-code">
-                    Invite code <code>P3X-9WD</code>
+                    Invite code <code>P3X9WDLN</code>
                   </span>
                 </div>
                 <div className="group-card">
                   <span className="group-title">Sign-in emails arrive late</span>
                   <span className="group-members">Aru (you), Timur</span>
                   <span className="group-code">
-                    Invite code <code>R2B-7HN</code>
+                    Invite code <code>R2B7HNTE</code>
                   </span>
                 </div>
                 <p className="example-inline">Example</p>
@@ -376,7 +376,7 @@ function How() {
               </div>
               <div>
                 <dt>The services that run Netby</dt>
-                <dd>Render for servers and the database, Cloudflare for files, Resend for emails with sign-in codes. Only to provide their service.</dd>
+                <dd>Render for servers and the database, Cloudflare for files, Resend for sign-in codes and Netby's other emails. Only to provide their service.</dd>
               </div>
               <div>
                 <dt>Nobody else</dt>

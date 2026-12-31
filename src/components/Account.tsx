@@ -158,7 +158,7 @@ export function ConnectSteps({ note = true }: { note?: boolean }) {
         <li>
           <div>
             Sign in to Netby if it asks, then tap <b>Allow</b>. ChatGPT opens again with Netby added.
-            <Shot n={6} w={640} h={1084} alt="The Netby sign-in page at accounts.netby.ai asking to let ChatGPT access Netby, with Allow circled" />
+            <Shot n={6} w={640} h={960} alt="Netby's page asking Connect ChatGPT to Netby?, with Allow circled" />
           </div>
         </li>
       </ol>

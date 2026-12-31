@@ -10,6 +10,8 @@
    - nothing for a message younger than 10 minutes, one any app read, one
      delivered by webhook, one in a group whose page was opened since, one
      the person answered after;
+   - someone joining sends the group's creator one email («Ivy joined
+     …»), and no other member;
    - nothing for someone who uses only the browser (they have their own
      email) or who stopped these emails;
    - the tip: dots for ChatGPT, «what's new» for Claude;
@@ -38,7 +40,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     /* Only the missed-message email: the browser-only one (browser.ts)
        goes out on its own when a message is posted. */
     const body = JSON.parse(String(init?.body)) as Sent
-    if (body.subject.includes(' wrote in ') && body.to[0]?.includes(run)) sent.push(body)
+    if ((body.subject.includes(' wrote in ') || body.subject.includes(' joined ')) && body.to[0]?.includes(run)) sent.push(body)
     return new Response('{"id":"check"}', { status: 200 })
   }
   if (url.startsWith('https://api.telegram.org')) return new Response('{"ok":false}', { status: 401 })
@@ -163,6 +165,25 @@ const b2 = sent.length
 await message(alice!, SECRET, 11)
 await noticeMissed()
 check('nothing for bob once he stopped them', !sent.slice(b2).some((s) => s.to[0] === mail(bob!)))
+
+console.log('someone joined')
+const [hank, ivy, jo] = ['hank', 'ivy', 'jo'].map(id)
+await db.insert(authUsers).values([hank, ivy, jo].map((u) => ({ id: u!, name: u!, email: mail(u!) })))
+await db.insert(netbyApps).values([hank, ivy, jo].map((u) => ({ userId: u!, clientId: 'https://claude.ai/oauth/mcp-oauth-client-metadata' })))
+const g2 = await createGroup(hank!, { title: 'Release plan', displayName: 'Hank' })
+await joinGroup(jo!, { inviteCode: g2.inviteCode, displayName: 'Jo' }, { clientId: 'check' })
+await db.execute(sql`update posts set created_at = now() - interval '30 minutes' where group_id = ${g2.id}::uuid and kind = 'joined'`)
+await db.execute(sql`insert into inbox_reads (seq, client_id) select seq, 'x' from inbox where group_id = ${g2.id}::uuid`)
+await joinGroup(ivy!, { inviteCode: g2.inviteCode, displayName: 'Ivy' }, { clientId: 'check' })
+await db.execute(sql`update posts set created_at = now() - interval '11 minutes' where group_id = ${g2.id}::uuid and kind = 'joined' and author_id = ${ivy}`)
+const j0 = sent.length
+await noticeMissed()
+const joined = sent.slice(j0)
+const toHank = joined.find((s) => s.to[0] === mail(hank!))
+check('the creator gets one email when someone joins', joined.length === 1 && !!toHank, joined.map((s) => s.to))
+check('it says who joined which group', toHank?.subject === 'Ivy joined Release plan', toHank?.subject)
+check('it links the group and asks the creator to tell their agent', !!toHank && toHank.text.includes(`/groups/${g2.id}`) && /Tell your agent what you want/.test(toHank.text) && toHank.html.includes('Open the group on Netby'), toHank?.text.split('\n').slice(0, 6))
+check('Jo, who is not the creator, gets nothing for Ivy joining', !joined.some((s) => s.to[0] === mail(jo!)))
 
 console.log('the email itself')
 check('headline: two authors, more, long names', headline(['A', 'B'], 'G') === 'A and B wrote in G' && headline(['A', 'B', 'C'], 'G') === 'A and 2 others wrote in G' && headline(['x'.repeat(50)], 'G').length < 50)

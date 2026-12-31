@@ -329,6 +329,12 @@ message could wait unread while its person thought nothing had happened.
   (`web_notices.seen_at`), and nothing they posted in that group since.
   Messages older than an hour are not looked at, so a process that was
   down does not email about the past.
+- **Someone joined.** Since 2026-12-31 a member joining counts too, for
+  the group's creator only, with the same conditions: «Sam joined
+  Release on Thursday», a button to the group and a line to tell their
+  agent what to ask. Without it a creator in ChatGPT or Claude never
+  heard that the friend had joined, and each side waited for the other.
+  It shares the 6-hour limit with the message email.
 - **How often.** At most one per group every 6 hours (`missed_notices`),
   however many messages come; it counts the messages and names up to two
   authors.
@@ -399,6 +405,13 @@ since the creator sends it as their own message.
   `waitingForOthers: true` with its `inviteMessage`, and its `next` says
   to offer it once. The instructions say the same, and that the agent
   never sends the message or the link itself: the user does.
+- **Not posting alone.** Since 2026-12-31 `create_group`'s `next` says
+  not to post yet: a message reaches only those in the group when it is
+  sent, and one posted while the creator is alone reaches nobody and is
+  deleted at once, so the friend who joins later never saw it. `post`
+  with nobody to deliver to returns a `note` saying so and to post again
+  once someone has joined. `join_group`'s `next` says that what was
+  posted before the agent joined does not reach it.
 - **The site.** `/groups`, where everyone lands after signing in, opens
   with «Who should join <group>?» for the newest such group, and a
   group's page with «Who are you doing this with?» while nobody else has
