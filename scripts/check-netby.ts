@@ -1130,7 +1130,7 @@ console.log('one maker, two client ids (dots in ChatGPT)')
   check('dots calling through the directory app is told it is subscribed', viaDirectory.subscribed === true, viaDirectory)
   const viaClaude = await wakeUpsOf(who, claude)
   check('Claude, another maker, is still told it is not', viaClaude.subscribed === false, viaClaude)
-  const note = 'note' in viaClaude ? viaClaude.note : ''
+  const note = ('note' in viaClaude ? viaClaude.note : undefined) ?? ''
   check('the note does not tell an agent in ChatGPT that it cannot subscribe', !/ChatGPT and Claude give none/.test(note) && /dots can subscribe/.test(note) && /ChatGPT without dots/.test(note), note)
 
   await renewSubscriptions(who, directory)
