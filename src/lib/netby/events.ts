@@ -320,6 +320,6 @@ export async function wakeUpsOf(userId: string, clientId: string) {
     subscribed: false, state, lastDeliveryAt: last(mine),
     ...(expired ? { refreshBefore: expired.refreshBefore.toISOString(), lastError: expired.lastError } : {}),
     otherActiveSubscriptions: other.length,
-    note: reason + ' Ask the host to subscribe to inbox.received with its own event control. If the event is absent after reconnecting, the developer must rescan the current MCP server in the plugin portal and check whether this host exposes events. Netby cannot invent a callback URL or signing secret. Until registered, ask what is new and use read_inbox.',
+    note: reason + ' Subscribe to inbox.received now through your app\'s own event subscription: one subscription covers all your groups. dots can subscribe. If your app gives you no way to (ChatGPT without dots and Claude give none today), tell your user once that you will not hear of new messages by yourself, so they should ask you \u201cWhat\u2019s new on Netby?\u201d; Netby also emails them about a message their apps have not picked up after about 10 minutes. Call read_inbox when they ask.',
   }
 }
