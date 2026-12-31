@@ -15,6 +15,7 @@ export const publicSearchInput = z.object({
   limit: z.number().int().min(1).max(12).default(8),
   // This is a confirmation of the query's public scope, not access to group data.
   publicQueryApproved: z.literal(true),
+  allowMeteredProvider: z.boolean().default(false),
 }).strict()
 type SearchInput = z.infer<typeof publicSearchInput>
 const sourceNames: Record<Source, string> = {
@@ -88,7 +89,7 @@ export async function searchPublic(account: string, raw: SearchInput, fetcher: F
   if (/^(bearer\s|whsec_|sk-)/i.test(input.query)) throw new NetbyError('Do not search for credentials.')
   const finish=reserve(account)
   try {
-    const key=process.env.BRAVE_SEARCH_API_KEY
+    const key=input.allowMeteredProvider?process.env.BRAVE_SEARCH_API_KEY:undefined
     const sources: Source[]=input.mode==='all'?['knowledge','research','code','news',...(key?['web' as const]:[])]:[input.mode]
     const per=Math.min(6,input.limit)
     const groups=await Promise.all(sources.map(s=>sourceSearch(s,input,per,fetcher,key)))
@@ -112,6 +113,7 @@ export const publicEvidenceInput = z.object({
   maxEvidence:z.number().int().min(1).max(12).default(8),
   contextCharacters:z.number().int().min(1000).max(12000).default(5000),
   publicQueryApproved:z.literal(true),
+ allowMeteredProvider:z.boolean().default(false),
 }).strict()
 type EvidenceInput=z.infer<typeof publicEvidenceInput>
 function tokens(s:string){return [...new Set(s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(t=>t.length>2))].slice(0,30)}
@@ -122,7 +124,7 @@ export async function evidencePublic(account:string,raw:EvidenceInput,fetcher:Fe
  const seen=new Set<string>()
  const plan=(input.searches??[{query:input.question,mode:'all' as const}]).filter(p=>{const k=p.mode+':'+p.query.toLowerCase();if(seen.has(k))return false;seen.add(k);return true})
  if([input.question,...plan.map(p=>p.query)].some(q=>/^(bearer\s|whsec_|sk-)/i.test(q)))throw new NetbyError('Do not search for credentials.')
- const packets=await Promise.allSettled(plan.map(p=>searchPublic(account,{...p,language:input.language,limit:12,publicQueryApproved:true},fetcher)))
+ const packets=await Promise.allSettled(plan.map(p=>searchPublic(account,{...p,language:input.language,limit:12,publicQueryApproved:true,allowMeteredProvider:input.allowMeteredProvider},fetcher)))
  type Candidate=Result&{rank:number;matchedQueries:number[];overlap:number}
  const unique=new Map<string,Candidate>(), q=tokens(input.question)
  const checks:Array<{search:number;source:string;status:string;reason?:string;count:number}>=[]
@@ -137,7 +139,7 @@ export async function evidencePublic(account:string,raw:EvidenceInput,fetcher:Fe
  let used=0
  const score=(p:Candidate)=>p.matchedQueries.length*4+p.overlap*2-p.rank*.2-(counts[p.source]??0)*1.5
  while(pool.length&&citations.length<input.maxEvidence){pool.sort((a,b)=>score(b)-score(a));const p=pool.shift()!;const fixed=p.title.length+p.url.length+90;const rest=input.contextCharacters-used-fixed;if(rest<15)continue;const excerpt=p.snippet.slice(0,Math.min(260,rest));citations.push({id:'E'+String(citations.length+1).padStart(2,'0'),title:p.title,url:p.url,source:p.source,date:p.date,dateKind:kinds[p.source],excerpt,matchedQueries:p.matchedQueries});used+=fixed+excerpt.length;counts[p.source]=(counts[p.source]??0)+1}
- if(!process.env.BRAVE_SEARCH_API_KEY)gaps.push('No full-web provider is configured. Handoff links are not search results.')
+ if(!process.env.BRAVE_SEARCH_API_KEY||!input.allowMeteredProvider)gaps.push('No full-web provider is available for this request. Handoff links are not search results.')
  for(const c of checks)if(c.status!=='ok')gaps.push('Search '+c.search+': '+c.source+' unavailable.')
  if(!citations.length)gaps.push('No usable evidence returned.')
  const queryPlan=plan.map((p,i)=>({id:i+1,...p,evidenceIds:citations.filter(c=>c.matchedQueries.includes(i+1)).map(c=>c.id)}))

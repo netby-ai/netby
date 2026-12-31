@@ -15,7 +15,7 @@ const mock:typeof fetch=async (input, init)=>{
  if(u.hostname==='api.search.brave.com'){assert.equal(h.get('X-Subscription-Token'),secret);return Response.json({web:{results:[{title:'Public page',url:'https://example.org'}]}})}
  throw Error('unexpected domain')
 }
-const input=publicSearchInput.parse({query:'public evidence',publicQueryApproved:true,limit:12})
+const input=publicSearchInput.parse({query:'public evidence',publicQueryApproved:true,allowMeteredProvider:true,limit:12})
 assert.equal(publicSearchInput.safeParse({query:'private',publicQueryApproved:false}).success,false)
 const data=await searchPublic('private-account',input,mock)
 assert.equal(calls,5);assert.equal(data.organic.length,4);assert.equal(data.organic[0]?.snippet,'evidence')

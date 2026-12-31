@@ -2,6 +2,7 @@ import handler, { createServerEntry } from '@tanstack/react-start/server-entry'
 import { alert, installCrashAlerts, routeOf } from '#/lib/netby/alerts'
 import { authBaseUrl, cookieDomain } from '#/lib/auth/config'
 import { countVisit, markToSet, sourceCookie } from '#/lib/netby/sources'
+import { handleSearchGateway } from '#/lib/netby/search-gateway'
 
 /* The server's entry: TanStack Start's own handler, with one addition:
    an answer of 500 or more, or a request that throws, is an alert
@@ -22,6 +23,8 @@ export default createServerEntry({
     }
     let res: Response
     try {
+      const publicSearch = await handleSearchGateway(request)
+      if (publicSearch) return publicSearch
       res = await handler.fetch(request, opts)
     } catch (e) {
       alert('server error', { method: request.method, path: route(), error: (e as Error)?.name ?? 'unknown' })
