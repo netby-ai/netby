@@ -12,3 +12,11 @@ const b=await lookupPublicRecords(input,fake);assert.equal(b.sourceCalls,0);asse
 await assert.rejects(lookupPublicRecords(publicRecordsInput.parse({records:[{kind:'github_repository',id:'http://127.0.0.1'}],publicQueryApproved:true}),fake))
 assert.equal(calls,3)
 console.log('Exact public record batching passed: parallel public metadata, provenance, no private host, cache.')
+let doiCalls=0
+const doiFetch:typeof fetch=async input=>{
+ doiCalls++;const u=new URL(String(input));assert.equal(u.pathname,'/works');assert.equal(u.searchParams.get('filter'),'doi:10.1234/one,doi:10.1234/two')
+ return Response.json({message:{items:[{DOI:'10.1234/two',title:['Second'],author:[{family:'B'}],published:{'date-parts':[[2020]]}},{DOI:'10.1234/one',title:['First'],author:[{family:'A'}],published:{'date-parts':[[2021]]}}]}})
+}
+const doi=await lookupPublicRecords(publicRecordsInput.parse({records:['10.1234/one','10.1234/two'].map(id=>({kind:'crossref_doi',id})),publicQueryApproved:true}),doiFetch)
+assert.equal(doiCalls,1);assert.equal(doi.sourceCalls,1);assert.equal(doi.records[0]?.title,'First');assert.equal(doi.records[1]?.title,'Second')
+console.log('Crossref DOI OR-filter batch: two exact records in one provider call.')
