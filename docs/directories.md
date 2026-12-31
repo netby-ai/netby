@@ -65,11 +65,7 @@ Comes from the registry. Its own submission form is closed for now.
 
 ## Smithery
 
-Needs a Smithery account. At smithery.ai/new enter `https://netby.ai/mcp`
-and follow the steps; Smithery finds the OAuth sign-in from the server's
-401 and registers itself with a Client ID Metadata Document. Its scan
-asks you to sign in to Netby, so it can read the tools. Then fill in the
-texts above.
+Smithery shut down on 31 October 2026 and its directory moved to Arcade.dev, so Netby is not listed there.
 
 ## mcpservers.org
 
