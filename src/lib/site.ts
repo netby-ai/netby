@@ -12,7 +12,7 @@ export const SITE = {
   operator: 'Nurdaulet Bolatov',
   /* The date the privacy policy and terms below took effect. Change it
      with their text. */
-  effective: '31 December 2026',
+  effective: '1 January 2027',
   /* Netby's pages in the two plugin directories, where a person adds it
      in one tap: ChatGPT's (approved by OpenAI on 2026-12-29) and
      Claude's (the connector together with the skill in plugin/). */

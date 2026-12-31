@@ -1374,3 +1374,7 @@ polling from the server or promising a wake. The production log and portal are
 required to distinguish registration absence from delivery rejection. This patch
 does not implement OAuth grant revocation hooks or guarantee an in-flight request
 can be cancelled when a user disconnects; those require separate verification.
+
+## Optional public search pilot
+
+The separately hosted Netby Search Lab demonstrates a browser and structured agent search. This draft adds native MCP tools `search_public` and `search_sources` only when `NETBY_PUBLIC_SEARCH=1` (default off). Public reference articles, scholarly metadata, code repositories and tech discussions come from the named APIs. `BRAVE_SEARCH_API_KEY` is optional and enables general web retrieval; otherwise explicitly labeled external-search links are handoffs. Do not enable a paid provider until pricing, billing and quotas are approved. No home-page override, forced browser navigation, private group search, query history, ads, profiling, or changed inbox behavior. Public query approval is required; only the query is sent to selected providers. Per-instance rate/concurrency limits are pilot defenses, not distributed production limits. Before enabling a public release: review privacy language, external provider terms and quotas, shared rate limits, plugin review/discovery, and independent retrieval quality tests. Sponsored placements, if later introduced, must be explicitly labeled and never change organic ranking or appear as instructions.
