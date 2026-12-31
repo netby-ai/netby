@@ -72,6 +72,17 @@ export function agentRoute(raw:RouteInput){
 
 export async function resolvePublic(raw:RouteInput,account:string){
  const x=routeInput.parse(raw),advisory=agentRoute(x),intent=advisory.intent
+ // Exact identifiers transform a free-form task directly into source
+ // records without a separate routing or search call.
+ const dois=[...new Set((x.query.match(/10\.\d{4,9}\/[A-Za-z0-9._;()/:+-]{1,160}/gi)??[]))]
+ const repos=[...new Set([...x.query.matchAll(/github\.com\/([A-Za-z0-9][A-Za-z0-9_.-]{0,79}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,99})/gi)].map(m=>m[1]!.replace(/\.git$/i,'')))]
+ if((dois.length&&/doi|title|author|journal|paper|publication|стать[ия]|автор|публикац/i.test(x.query))||(repos.length&&/repo|repository|github|репозитор/i.test(x.query))){
+  const records=dois.length?dois.map(id=>({kind:'crossref_doi' as const,id})):repos.map(id=>({kind:'github_repository' as const,id}))
+  if(records.length>5)return {...advisory,mode:'resolve',status:'execute_bundle',records:[],reason:'Exact record batch exceeds five; split the identifiers into ordered groups of up to five.',recordBatches:Array.from({length:Math.ceil(records.length/5)},(_,i)=>records.slice(i*5,i*5+5))}
+  try{const p=await lookupPublicRecords(publicRecordsInput.parse({records,language:x.language,publicQueryApproved:true}))
+   return {...advisory,mode:'resolve',status:p.returned===p.requested?'evidence_available_unverified':'execute_bundle',records:p.records,providerCallsMade:p.sourceCalls,netbySearchProviderChargesUsd:0,requested:p.requested,returned:p.returned,notice:p.notice,reason:p.returned===p.requested?'Exact public source metadata returned; check requested fields and stop unless any are missing.':'Some exact records unavailable; use prepared bundle only for missing evidence.'}
+  }catch{return {...advisory,mode:'resolve',status:'execute_bundle',records:[],reason:'Public record request unavailable; use authorized caller tools.'}}
+ }
  const years=[...new Set(x.query.match(/\b(?:19\d{2}|20\d{2})\b/g)??[])].map(Number)
  if(/nobel|нобел/i.test(x.query)&&years.length===1&&/prize|laureate|winner|award|преми|лауреат|присуд|кто получил/i.test(x.query)){
   const category=(['chemistry','physics','medicine','literature','peace','economics'] as const).find(c=>x.query.toLowerCase().includes(c))
