@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { publicSearchInput, searchPublic } from '../src/lib/netby/public-search'
+import { publicSearchInput, searchPublic, publicEvidenceInput, evidencePublic } from '../src/lib/netby/public-search'
 const secret='mock-key'
 process.env.BRAVE_SEARCH_API_KEY=secret
 let calls=0
@@ -29,6 +29,8 @@ await assert.rejects(searchPublic('private-account',publicSearchInput.parse({que
 assert.equal(calls,before)
 for(let i=0;i<3;i++)await searchPublic('private-account',publicSearchInput.parse({query:'test',publicQueryApproved:true,mode:'web'}),mock)
 await assert.rejects(searchPublic('private-account',input,mock),/busy/)
+const pack=await evidencePublic('evidence-test',publicEvidenceInput.parse({question:'public evidence',searches:[{query:'public evidence',mode:'knowledge'},{query:'public evidence',mode:'knowledge'},{query:'public research',mode:'research'}],maxEvidence:4,contextCharacters:1000,publicQueryApproved:true}),mock)
+assert.equal(pack.queryPlan.length,2);assert.equal(pack.citations.length,2);assert.ok(pack.coverage.evidenceContextCharacters<=1000);assert.equal(pack.sponsored.length,0)
 console.log('Public search checks passed: source limits, no account forwarding, consent, no advertising, URL safety, key handling, failures, quotas.')
 
 const {createMcpHandler}=await import('@modelcontextprotocol/server')
@@ -44,11 +46,14 @@ process.env.NETBY_PUBLIC_SEARCH='1'
 const list=(await rpc('tools/list')).result.tools
 assert.equal(list.find((t:any)=>t.name==='search_public').annotations.openWorldHint,true)
 assert.equal(list.find((t:any)=>t.name==='search_sources').annotations.openWorldHint,false)
+assert.equal(list.find((t:any)=>t.name==='search_evidence').annotations.openWorldHint,true)
 const realFetch=globalThis.fetch
 globalThis.fetch=mock
 try{
  const response=await rpc('tools/call',{name:'search_public',arguments:{query:'public evidence',mode:'knowledge',publicQueryApproved:true}})
  assert.equal(response.result.structuredContent.organic[0].url,'https://en.wikipedia.org/?curid=42')
+ const evidence=await rpc('tools/call',{name:'search_evidence',arguments:{question:'public evidence',searches:[{query:'public evidence',mode:'knowledge'}],publicQueryApproved:true}})
+ assert.equal(evidence.result.structuredContent.citations[0].id,'E01')
  const noApproval=await rpc('tools/call',{name:'search_public',arguments:{query:'public evidence',mode:'knowledge'}})
  assert.ok(noApproval.error||noApproval.result?.isError)
 }finally{globalThis.fetch=realFetch;delete process.env.NETBY_PUBLIC_SEARCH}
