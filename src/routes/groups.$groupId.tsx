@@ -1,4 +1,4 @@
-import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { createFileRoute, isRedirect, useRouter } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { GroupView } from '#/components/Account'
 import { Site } from '#/components/Site'
@@ -7,10 +7,16 @@ import { deleteMyGroup, myGroup, sendToMyGroup, type GroupItem } from '#/lib/acc
 /* One of the signed-in person's groups: its conversation since they
    joined, fifty entries at a time, a box to write to it (browser.ts) and
    the person's invite link. A group they are not in reads as not
-   found, the same as one that does not exist. */
+   found, the same as one that does not exist. Someone signed out is sent
+   to sign in and back here: the links in Netby's emails open this page,
+   often on a phone that is not signed in. */
 export const Route = createFileRoute('/groups/$groupId')({
   head: () => ({ meta: [{ title: 'Group | Netby' }] }),
-  loader: ({ params }) => myGroup({ data: { groupId: params.groupId } }).catch(() => ({ found: false as const })),
+  loader: ({ params }) =>
+    myGroup({ data: { groupId: params.groupId } }).catch((e: unknown) => {
+      if (isRedirect(e)) throw e
+      return { found: false as const }
+    }),
   component: Group,
 })
 

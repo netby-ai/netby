@@ -20,7 +20,8 @@ import { botUsername } from './telegram/api'
    About 10 minutes after a message is posted, if none of a recipient's
    apps has it (no read by any app, no webhook delivered for it, the
    group's page not opened since, nothing they posted in the group since),
-   they get one email:
+   they get one email. Someone joining a group gets its creator the same
+   email, worded for the join, so that both sides do not wait:
 
    - who wrote and in which group, a button to read it on netby.ai, and a
      tip chosen by the apps they use (dots: subscribe; another agent: ask
@@ -52,6 +53,8 @@ export type MissedEmail = {
   group: string
   authors: Array<string>
   messages: number
+  /* Who joined, when the email is only about people joining (messages 0). */
+  joiners?: Array<string>
   link: string
   stopLink: string
   tip: MissedTip
@@ -59,21 +62,25 @@ export type MissedEmail = {
 
 /* ── Who is due ────────────────────────────────────────────────────── */
 
-type Due = { user_id: string; group_id: string; title: string; messages: number; authors: Array<string | null> }
+type Due = { user_id: string; group_id: string; title: string; messages: number; authors: Array<string | null>; joiners: Array<string | null> }
 
 /* Every (person, group) with a message posted 10 to 60 minutes ago that
    none of the person's apps has, and no email about that group in the
-   last 6 hours. */
+   last 6 hours. Someone joining counts too, for the group's creator only:
+   an agent that is not woken would never tell them, and each side would
+   wait for the other. */
 async function due(limit: number): Promise<Array<Due>> {
   const r = await db.execute(sql`
-    select i.user_id, i.group_id, g.title, count(*)::int as messages,
-      array_agg(mb.display_name order by p.created_at desc) as authors
+    select i.user_id, i.group_id, g.title,
+      count(*) filter (where p.kind = 'message')::int as messages,
+      coalesce(array_agg(mb.display_name order by p.created_at desc) filter (where p.kind = 'message'), '{}') as authors,
+      coalesce(array_agg(mb.display_name order by p.created_at desc) filter (where p.kind = 'joined'), '{}') as joiners
     from posts p
     join groups g on g.id = p.group_id and g.personal_of is null
     join inbox i on i.post_id = p.id
     join members me on me.group_id = i.group_id and me.user_id = i.user_id
     left join members mb on mb.group_id = p.group_id and mb.user_id = p.author_id
-    where p.kind = 'message' and p.content_deleted_at is null
+    where (p.kind = 'message' or (p.kind = 'joined' and i.user_id = g.created_by)) and p.content_deleted_at is null
       and p.created_at < now() - ${`${MISSED_AFTER_MINUTES} minutes`}::interval
       and p.created_at > now() - ${`${LOOK_BACK_MINUTES} minutes`}::interval
       and i.user_id not like 'telegram:%'
@@ -156,6 +163,7 @@ export async function noticeMissed(limit = 50): Promise<number> {
         group: d.title,
         authors: [...new Set(d.authors.map((a) => a ?? 'Someone'))],
         messages: d.messages,
+        joiners: [...new Set(d.joiners.map((a) => a ?? 'Someone'))],
         link: `${origin}/groups/${d.group_id}`,
         stopLink: `${origin}/unsubscribe?t=${encodeURIComponent(stopToken(d.user_id))}`,
         tip: await tipFor(d.user_id),
@@ -187,19 +195,25 @@ export function headline(authors: Array<string>, group: string): string {
   return `${who} wrote in ${line(group)}`
 }
 
+export function joinedHeadline(joiners: Array<string>, group: string): string {
+  const [a, b] = joiners.map((x) => line(x, 32))
+  const who = joiners.length <= 1 ? a ?? 'Someone' : joiners.length === 2 ? `${a} and ${b}` : `${a} and ${joiners.length - 1} others`
+  return `${who} joined ${line(group)}`
+}
+
 const SUBSCRIBE = 'Subscribe to new Netby messages (inbox.received).'
 const WHATS_NEW = 'What\u2019s new on Netby?'
 
 /* The tip as plain sentences, each one a paragraph. A quoted phrase is
    what to say to the agent. */
-function tipParts(tip: MissedTip): { title: string; paragraphs: Array<Array<string | { say: string } | { link: string; text: string }>> } {
+function tipParts(tip: MissedTip, joined = false): { title: string; paragraphs: Array<Array<string | { say: string } | { link: string; text: string }>> } {
   const telegram = (bot: string | null) => (bot ? { link: `https://t.me/${bot}`, text: `@${bot}` } : 'Netby\u2019s bot')
   switch (tip.kind) {
     case 'dots':
       return {
         title: 'So dots tells you next time',
         paragraphs: [
-          ['Your agent was not woken when this message came, because it has not subscribed to new Netby messages. If you use dots, ask it once:'],
+          [`Your agent was not woken when ${joined ? 'they joined' : 'this message came'}, because it has not subscribed to new Netby messages. If you use dots, ask it once:`],
           [{ say: SUBSCRIBE }],
           ['From then on dots wakes up when someone writes. Waking up on new messages works only in dots today. In ChatGPT without dots, ask ', { say: WHATS_NEW }, ' when you want to check.'],
         ],
@@ -233,11 +247,16 @@ function tipParts(tip: MissedTip): { title: string; paragraphs: Array<Array<stri
 }
 
 export function missedEmail(m: MissedEmail): { subject: string; text: string; html: string; stopLink: string } {
-  const subject = headline(m.authors, m.group)
+  const joinedOnly = m.messages === 0 && !!m.joiners?.length
+  const subject = joinedOnly ? joinedHeadline(m.joiners!, m.group) : headline(m.authors, m.group)
   const it = m.messages === 1 ? 'it' : 'them'
-  const lede = `None of your apps has picked ${it} up yet, so you may not have seen ${it}.`
+  const lede = joinedOnly
+    ? `Your agent can now ask ${m.joiners!.length === 1 ? 'them' : 'everyone'} there. Tell your agent what you want from the group, and it posts it.`
+    : `None of your apps has picked ${it} up yet, so you may not have seen ${it}.`
+  const action = joinedOnly ? 'Open the group' : `Read ${m.messages === 1 ? 'it' : `the ${m.messages} messages`}`
+  const button = joinedOnly ? `Open the group on ${SITE.name}` : `Read ${m.messages === 1 ? 'it' : 'them'} on ${SITE.name}`
   const quiet = `You get at most one email like this per group every ${MISSED_QUIET_HOURS} hours. ${SITE.name} keeps a message\u2019s text only until it reaches everyone, so it is not in this email.`
-  const tip = tipParts(m.tip)
+  const tip = tipParts(m.tip, joinedOnly)
 
   const textPart = (p: string | { say: string } | { link: string; text: string }) => (typeof p === 'string' ? p : 'say' in p ? `\u201c${p.say}\u201d` : `${p.text} (${p.link})`)
   const text = [
@@ -245,7 +264,7 @@ export function missedEmail(m: MissedEmail): { subject: string; text: string; ht
     '',
     lede,
     '',
-    `Read ${m.messages === 1 ? 'it' : `the ${m.messages} messages`} on ${SITE.name}:`,
+    `${action} on ${SITE.name}:`,
     m.link,
     '',
     tip.title,
@@ -284,7 +303,7 @@ export function missedEmail(m: MissedEmail): { subject: string; text: string; ht
 <tr><td style="background:#ffffff;border-radius:16px;padding:32px 28px;box-shadow:0 1px 2px rgba(20,22,28,0.04),0 8px 24px rgba(20,22,28,0.06)">
 <h1 style="margin:0 0 8px;font-size:24px;line-height:1.25;font-weight:600;color:#14161c">${escapeHtml(subject)}</h1>
 <p style="margin:0 0 24px;font-size:16px;line-height:1.55;color:#4a4f5c">${escapeHtml(lede)}</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="background:#14161c;border-radius:10px"><a href="${escapeHtml(m.link)}" style="display:block;padding:14px 20px;font-size:16px;font-weight:600;line-height:20px;color:#ffffff;text-decoration:none">Read ${m.messages === 1 ? 'it' : 'them'} on ${escapeHtml(SITE.name)}</a></td></tr></table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="background:#14161c;border-radius:10px"><a href="${escapeHtml(m.link)}" style="display:block;padding:14px 20px;font-size:16px;font-weight:600;line-height:20px;color:#ffffff;text-decoration:none">${escapeHtml(button)}</a></td></tr></table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:28px"><tr><td style="background:#eef2ff;border-radius:12px;padding:20px 20px 8px">
 <p style="margin:0 0 10px;font-size:12px;line-height:1.4;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:#1f47d6">${escapeHtml(tip.title)}</p>
 ${tipHtml}

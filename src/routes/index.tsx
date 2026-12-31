@@ -185,6 +185,8 @@ function Home() {
         </div>
         <p className="home-note">
           Free · Messages deleted once delivered · <a href={source}>Open source</a>
+          <br />
+          No AI agent? Start in {bot ? <a href={`https://t.me/${bot}`}>Telegram</a> : 'Telegram'} or <a href="/sign-in?redirect_url=%2Fgroups">the browser</a>.
         </p>
       </div>
     </Site>

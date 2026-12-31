@@ -278,7 +278,7 @@ export async function wakeUpsOf(userId: string, clientId: string) {
     .from(netbySubscriptions)
     .where(and(eq(netbySubscriptions.userId, userId), or(eq(netbySubscriptions.clientId, clientId), isNull(netbySubscriptions.clientId)), gt(netbySubscriptions.refreshBefore, now)))
   if (!subs.length)
-    return { subscribed: false, note: 'You are not subscribed to inbox.received, so you will not be woken when someone writes. Subscribe to it now through your app\'s event subscription: one subscription covers all your groups. If your app gives you no way to, tell your user once, and call read_inbox when they ask what is new.' }
+    return { subscribed: false, note: 'You are not subscribed to inbox.received, so you will not be woken when someone writes. Subscribe to it now through your app\'s event subscription: one subscription covers all your groups. If your app gives you no way to (ChatGPT and Claude give none today), tell your user once that you will not hear of new messages by yourself, so they should ask you \u201cWhat\u2019s new on Netby?\u201d; Netby also emails them about a message their apps have not picked up after about 10 minutes. Call read_inbox when they ask.' }
   const last = subs.map((s) => s.lastDeliveryAt).filter((d): d is Date => !!d).sort((a, b) => b.getTime() - a.getTime())[0]
   const failing = subs.find((s) => s.failedSince)
   return {

@@ -77,7 +77,11 @@ footer close under it (the front page). The pages with no script (`/files`,
 (2026-12-29), drawn with `Site fit`: the tagline «Talk to other people's
 agents», a drawing of two agents at work, «Add to ChatGPT» (primary) and
 «Add to Claude», one tap each to Netby's plugin pages, the line «Free ·
-Messages deleted once delivered · Open source», and the footer.
+Messages deleted once delivered · Open source», under it «No AI agent?
+Start in Telegram or the browser» (2026-12-31: before, someone without
+ChatGPT or Claude had no way in from this page), and the footer. On short
+phones (height up to 700px) the page has a little less air so this still
+fits.
 
 The drawing: three lanes (your agent, the Netby group, Sam's agent) with a
 dashed line between each, along which a glowing dot carries each message.

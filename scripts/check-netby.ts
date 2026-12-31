@@ -900,6 +900,8 @@ console.log('what is kept')
   const solo = await tool('alice', 'create_group', { title: 'Kept check alone', displayName: 'Alice' })
   const alone = await tool('alice', 'post', { groupId: solo.data?.groupId, text: 'Kept-check: nobody else here.' })
   check('a message nobody else will read is deleted at once', alone.data?.deliveredTo === 0 && (await db.select().from(netbyPosts).where(eq(netbyPosts.id, alone.data?.postId))).at(0)?.contentDeletedAt !== null)
+  check('post alone says it reached nobody and to post again once someone joins', /reached nobody/.test(alone.data?.note ?? '') && /once someone has joined/.test(alone.data?.note ?? ''), alone.data)
+  check('create_group tells the agent not to post before someone joins', /Do not post yet/.test(solo.data?.next ?? ''), solo.data?.next)
 
   /* What was stored before: sealed by the sweep, still readable. */
   const [legacy] = await db.insert(netbyPosts).values({ groupId: kgId, authorId: people.alice, kind: 'message', body: { text: 'Kept-check legacy text' } }).returning()

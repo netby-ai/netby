@@ -251,6 +251,8 @@ let code = ''
   check('a bad code: told how to write it', (lastTo(ALICE) ?? '').includes('8-character'))
   await send(text(ALICE, '/join ZZZZ2222'))
   check("the store's refusal is said as it is", (lastTo(ALICE) ?? '').includes('No group has this invite code'))
+  await send(text(ALICE, `/join https://netby.example/join/${code.toLowerCase()}?by=0123456789ab`))
+  check('/join takes a pasted invite link too', (lastTo(ALICE) ?? '').includes('already in'), lastTo(ALICE))
 
   const dupe = { update_id: ++updateId, message: text(ALICE, '/help') }
   calls.length = 0
