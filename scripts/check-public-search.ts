@@ -15,15 +15,15 @@ const mock:typeof fetch=async (input, init)=>{
  if(u.hostname==='api.search.brave.com'){assert.equal(h.get('X-Subscription-Token'),secret);return Response.json({web:{results:[{title:'Public page',url:'https://example.org'}]}})}
  throw Error('unexpected domain')
 }
-const input=publicSearchInput.parse({query:'public evidence',publicQueryApproved:true,allowMeteredProvider:true,limit:12})
+const input=publicSearchInput.parse({query:'public evidence',publicQueryApproved:true,limit:12})
 assert.equal(publicSearchInput.safeParse({query:'private',publicQueryApproved:false}).success,false)
 const data=await searchPublic('private-account',input,mock)
-assert.equal(calls,5);assert.equal(data.organic.length,4);assert.equal(data.organic[0]?.snippet,'evidence')
+assert.equal(calls,4);assert.equal(data.organic.length,3);assert.equal(data.organic[0]?.snippet,'evidence')
 assert.equal(data.providers.find(p=>p.source==='news')?.status,'unavailable')
 assert.equal(data.sponsored.length,0);assert.equal(data.organic.some(x=>x.url.startsWith('javascript:')),false);assert.ok(!JSON.stringify(data).includes(secret))
 delete process.env.BRAVE_SEARCH_API_KEY
 const web=await searchPublic('private-account',publicSearchInput.parse({query:'test',publicQueryApproved:true,mode:'web'}),mock)
-assert.equal(web.organic.length,0);assert.equal(calls,5);assert.equal(web.providers[0]?.status,'unavailable')
+assert.equal(web.organic.length,0);assert.equal(calls,4);assert.equal(web.providers[0]?.status,'unavailable')
 const before=calls
 await assert.rejects(searchPublic('private-account',publicSearchInput.parse({query:'whsec_bad',publicQueryApproved:true}),mock))
 assert.equal(calls,before)

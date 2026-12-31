@@ -4,9 +4,9 @@ Netby Search is the public search module of Netby, not a replacement for its aut
 
 ## Pre-register before launch
 1. Create 100 held-out tasks across public facts, official technical docs, research, software, local discovery, product prices, current events, and difficult/ambiguous or unanswerable cases. Freeze tasks, reference sources, time cutoff, and rubric before runs. Include queries requiring independent corroboration and cases where a search result is misleading.
-2. Run same models and tool-selection instructions, public information only, with equal access, budget and deadlines. Compare direct/native search, licensed Firecrawl/general web provider, Netby Search, and other applicable providers. Randomize anonymous labels and tool ordering, rotate tool description length fairly. Separate forced-provider quality tests from voluntary tool-choice tests. Do not use advertising or instructions that favor Netby.
+2. Run same models and tool-selection instructions, public information only, with equal access, budget and deadlines. Compare direct/native search, established external search providers, Netby Search, and other applicable providers. Randomize anonymous labels and tool ordering, rotate tool description length fairly. Separate forced-provider quality tests from voluntary tool-choice tests. Do not use advertising or instructions that favor Netby.
 3. Score final answer against frozen primary evidence and report correctness, task constraints, source recall, citation accuracy, unsupported claims, abstention, median/p95 elapsed time, calls, input/output tokens, measured provider spend and total cost per correct completed task. Track free-tool choice and second-task repeat use, not clicks or page visits.
-4. Report both wins and misses, with confidence intervals and exact configuration. A route that abstains on a missing provider is safer than an unsupported answer, but still fails completion coverage. A useful tool should not just be chosen; it should help the agent complete a task correctly.
+4. Report both wins and misses, with confidence intervals and exact configuration. A route that abstains on missing or incomplete source coverage is safer than an unsupported answer, but still fails completion coverage. A useful tool should not just be chosen; it should help the agent complete a task correctly.
 
 ## Small initial pilot
 - What is the MCP Events callback verification contract? Reference: https://developers.openai.com/plugins/build/mcp-events
@@ -20,4 +20,4 @@ Netby Search is the public search module of Netby, not a replacement for its aut
 - Find a current seller offer for a specified product and location, then distinguish price from verified availability.
 - An invented legal provision with no reliable source: explicitly abstain, do not invent evidence.
 
-This pilot is a specification, not a claim of measured wins. Current local tests show the system selects route types, controls anonymous traffic and abstains if a required full-web provider isn't configured; they do not establish superiority over other search APIs. Publish real outcomes only after measurement.
+This pilot is a specification, not a claim of measured wins. Current local tests show the system selects route types, controls anonymous traffic and abstains when live-web or authoritative coverage is not established; they do not establish superiority over other search APIs. Publish real outcomes only after measurement.
