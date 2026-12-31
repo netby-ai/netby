@@ -94,6 +94,7 @@ export function callbackUrlProblem(raw: unknown): string | null {
     return 'delivery.url must be an https URL'
   }
   if (url.protocol !== 'https:') return 'delivery.url must use https'
+  if (url.hash) return 'delivery.url must not carry a fragment'
   if (url.username || url.password) return 'delivery.url must not carry credentials'
   const host = url.hostname.replace(/^\[|\]$/g, '')
   if (net.isIP(host) && !addressAllowed(host)) return 'delivery.url points at an address that is not allowed'
@@ -114,6 +115,8 @@ export async function postSigned(
   if (problem) return { ok: false, error: 'connection_refused' }
   const timestamp = Math.floor(Date.now() / 1000)
   return new Promise<PostResult>((resolve) => {
+    let deadline: ReturnType<typeof setTimeout> | undefined
+    const finish = (result: PostResult) => { if (deadline) clearTimeout(deadline); resolve(result) }
     const req = https.request(
       url,
       {
@@ -137,18 +140,21 @@ export async function postSigned(
         res.on('data', (c: Buffer) => {
           size += c.length
           if (size <= MAX_RESPONSE) chunks.push(c)
+          else req.destroy(Object.assign(new Error('response too large'), { code: 'EMSGSIZE' }))
         })
         res.on('end', () => {
           const status = res.statusCode ?? 0
           const text = Buffer.concat(chunks).toString('utf8')
-          if (status >= 200 && status < 300) resolve({ ok: true, status, text })
-          else resolve({ ok: false, status, error: status >= 500 ? 'http_5xx' : 'http_4xx' })
+          if (status >= 200 && status < 300) finish({ ok: true, status, text })
+          else finish({ ok: false, status, error: status >= 500 ? 'http_5xx' : 'http_4xx' })
         })
-        res.on('error', () => resolve({ ok: false, error: 'connection_refused' }))
+        res.on('error', () => finish({ ok: false, error: 'connection_refused' }))
       },
     )
+    // Socket timeout alone only limits inactivity; a slow trickle could hold a worker forever.
+    deadline = setTimeout(() => req.destroy(Object.assign(new Error('absolute timeout'), { code: 'ETIMEDOUT' })), TIMEOUT_MS)
     req.on('timeout', () => req.destroy(Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' })))
-    req.on('error', (e: NodeJS.ErrnoException) => resolve({ ok: false, error: categoryOf(e) }))
+    req.on('error', (e: NodeJS.ErrnoException) => finish({ ok: false, error: categoryOf(e) }))
     req.end(body)
   })
 }

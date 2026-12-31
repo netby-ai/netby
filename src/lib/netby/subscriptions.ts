@@ -16,7 +16,7 @@ import { safeError } from './log'
      survives restarts, as the spec asks of one.
    - Such a subscription is renewed for another 30 days whenever the same
      app calls Netby with the person's token (auth.ts, about once a minute
-     per token), and brought back if it lapsed in the last 7 days. A
+     per token). Expired subscriptions require an explicit verified subscribe. A
      subscription made with a number for ttlMs is left to the client: it
      asked for that lifetime, and the spec says a grant should not exceed
      it.
@@ -28,8 +28,7 @@ import { safeError } from './log'
 const DAY_MS = 86_400_000
 export const DEFAULT_TTL_MS = 30 * DAY_MS
 export const MAX_TTL_MS = 30 * DAY_MS
-/* A lapsed subscription is kept this long, so that the app's next call
-   can bring it back; prune deletes it after. */
+/* Keep a lapsed subscription for diagnostics and explicit resubscribe. */
 export const REVIVE_WITHIN_MS = 7 * DAY_MS
 /* Renewed only when less than this is left, so the write happens about
    once a day per subscription, not on every request. */
@@ -40,8 +39,8 @@ const STILL_FAILING_WITHIN_MS = DAY_MS
 const ms = (n: number) => sql`${`${n} milliseconds`}::interval`
 
 /* That this person's app (an OAuth client) called Netby: its
-   server-default subscriptions live another 30 days. A row from before
-   client ids were kept (null) counts for every client, as in wakeUpsOf.
+   live server-default subscriptions live another 30 days. Expired or
+   legacy client-less rows require an explicit verified subscribe.
    Never fails the request. */
 export async function renewSubscriptions(userId: string, clientId: string): Promise<void> {
   if (!clientId) return
@@ -50,17 +49,16 @@ export async function renewSubscriptions(userId: string, clientId: string): Prom
       with due as (
         select id, refresh_before as old from subscriptions
         where user_id = ${userId}
-          and (client_id = ${clientId} or client_id is null)
+          and client_id = ${clientId}
           and ttl_ms is null
-          and refresh_before > now() - ${ms(REVIVE_WITHIN_MS)}
+          and refresh_before > now()
           and refresh_before < now() + ${ms(RENEW_WHEN_LEFT_MS)}
         for update skip locked)
       update subscriptions s set refresh_before = now() + ${ms(DEFAULT_TTL_MS)}
       from due where s.id = due.id
       returning s.id, due.old`)
     for (const r of renewed.rows) {
-      const lapsed = new Date(r.old).getTime() <= Date.now()
-      console.log(`netby subscription: ${lapsed ? 'revived' : 'renewed'}`, JSON.stringify({ sub: r.id.slice(0, 10), client: clientId, ...(lapsed ? { lapsedAt: new Date(r.old).toISOString() } : {}) }))
+      console.log('netby subscription: renewed', JSON.stringify({ sub: r.id.slice(0, 10), client: clientId }))
     }
   } catch (e) {
     console.error('netby subscription renew:', safeError(e))
@@ -88,7 +86,7 @@ export async function dropFailingSubscriptions(): Promise<Array<string>> {
   return ids
 }
 
-/* Lapsed past the time it could be brought back. */
+/* Remove expired diagnostic rows after seven days. */
 export async function pruneLapsedSubscriptions(): Promise<void> {
   await db.delete(netbySubscriptions).where(sql`${netbySubscriptions.refreshBefore} < now() - ${ms(REVIVE_WITHIN_MS)}`)
 }
