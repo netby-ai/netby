@@ -37,3 +37,28 @@ A separate, context-free agent chose: (1) exact final NASA OSIRIS-REx Bennu retu
 Native: 3 / 15 / 44 seconds (62 total; 16 ordinary web calls). Netby: 8 / 10 / 22 seconds (40 total; 4 Netby attempts including one length rejection, 0 upstream, 8 ordinary web calls). Both verified NASA 121.6g, 2024-02-15, 60g goal and official tariff rows £1.65/€3/$4.99. Both identified five plausible new retail offers; neither could verify physical factory seals without contact, local availability and prices differed across indexed pages (native four vs Netby three explicit local delivery/pickup records). The strict SSD completeness requirement was not fully met; do not count it as an equal-accuracy win. Aggregate speed ratio 1.55x, exact-fact loss 3 vs 8, comparative 1.5x, shopping 2x timing only. No universal twofold speedup. This uncovered a route-input length failure and weak multi-entity query splitting; long prompts now support 1600 characters, preserve task clauses, and provide parallel source-specific queries where identifiable. Retest on new blind tasks without selecting only supported domains.
 
 Second frozen independent suite: Nobel chemistry exact fact 10 s native/12 s Netby (both official announcement PDF); three museum CC0 policies 13/9 s (three official policies); Almaty sourdough stores 90/45 s (five advertised retail offers in each branch, current physical stock unverified; nonidentical menus/products, no strict quality superiority assertion). Total 113/66 s, 1.71× timing only. Netby used 3 routing calls and 13 ordinary web calls, no direct provider evidence on these tasks. No claim of 2× across arbitrary questions. New source adapters are tested on different future tasks rather than rerunning known holdout answers as a performance demonstration.
+
+## Cold bulk DOI trial: independent verification anchors
+
+The two arms received these same five DOI identifiers, with exact publication title, first author, year, journal and authoritative URL as the frozen requirements. Native: 23:14:14–23:14:36 UTC, 6 calls, 22 seconds. Netby: 23:14:22–23:14:30 UTC, 1 MCP tool call (1.018 s), one upstream, no cache hits, 8 seconds. All five matched.
+
+| DOI | First author | Year | Journal |
+|---|---|---:|---|
+| [10.1038/nature16961](https://doi.org/10.1038/nature16961) | David Silver | 2016 | Nature |
+| [10.1038/nature24270](https://doi.org/10.1038/nature24270) | David Silver | 2017 | Nature |
+| [10.1038/s41586-020-2649-2](https://doi.org/10.1038/s41586-020-2649-2) | Charles R. Harris | 2020 | Nature |
+| [10.1103/PhysRevLett.116.061102](https://doi.org/10.1103/PhysRevLett.116.061102) | B. P. Abbott | 2016 | Physical Review Letters |
+| [10.1080/00031305.2016.1154108](https://doi.org/10.1080/00031305.2016.1154108) | Ronald L. Wasserstein | 2016 | The American Statistician |
+
+The ordinary-search arm encountered two failed publisher opens and verified via publisher PDF/search results; this is part of the observed workflow, not repeatable proof that every native attempt is slow. Netby retrieved exact records from the Crossref API. A single sample does not establish a statistical speed distribution. The next user-chosen YC question lost 6 vs 14 seconds; do not omit it.
+
+## Mixed held-out task evidence summary
+
+- Suite 1, final asteroid Bennu returned sample mass: both used [NASA's final announcement](https://science.nasa.gov/blogs/osiris-rex/2024/02/15/nasa-announces-osiris-rex-bulk-sample-mass/) (121.6 g, February 15 2024, 60 g goal).
+- Suite 1, public bicycle tariffs: both used [TfL 2026/27 tariff](https://foi.tfl.gov.uk/FOI-0778-2627/Fees%20and%20Charges%202026-27%20-%20Commissioner%20decision%20paper%20%28approved%29.pdf#page=13), [Paris Vélib’ offers](https://www.velib-metropole.fr/en/offers), and [NYC Citi Bike pricing](https://citibikenyc.com/pricing). 25-minute conventional rides: £1.65, €3, $4.99.
+- Suite 1, SSD: both checked the same three mandatory stores and five offers; seller sets differed. Native additionally found ITMAG and Pressplay, Netby Victory and Lexnet; X7 advertised prices differed across accessed copies. No independently verified factory seal, no contact, no assumed stock. Count time separately from strict completeness.
+- Suite 2, Chemistry Nobel 2024: both cited [official original announcement PDF](https://www.nobelprize.org/uploads/2024/10/press-chemistryprize2024-3.pdf#page=1) dated October 9, 2024; Baker 1/2 and Hassabis and Jumper jointly 1/2 (1/4 each). The original PDF was required, not merely API metadata; adding subsequent award API support does not retroactively win this task.
+- Suite 2, museum licensing: both checked [Met](https://www.metmuseum.org/policies/frequently-asked-questions-image-and-data-resources), [Rijksmuseum](https://data.rijksmuseum.nl/policy), [Smithsonian](https://www.si.edu/openaccess/faq); commercial reuse for eligible CC0/public-domain images, attribution recommended rather than required under CC0, separate third-party/other rights and noneligible image constraints.
+- Suite 2, sourdough: both found five qualifying advertised loaves under the cap but different sets. Native had La Tartine/BAL and Netby Qulpynai/NutriNan among the distinct sellers. Menu prices and availability varied; no physical holiday stock verification. Count speed without claiming equal exhaustive coverage.
+
+Frozen design before results, no preparation of answers or editing task conditions afterward. Measurements include each agent's work from stopwatch start up to producing the result, not just endpoint latency. Tasks differed in date and source availability; no conclusion of universal 2×.
