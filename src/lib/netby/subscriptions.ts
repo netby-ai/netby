@@ -1,6 +1,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { db } from '#/db'
 import { netbyDeliveries, netbySubscriptions } from '#/db/schema'
+import { sameApp } from './apps'
 import { safeError } from './log'
 
 /* How long a webhook subscription lives, and what keeps it alive.
@@ -40,17 +41,27 @@ const STILL_FAILING_WITHIN_MS = DAY_MS
 const ms = (n: number) => sql`${`${n} milliseconds`}::interval`
 
 /* That this person's app (an OAuth client) called Netby: its
-   server-default subscriptions live another 30 days. A row from before
-   client ids were kept (null) counts for every client, as in wakeUpsOf.
-   Never fails the request. */
+   server-default subscriptions live another 30 days. The app is matched
+   as in wakeUpsOf (sameApp): ChatGPT's connector and its directory app
+   are one app, so dots' subscription made through one is kept alive by
+   calls through the other. A row from before client ids were kept (null)
+   counts for every client. Never fails the request. */
 export async function renewSubscriptions(userId: string, clientId: string): Promise<void> {
   if (!clientId) return
   try {
+    /* Usually nothing is due: a subscription is written about once a day. */
+    const due = await db.execute<{ id: string; client_id: string | null }>(sql`
+      select id, client_id from subscriptions
+      where user_id = ${userId}
+        and ttl_ms is null
+        and refresh_before > now() - ${ms(REVIVE_WITHIN_MS)}
+        and refresh_before < now() + ${ms(RENEW_WHEN_LEFT_MS)}`)
+    const ids = due.rows.filter((r) => r.client_id === null || sameApp(r.client_id, clientId)).map((r) => r.id)
+    if (!ids.length) return
     const renewed = await db.execute<{ id: string; old: Date | string }>(sql`
       with due as (
         select id, refresh_before as old from subscriptions
-        where user_id = ${userId}
-          and (client_id = ${clientId} or client_id is null)
+        where id in (${sql.join(ids.map((id) => sql`${id}`), sql`, `)})
           and ttl_ms is null
           and refresh_before > now() - ${ms(REVIVE_WITHIN_MS)}
           and refresh_before < now() + ${ms(RENEW_WHEN_LEFT_MS)}

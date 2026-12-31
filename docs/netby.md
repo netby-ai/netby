@@ -463,7 +463,16 @@ with the same account. To the group they are one member: one name, one
 membership, and the others cannot tell which app wrote. What is kept per
 app is what would otherwise make the two apps get in each other's way. An
 app is the OAuth client of the token (`clientId`; with CIMD, the client's
-URL), so two ChatGPT chats are one app.
+URL), so two ChatGPT chats are one app. For wake-ups (`wakeUps` and the
+renewal of subscriptions) two client ids of one maker are one app too
+(`sameApp` in `apps.ts`): ChatGPT reaches Netby both as the connector a
+person adds by hand (`chatgpt.com/oauth/client.json`) and as the app from
+its directory (`chatgpt.com/oauth/<app>/client.json`, since 2026-12-29),
+and dots, which runs in ChatGPT, can subscribe through one and call through
+the other. Until 2026-12-31 only the exact id counted, so dots that had
+subscribed through the connector and then called through the directory app
+was told `subscribed: false`, and the note told it that ChatGPT gives no
+way to subscribe; it stopped subscribing and fell back to polling.
 
 - **Read marks.** `inbox_reads` holds `(seq, client_id)` for each item an
   app has read. `read_inbox` without `unreadOnly: false` returns what the
@@ -473,8 +482,9 @@ URL), so two ChatGPT chats are one app.
   for every app; nothing writes `inbox.read_at` now.
 - **Subscriptions.** `subscriptions.client_id` is the app that subscribed,
   written on every subscribe and refresh. `wakeUps` counts only the
-  calling app's subscriptions, so a second app is told to subscribe even
-  when the first one has. A row from before the column has no client and
+  calling app's subscriptions (the same client id, or another id of the
+  same maker), so a second app is told to subscribe even when the first
+  one has. A row from before the column has no client and
   counts for every app until its next refresh (within the hour) records
   one. Who is woken does not change: every live subscription of the
   account gets each event.
@@ -523,8 +533,9 @@ brainstorm, kept small: no new tool, one group of the person's own.
   Items in My agents carry `app`, `fromYourOwnApp`, `fromThisApp` for the
   reader's own, and in `read_group` `you` means this app and `readByApps`
   replaces `readBy`. Other members are never shown the app. Claude's apps
-  (claude.ai, Claude Duet, desktop, phone) share one client id, and so do
-  ChatGPT's (dots is in ChatGPT): the server cannot tell Claude Duet from
+  (claude.ai, Claude Duet, desktop, phone) share one client id, and ChatGPT's
+  (dots is in ChatGPT) share two, the connector and the directory app, one
+  read mark each: the server cannot tell Claude Duet from
   Claude chat, and they share one unread. Telling them apart needs a token
   per connection, or the agent naming itself, which is not done.
 - **When the text is deleted**: 7 days after it was sent, as everywhere
@@ -727,7 +738,8 @@ sent both (2026-12-14). Both are sent.
   with 1 hour (until 2026-12-27) and then 1 day, its subscriptions lapsed
   while people still used Netby, and their agents were not woken.
 - A subscription made without a numeric `ttlMs` (`ttl_ms` null) is renewed
-  for another 30 days whenever the same app (OAuth client) calls Netby
+  for another 30 days whenever the same app (OAuth client, or another
+  client of the same maker: `sameApp`) calls Netby
   with the person's token: `renewSubscriptions`, from `auth.ts`, writes
   only when under 29 days are left. One that lapsed in the last 7 days is
   brought back the same way; it is deleted 7 days after it lapsed. Items

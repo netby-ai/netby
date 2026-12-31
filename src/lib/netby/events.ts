@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto'
-import { and, count, eq, gt, isNull, lte, or } from 'drizzle-orm'
+import { and, count, eq, gt, lte } from 'drizzle-orm'
 import { ProtocolError, type McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { db } from '#/db'
 import { netbyDeliveries, netbyEndpoints, netbyInbox, netbySubscriptions } from '#/db/schema'
 import { open, seal } from '#/lib/seal'
+import { sameApp } from './apps'
 import type { NetbyPrincipal } from './auth'
 import { sealKey } from './config'
 import { decodeCursor, encodeCursor, enqueueReplay, EVENT_NAME, previousSecretUntil, watermark } from './delivery'
@@ -267,18 +268,21 @@ async function olderSkipped(userId: string, after: number, since: Date): Promise
 
 /* For list_groups: whether the caller's app holds a live subscription, so
    the agent can tell its user whether they will be woken. Only the calling
-   client's subscriptions count: another app of the same person being
-   subscribed does not wake this one. A row from before client ids were
+   app's subscriptions count (sameApp: the same client id, or another id
+   of the same maker, as ChatGPT's connector and its directory app): an
+   app of another maker being subscribed does not wake this one. A row from before client ids were
    kept (null) counts for every client until its next refresh sets it.
    The URL is not shown: it is the app's. */
 export async function wakeUpsOf(userId: string, clientId: string) {
   const now = new Date()
-  const subs = await db
-    .select({ refreshBefore: netbySubscriptions.refreshBefore, lastDeliveryAt: netbySubscriptions.lastDeliveryAt, lastError: netbySubscriptions.lastError, failedSince: netbySubscriptions.failedSince })
-    .from(netbySubscriptions)
-    .where(and(eq(netbySubscriptions.userId, userId), or(eq(netbySubscriptions.clientId, clientId), isNull(netbySubscriptions.clientId)), gt(netbySubscriptions.refreshBefore, now)))
+  const subs = (
+    await db
+      .select({ clientId: netbySubscriptions.clientId, refreshBefore: netbySubscriptions.refreshBefore, lastDeliveryAt: netbySubscriptions.lastDeliveryAt, lastError: netbySubscriptions.lastError, failedSince: netbySubscriptions.failedSince })
+      .from(netbySubscriptions)
+      .where(and(eq(netbySubscriptions.userId, userId), gt(netbySubscriptions.refreshBefore, now)))
+  ).filter((s) => s.clientId === null || sameApp(s.clientId, clientId))
   if (!subs.length)
-    return { subscribed: false, note: 'You are not subscribed to inbox.received, so you will not be woken when someone writes. Subscribe to it now through your app\'s event subscription: one subscription covers all your groups. If your app gives you no way to (ChatGPT and Claude give none today), tell your user once that you will not hear of new messages by yourself, so they should ask you \u201cWhat\u2019s new on Netby?\u201d; Netby also emails them about a message their apps have not picked up after about 10 minutes. Call read_inbox when they ask.' }
+    return { subscribed: false, note: 'You are not subscribed to inbox.received, so you will not be woken when someone writes. Subscribe to it now through your app\'s event subscription: one subscription covers all your groups. dots can subscribe. If your app gives you no way to (ChatGPT without dots and Claude give none today), tell your user once that you will not hear of new messages by yourself, so they should ask you \u201cWhat\u2019s new on Netby?\u201d; Netby also emails them about a message their apps have not picked up after about 10 minutes. Call read_inbox when they ask.' }
   const last = subs.map((s) => s.lastDeliveryAt).filter((d): d is Date => !!d).sort((a, b) => b.getTime() - a.getTime())[0]
   const failing = subs.find((s) => s.failedSince)
   return {

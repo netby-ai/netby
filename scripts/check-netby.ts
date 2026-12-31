@@ -1102,6 +1102,49 @@ console.log('subscription lifetime')
   await db.delete(netbyDeliveries).where(sql`${netbyDeliveries.subscriptionId} like ${`sub_life_${run}_%`}`)
 }
 
+console.log('one maker, two client ids (dots in ChatGPT)')
+{
+  /* ChatGPT reaches Netby with two client ids: the connector a person adds
+     by hand and the app from ChatGPT's directory. dots runs in ChatGPT, so
+     a subscription made through one must count, and be kept alive, when
+     its calls come through the other (2026-12-31: dots was told
+     subscribed: false and stopped being woken). Rows made by hand, for a
+     person of their own. */
+  const { renewSubscriptions } = await import('../src/lib/netby/subscriptions')
+  const { wakeUpsOf } = await import('../src/lib/netby/events')
+  const { sameApp } = await import('../src/lib/netby/apps')
+  const who = `check_maker_${run}`
+  const D = 86_400_000
+  const connector = 'https://chatgpt.com/oauth/client.json'
+  const directory = 'https://chatgpt.com/oauth/N-xzF5kdvR_M/client.json'
+  const claude = 'https://claude.ai/oauth/mcp-oauth-client-metadata'
+  check('ChatGPT\'s connector and its directory app are one app', sameApp(connector, directory) && sameApp(directory, connector))
+  check('ChatGPT and Claude are not', !sameApp(directory, claude))
+  check('ids that are not URLs match only themselves', sameApp('check', 'check') && !sameApp('check', 'check-claude') && !sameApp('appA', 'appB'))
+  check('Telegram matches only itself', !sameApp('telegram', 'https://telegram.example/client.json'))
+
+  const row = (id: string, clientId: string, refreshBefore: Date) => ({ id: `sub_maker_${run}_${id}`, userId: who, clientId, url: `https://hooks.example/maker/${id}`, name: 'inbox.received', arguments: {}, secretSealed: 'x', refreshBefore })
+  await db.insert(netbySubscriptions).values([row('dots', connector, new Date(Date.now() + D)), row('lapsed', connector, new Date(Date.now() - 2 * D))])
+
+  const viaDirectory = await wakeUpsOf(who, directory)
+  check('dots calling through the directory app is told it is subscribed', viaDirectory.subscribed === true, viaDirectory)
+  const viaClaude = await wakeUpsOf(who, claude)
+  check('Claude, another maker, is still told it is not', viaClaude.subscribed === false, viaClaude)
+  const note = 'note' in viaClaude ? viaClaude.note : ''
+  check('the note does not tell an agent in ChatGPT that it cannot subscribe', !/ChatGPT and Claude give none/.test(note) && /dots can subscribe/.test(note) && /ChatGPT without dots/.test(note), note)
+
+  await renewSubscriptions(who, directory)
+  const after = Object.fromEntries((await db.select().from(netbySubscriptions).where(eq(netbySubscriptions.userId, who))).map((r) => [r.id.split('_').at(-1)!, r.refreshBefore.getTime()]))
+  const month = (t: number | undefined) => !!t && Math.abs(t - Date.now() - 30 * D) < 60_000
+  check('a call through the directory app renews the connector\'s subscription', month(after.dots), after.dots)
+  check('and brings back one that lapsed 2 days ago', month(after.lapsed), after.lapsed)
+  await db.update(netbySubscriptions).set({ refreshBefore: new Date(Date.now() + D) }).where(eq(netbySubscriptions.userId, who))
+  await renewSubscriptions(who, claude)
+  const untouched = await db.select({ refreshBefore: netbySubscriptions.refreshBefore }).from(netbySubscriptions).where(eq(netbySubscriptions.userId, who))
+  check('a call from Claude renews nothing of ChatGPT\'s', untouched.every((r) => r.refreshBefore.getTime() < Date.now() + 2 * D), untouched)
+  await db.delete(netbySubscriptions).where(eq(netbySubscriptions.userId, who))
+}
+
 console.log('deploy')
 {
   /* Render overlaps the old and the new process for a while, then sends

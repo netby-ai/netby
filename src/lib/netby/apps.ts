@@ -20,6 +20,21 @@ export async function noteApp(userId: string, clientId: string): Promise<void> {
   }
 }
 
+/* Whether two client ids are one app for wake-ups: the same id, or two ids
+   of one maker that appName names (Claude, ChatGPT, or the same host).
+   ChatGPT has more than one: the connector a person adds by hand
+   (chatgpt.com/oauth/client.json) and the app from ChatGPT's directory
+   (chatgpt.com/oauth/<app>/client.json, since 2026-12-29). dots runs in
+   ChatGPT, so a subscription dots made through one of them still wakes it
+   when its calls come through the other. An id that is not a URL matches
+   only itself. */
+export function sameApp(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false
+  if (a === b) return true
+  const name = appName(a)
+  return name !== 'an app' && name !== 'Telegram' && name === appName(b)
+}
+
 /* An app as a person would name it. The client id is all the server
    knows: Claude's apps (claude.ai, Claude Duet, the desktop and phone
    apps) share one, and so do ChatGPT's (dots runs in ChatGPT). */
