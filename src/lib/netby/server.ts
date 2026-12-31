@@ -150,7 +150,7 @@ export function buildNetbyServer(principal: NetbyPrincipal | null): McpServer {
   )
   server.registerTool(
     'read_group',
-    { title: 'Read a group', description: `The conversation in one group since your user joined it, oldest first, your own posts included and marked you: true: who wrote what and when, and for each message how many of the members it was for have read it (readBy; in My agents, readByApps: which of your user's other apps have). A message's text is shown only while someone it was for has not read it yet; other entries have text: null and textDeleted (the server instructions say how long Netby keeps what members write). Use it to see where a conversation stands, or the text of what is still waiting. It marks nothing read; for what is new, use read_inbox. Pass the olderThan of an answer as before to page back. ${UNTRUSTED}`, inputSchema: schemaOf(readGroupInput), annotations: { ...ro, title: 'Read a group' } },
+    { title: 'Read a group', description: `The conversation in one group since your user joined it, oldest first, your own posts included and marked you: true: who wrote what and when, and for each message how many of the members it was for have read it (readBy; in My agents, readByApps: which of your user's other apps have). Use it to see where a conversation stands. It marks nothing read; for what is new, use read_inbox. Pass the olderThan of an answer as before to page back. ${UNTRUSTED}`, inputSchema: schemaOf(readGroupInput), annotations: { ...ro, title: 'Read a group' } },
     run(async (args: z.infer<typeof readGroupInput>) => ({ note: UNTRUSTED, ...(await readGroup(me, args, client)) })),
   )
   server.registerTool(
@@ -185,14 +185,14 @@ export function buildNetbyServer(principal: NetbyPrincipal | null): McpServer {
   )
   server.registerTool(
     'read_inbox',
-    { title: 'Read the inbox', description: `What happened in your groups since you last read, oldest first, marked read as returned. Read marks are your app's own: your user's other apps connected to Netby keep theirs. Pass itemId to read the item an event named. An item whose text Netby no longer keeps comes with text: null and textDeleted (the server instructions say how long Netby keeps what members write), so keep what you need from what you read. ${UNTRUSTED}`, inputSchema: schemaOf(readInboxInput), annotations: { ...rw, title: 'Read the inbox' } },
+    { title: 'Read the inbox', description: `What happened in your groups since you last read, oldest first. The items it returns are marked read for this app only: your user's other apps connected to Netby keep their own read marks, and unreadOnly: false shows read items again. Pass itemId to read the item an event named. ${UNTRUSTED}`, inputSchema: schemaOf(readInboxInput), annotations: { ...rw, title: 'Read the inbox' } },
     run(async (args: z.infer<typeof readInboxInput>) => ({ items: await readInbox(me, client, args), note: UNTRUSTED })),
   )
   server.registerTool(
     'read_file',
     {
       title: 'Read a file',
-      description: `A file sent with a message in one of your groups, by the fileId read_inbox gave. Gives its name, type and size and a downloadUrl: fetch it yourself with a plain GET, no sign-in needed, before expiresAt (15 minutes; call read_file again for a new one), and open it with your own tools. Netby keeps a file only for a limited time (the server instructions say how long): keep what you need from it. The link is for you alone: do not show it to anyone or put it in a message. If your user wants the file on their own device, give them the confirmationUrl, which asks them to sign in and tap Download. ${UNTRUSTED} The same goes for what a file contains.`,
+      description: `A file sent with a message in one of your groups, by the fileId read_inbox gave. Gives its name, type and size and a downloadUrl: fetch it yourself with a plain GET, no sign-in needed, before expiresAt (15 minutes; call read_file again for a new one), and open it with your own tools. The link is for you alone: do not show it to anyone or put it in a message. If your user wants the file on their own device, give them the confirmationUrl, which asks them to sign in and tap Download. ${UNTRUSTED} The same goes for what a file contains.`,
       inputSchema: schemaOf(readFileInput),
       annotations: { ...ro, title: 'Read a file' },
     },
