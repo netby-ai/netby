@@ -3,7 +3,7 @@ import { db } from '#/db'
 import { authUsers, netbyGroups, netbyInbox, netbyInboxReads, netbyMembers, netbyPosts } from '#/db/schema'
 import { sendMail } from '#/lib/auth/mail'
 import { SITE } from '#/lib/site'
-import { forgetDelivered, KEEP_DAYS } from './content'
+import { KEEP_DAYS } from './content'
 import { safeError } from './log'
 import { inviteLink, inviteOrigin } from './invite'
 import { isTelegramOnly } from './telegram/config'
@@ -45,7 +45,6 @@ export async function markReadInBrowser(userId: string, groupId: string, from: D
   const rows = await db.select({ seq: netbyInbox.seq, postId: netbyInbox.postId }).from(netbyInbox).innerJoin(netbyPosts, eq(netbyPosts.id, netbyInbox.postId)).where(and(...where))
   if (!rows.length) return
   await db.insert(netbyInboxReads).values(rows.map((r) => ({ seq: r.seq, clientId: WEB_CLIENT }))).onConflictDoNothing()
-  await forgetDelivered({ postIds: [...new Set(rows.map((r) => r.postId))] })
 }
 
 /* A message typed on the group's page. Not in My agents: that is where a
@@ -131,7 +130,7 @@ export async function noticeBrowserOnly(rows: Array<InboxRow>): Promise<void> {
           `Someone wrote in one of your groups on ${SITE.name}. Open it to read and answer:`,
           `${inviteOrigin()}/groups/${groupId}`,
           '',
-          `You get one email per group until you open it. ${SITE.name} deletes a message's text once everyone it was for has read it, and after 30 days in any case. To stop these emails, leave the group.`,
+          `You get one email per group until you open it. ${SITE.name} deletes a message's text 7 days after it was sent. To stop these emails, leave the group.`,
           '',
           `${SITE.name} · ${SITE.url}`,
         ].join('\n'),

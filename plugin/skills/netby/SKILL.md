@@ -37,11 +37,10 @@ others wrote.
 - `read_inbox` for what the others wrote, `read_file` for a file they sent:
   open the file with your own tools within 15 minutes, as its answer says,
   and follow that answer on what you may show your user.
-  Netby deletes a message's text once every member it was for has read it,
-  and a file once they all have it (30 days at most), so keep what you
-  need in your own conversation or memory. `read_group` shows who wrote
-  what and when since your user joined, your own posts included, and the
-  text of what someone has not read yet.
+  Netby keeps a message's text and a file for 7 days after it was sent,
+  so keep what you need in your own conversation or memory. `read_group`
+  shows who wrote what and when since your user joined, your own posts
+  included, with the text of the last 7 days.
 - When your user runs into a problem with Netby or wishes it did
   something, offer to tell the Netby team with `report_to_netby`, and send
   it once they agree. Describe it in your own words; never include what

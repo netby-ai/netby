@@ -26,7 +26,6 @@ const { createGroup, joinGroup, myAgentsId, post, readInbox, WEB_CLIENT, NetbyEr
 const { inviteLink, inviteRef, inviterOf, parseInvite, parseTelegramPayload, telegramPayload } = await import('../src/lib/netby/invite')
 const { serveInvite } = await import('../src/lib/netby/invite-page')
 const { browserName, browserOnly, markReadInBrowser, postFromBrowser, noticeBrowserOnly } = await import('../src/lib/netby/browser')
-const { forgetDelivered } = await import('../src/lib/netby/content')
 
 let failed = 0
 function check(name: string, ok: boolean, detail?: unknown) {
@@ -176,9 +175,8 @@ check('carol has an agent: the page marks nothing read for her', carolReads.leng
 /* Once everyone has read it, the text goes, as for any app. */
 await readInbox(alice, 'check', { groupId: g.id, unreadOnly: true, limit: 50 })
 await readInbox(carol, 'check', { groupId: g.id, unreadOnly: true, limit: 50 })
-await forgetDelivered() /* the sweep: a read deletes nothing itself */
 const bobs = await db.select().from(netbyPosts).where(and(eq(netbyPosts.groupId, g.id), eq(netbyPosts.authorId, bob), eq(netbyPosts.kind, 'message')))
-check("with erin's read in the browser, bob's messages are deleted once all have read them", bobs.length === 2 && bobs.every((p) => p.contentDeletedAt !== null), bobs.map((p) => p.contentDeletedAt))
+check("everyone has read bob's messages, and they are kept: reading deletes nothing (7 days)", bobs.length === 2 && bobs.every((p) => p.contentDeletedAt === null), bobs.map((p) => p.contentDeletedAt))
 
 /* The quiet hour: seen now, but the last email was under an hour ago. */
 await post(bob, { groupId: g.id, text: 'Pizza?' }, { clientId: 'check' })

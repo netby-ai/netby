@@ -63,8 +63,8 @@ export const netbyMembers = pgTable(
    stay readable.
 
    What a member wrote (a message's text, a first-version post's content)
-   is kept sealed, `body` = { sealed }, and only until every member it was
-   for has read it, or 30 days at most; then `body` becomes {} and
+   is kept sealed, `body` = { sealed }, for 7 days after it was sent (30
+   days, or until everyone had read it, before 2026-12-31); then `body` becomes {} and
    `content_deleted_at` is set (content.ts). What stays is who wrote it,
    to whom (the inbox rows), when, when it was delivered and its size.
    The other kinds (joined, named...) keep their small plain body. */
@@ -94,7 +94,7 @@ export const netbyPosts = pgTable(
     clientId: text('client_id'),
     /* When the last member it was for read it; null while someone has not. */
     deliveredAt: timestamp('delivered_at', { withTimezone: true }),
-    /* When the content was deleted: once delivered, or 30 days after it was sent. */
+    /* When the content was deleted: 7 days after it was sent, at once if it reached nobody. */
     contentDeletedAt: timestamp('content_deleted_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -142,8 +142,8 @@ export const netbyInboxReads = pgTable(
 
 /* Which apps a person has connected to Netby (the OAuth client of the
    token), and when each last called it: written when a token is first
-   accepted, about once a minute while an app is in use (auth.ts). A
-   message in My agents waits for every app used in the last 30 days.
+   accepted, about once a minute while an app is in use (auth.ts). It
+   names the apps in My agents and tells a browser-only person apart.
    Ids and times only. */
 export const netbyApps = pgTable(
   'apps',
@@ -231,8 +231,7 @@ export const netbyDeliveries = pgTable(
    bytes are in Cloudflare R2 under files/<group_id>/<id> (storage.ts),
    sealed with the server's key when `sealed`. A file belongs to its post
    and its group, and only the group's members read it. The bytes are
-   deleted once every member it was for has downloaded it, or 30 days
-   after it was sent (content.ts): then `deleted_at` is set and the name
+   deleted 7 days after it was sent (content.ts): then `deleted_at` is set and the name
    and hash are blanked; the type and size stay. Deleting a group's rows
    does not delete its objects: whatever deletes a group must delete
    files/<group_id>/ too. */

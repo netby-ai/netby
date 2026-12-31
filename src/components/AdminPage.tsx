@@ -335,7 +335,7 @@ function Group({ group: g, open }: { group: NetbyGroup; open: boolean }) {
                 <div className="admin-line">
                   {p.size !== null ? `${p.size} bytes` : 'Content'}
                   {p.deliveredAt ? ` · delivered ${when(p.deliveredAt)}` : ''}
-                  {p.contentDeletedAt ? ` · deleted ${when(p.contentDeletedAt)}${p.deliveredAt ? '' : ' after 30 days'}` : ' · kept until everyone reads it'}
+                  {p.contentDeletedAt ? ` · deleted ${when(p.contentDeletedAt)}${p.deliveredAt ? '' : ' at its time limit'}` : ' · kept until its time limit'}
                 </div>
               )}
               {p.files.length > 0 && (

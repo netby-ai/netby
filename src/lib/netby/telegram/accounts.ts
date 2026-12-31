@@ -3,7 +3,6 @@ import { db } from '#/db'
 import { netbyFileDownloads, netbyFiles, netbyGroups, netbyInbox, netbyMembers, netbyPosts, telegramAccounts } from '#/db/schema'
 import { sign, verify } from '#/lib/seal'
 import { netbyResourceUrl, sealKey } from '../config'
-import { forgetDelivered } from '../content'
 import { isTelegramOnly, telegramUserIdOf } from './config'
 
 /* Telegram accounts and the Netby accounts they act for.
@@ -81,10 +80,9 @@ export async function confirmLink(telegramUserId: number): Promise<string | null
   const to = a.pendingUserId
   const [other] = await db.select().from(telegramAccounts).where(eq(telegramAccounts.userId, to))
   if (other) return null
-  const groups = await mergeAccount(a.userId, to, async (tx) => {
+  await mergeAccount(a.userId, to, async (tx) => {
     await tx.update(telegramAccounts).set({ userId: to, pendingUserId: null, pendingUntil: null }).where(eq(telegramAccounts.telegramUserId, telegramUserId))
   })
-  for (const g of groups) await forgetDelivered({ groupId: g })
   return to
 }
 

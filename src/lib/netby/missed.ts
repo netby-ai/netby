@@ -255,7 +255,7 @@ export function missedEmail(m: MissedEmail): { subject: string; text: string; ht
     : `None of your apps has picked ${it} up yet, so you may not have seen ${it}.`
   const action = joinedOnly ? 'Open the group' : `Read ${m.messages === 1 ? 'it' : `the ${m.messages} messages`}`
   const button = joinedOnly ? `Open the group on ${SITE.name}` : `Read ${m.messages === 1 ? 'it' : 'them'} on ${SITE.name}`
-  const quiet = `You get at most one email like this per group every ${MISSED_QUIET_HOURS} hours. ${SITE.name} keeps a message\u2019s text only until it reaches everyone, so it is not in this email.`
+  const quiet = `You get at most one email like this per group every ${MISSED_QUIET_HOURS} hours. ${SITE.name} does not put a message\u2019s text in an email.`
   const tip = tipParts(m.tip, joinedOnly)
 
   const textPart = (p: string | { say: string } | { link: string; text: string }) => (typeof p === 'string' ? p : 'say' in p ? `\u201c${p.say}\u201d` : `${p.text} (${p.link})`)

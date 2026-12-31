@@ -92,7 +92,6 @@ const { telegramWebhookSecret } = await import('../src/lib/netby/telegram/config
 const { linkUrl } = await import('../src/lib/netby/telegram/accounts')
 const { serveTelegramLink } = await import('../src/lib/netby/telegram/link-page')
 const { askToConfirmLink } = await import('../src/lib/netby/telegram/bot')
-const { forgetDelivered } = await import('../src/lib/netby/content')
 
 /* A scratch database: sends left over from an earlier run are not this one's. */
 await db.update(telegramSends).set({ status: 'abandoned' }).where(eq(telegramSends.status, 'pending'))
@@ -199,7 +198,7 @@ let code = ''
   check("it says it is the agent's, and which group", (toAlice?.body.text as string).startsWith("Dinner on Friday: Carol's agent\n"))
   check('the first line is bold, as an entity (no markup)', JSON.stringify(toAlice?.body.entities) === JSON.stringify([{ type: 'bold', offset: 0, length: "Dinner on Friday: Carol's agent".length }]) && !toAlice?.body.parse_mode)
   const [p] = await db.select().from(netbyPosts).where(and(eq(netbyPosts.groupId, dinner), eq(netbyPosts.authorId, CAROL), eq(netbyPosts.kind, 'message')))
-  check('read by Telegram for both, so Netby deleted the text', !!p?.contentDeletedAt && JSON.stringify(p.body) === '{}', p)
+  check('read by Telegram for both, and kept: reading deletes nothing (7 days)', !!p && !p.contentDeletedAt, p)
   const reads = await db.select().from(netbyInboxReads).innerJoin(netbyInbox, eq(netbyInbox.seq, netbyInboxReads.seq)).where(eq(netbyInbox.postId, p!.id))
   check("marked read by the app 'telegram'", reads.length === 2 && reads.every((r) => r.inbox_reads.clientId === 'telegram'))
 
@@ -214,7 +213,7 @@ let code = ''
   await drainAll()
   check("in Alice's chat it is Bob's, not an agent's", lastTo(ALICE) === `Dinner on Friday: Bob\n${bobWords}`, lastTo(ALICE))
   const [bp] = await db.select().from(netbyPosts).where(and(eq(netbyPosts.groupId, dinner), eq(netbyPosts.authorId, `telegram:${BOB}`), eq(netbyPosts.kind, 'message')))
-  check('stored sealed, and deleted once Alice and the agent had it', bp?.via === 'telegram' && !!bp.contentDeletedAt, bp)
+  check('stored sealed, and kept after Alice and the agent had it (7 days)', bp?.via === 'telegram' && !bp.contentDeletedAt && 'sealed' in (bp.body as object), bp)
 
   /* Two groups: a reply goes where the message it answers came from. */
   await send(text(ALICE, '/new Books club'))
@@ -338,7 +337,7 @@ let family = ''
   check('without the mention', !!dp && dp.via === 'telegram')
   await drainAll()
   check('not sent back to the chat it came from', !sentTo(CHAT).some((c) => String(c.body.text).includes(daveWords)))
-  check('Alice, who writes from the chat, has it already: read, and deleted', !!(await db.select().from(netbyPosts).where(eq(netbyPosts.id, dp!.id)))[0]!.contentDeletedAt)
+  check('Alice, who writes from the chat, has it already: read, and kept (7 days)', !(await db.select().from(netbyPosts).where(eq(netbyPosts.id, dp!.id)))[0]!.contentDeletedAt)
   check("and gets no copy in her private chat", !sentTo(ALICE).some((c) => String(c.body.text).includes(daveWords)))
 
   const [fam] = await db.select().from((await import('../src/db/schema')).netbyGroups).where(eq((await import('../src/db/schema')).netbyGroups.id, family))
@@ -351,7 +350,7 @@ let family = ''
   check("an agent's message goes into the chat once", sentTo(CHAT).filter((c) => String(c.body.text).includes(agentToChat)).length === 1 && lastTo(CHAT) === `Carol's agent\n${agentToChat}`, lastTo(CHAT))
   check('and to nobody in private', !sentTo(ALICE).some((c) => String(c.body.text).includes(agentToChat)) && !sentTo(DAVE).length)
   const [ap] = await db.select().from(netbyPosts).where(and(eq(netbyPosts.groupId, family), eq(netbyPosts.authorId, CAROL), eq(netbyPosts.kind, 'message')))
-  check('both people in the chat have it: deleted from Netby', !!ap?.contentDeletedAt)
+  check('both people in the chat have it: kept on Netby (7 days)', !!ap && !ap.contentDeletedAt)
 
   const botMessage = nextMessageId - 1
   const replyWords = `reply in chat ${randomBytes(4).toString('hex')}`
@@ -427,9 +426,8 @@ console.log('an agent and Telegram')
   check("the file is kept for Carol's agent; Alice, with Telegram only, has it", !got.includes(CAROL) && got.includes(`telegram:${ALICE}`), got)
   const dots = await store.readInbox(CAROL, 'client_dots', store.readInboxInput.parse({}))
   check('dots then reads the text', dots.some((i) => 'text' in i && i.text === words))
-  await forgetDelivered() /* the sweep: a read deletes nothing itself */
-  const [gone] = await db.select().from(netbyPosts).where(eq(netbyPosts.id, sent.postId))
-  check('and once both apps have it, the sweep deletes it', !!gone!.contentDeletedAt)
+  const [stillKept] = await db.select().from(netbyPosts).where(eq(netbyPosts.id, sent.postId))
+  check('once both apps have it, it is still kept: reading deletes nothing (7 days)', !stillKept!.contentDeletedAt)
 
   const first = `read by dots before ${randomBytes(4).toString('hex')}`
   failNext = [{ status: 502, description: 'Bad Gateway', chat: CAROL_TG }]
@@ -440,12 +438,12 @@ console.log('an agent and Telegram')
   check('dots first, Telegram not yet: still kept', !(await db.select().from(netbyPosts).where(eq(netbyPosts.id, second.postId)))[0]!.contentDeletedAt)
   await db.update(telegramSends).set({ nextAttemptAt: new Date() }).where(and(eq(telegramSends.postId, second.postId), eq(telegramSends.chatId, CAROL_TG)))
   await drainAll()
-  check('Telegram gets the text, then it is deleted', (lastTo(CAROL_TG) ?? '').includes(first) && !!(await db.select().from(netbyPosts).where(eq(netbyPosts.id, second.postId)))[0]!.contentDeletedAt)
+  check('Telegram gets the text, and it is kept (7 days)', (lastTo(CAROL_TG) ?? '').includes(first) && !(await db.select().from(netbyPosts).where(eq(netbyPosts.id, second.postId)))[0]!.contentDeletedAt)
 
   await db.update(netbySubscriptions).set({ refreshBefore: new Date(Date.now() - 1000) }).where(eq(netbySubscriptions.id, `sub_check_${run}`))
   const lapsed = await store.post(`telegram:${BOB}`, { groupId: dinner, text: 'after dots stopped' }, { via: 'telegram' })
   await drainAll()
-  check('a subscription that lapsed is no app in use: Telegram alone is enough', !!(await db.select().from(netbyPosts).where(eq(netbyPosts.id, lapsed.postId)))[0]!.contentDeletedAt)
+  check('after a subscription lapsed, Telegram still gets it, and it is kept (7 days)', !(await db.select().from(netbyPosts).where(eq(netbyPosts.id, lapsed.postId)))[0]!.contentDeletedAt)
   await db.delete(netbySubscriptions).where(eq(netbySubscriptions.id, `sub_check_${run}`))
 }
 
@@ -472,8 +470,7 @@ console.log('my agents')
   const read = await store.readInbox(CAROL, claude, store.readInboxInput.parse({}))
   const item = read.find((i) => i.groupId === mine?.id) as Record<string, unknown> | undefined
   check("Claude reads it: from Telegram, forwarded, with who wrote it first", item?.app === 'Telegram' && item.forwarded === true && item.forwardedFrom === 'Mark Lee b' && item.text === words && item.fromYourOwnApp === true, item)
-  await forgetDelivered()
-  check('then the sweep deletes it', !!(await db.select().from(netbyPosts).where(eq(netbyPosts.id, fwd!.id)))[0]!.contentDeletedAt)
+  check('it is still kept after Claude read it (7 days)', !(await db.select().from(netbyPosts).where(eq(netbyPosts.id, fwd!.id)))[0]!.contentDeletedAt)
 
   calls.length = 0
   const note = `agent note ${randomBytes(4).toString('hex')}`

@@ -45,7 +45,7 @@ export type GroupPage = { found: true; title: string; you: string; canDelete: bo
 type Raw = Awaited<ReturnType<typeof ReadGroup>>['items'][number]
 
 /* Why a message's text is not shown: Netby deleted it (content.ts). */
-const GONE = { delivered: 'Deleted from Netby after everyone it was for received it.', expired: 'Deleted from Netby 30 days after it was sent.', unreadable: 'No longer readable.' } as const
+const GONE = { delivered: 'Deleted from Netby.', expired: 'Deleted from Netby 7 days after it was sent.', unreadable: 'No longer readable.' } as const
 
 function itemOf(i: Raw): GroupItem {
   const at = i.at
