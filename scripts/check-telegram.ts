@@ -92,6 +92,7 @@ const { telegramWebhookSecret } = await import('../src/lib/netby/telegram/config
 const { linkUrl } = await import('../src/lib/netby/telegram/accounts')
 const { serveTelegramLink } = await import('../src/lib/netby/telegram/link-page')
 const { askToConfirmLink } = await import('../src/lib/netby/telegram/bot')
+const { forgetDelivered } = await import('../src/lib/netby/content')
 
 /* A scratch database: sends left over from an earlier run are not this one's. */
 await db.update(telegramSends).set({ status: 'abandoned' }).where(eq(telegramSends.status, 'pending'))
@@ -426,8 +427,9 @@ console.log('an agent and Telegram')
   check("the file is kept for Carol's agent; Alice, with Telegram only, has it", !got.includes(CAROL) && got.includes(`telegram:${ALICE}`), got)
   const dots = await store.readInbox(CAROL, 'client_dots', store.readInboxInput.parse({}))
   check('dots then reads the text', dots.some((i) => 'text' in i && i.text === words))
+  await forgetDelivered() /* the sweep: a read deletes nothing itself */
   const [gone] = await db.select().from(netbyPosts).where(eq(netbyPosts.id, sent.postId))
-  check('and once both apps have it, Netby deletes it', !!gone!.contentDeletedAt)
+  check('and once both apps have it, the sweep deletes it', !!gone!.contentDeletedAt)
 
   const first = `read by dots before ${randomBytes(4).toString('hex')}`
   failNext = [{ status: 502, description: 'Bad Gateway', chat: CAROL_TG }]
@@ -470,7 +472,8 @@ console.log('my agents')
   const read = await store.readInbox(CAROL, claude, store.readInboxInput.parse({}))
   const item = read.find((i) => i.groupId === mine?.id) as Record<string, unknown> | undefined
   check("Claude reads it: from Telegram, forwarded, with who wrote it first", item?.app === 'Telegram' && item.forwarded === true && item.forwardedFrom === 'Mark Lee b' && item.text === words && item.fromYourOwnApp === true, item)
-  check('then it is deleted', !!(await db.select().from(netbyPosts).where(eq(netbyPosts.id, fwd!.id)))[0]!.contentDeletedAt)
+  await forgetDelivered()
+  check('then the sweep deletes it', !!(await db.select().from(netbyPosts).where(eq(netbyPosts.id, fwd!.id)))[0]!.contentDeletedAt)
 
   calls.length = 0
   const note = `agent note ${randomBytes(4).toString('hex')}`

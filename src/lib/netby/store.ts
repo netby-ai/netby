@@ -559,9 +559,10 @@ export async function readInbox(userId: string, clientId: string, args: z.infer<
   })
   const unread = rows.filter((r) => !r.readAt)
   if (unread.length) {
+    /* Only this app's read mark. What every app of every member it was
+       for has read is deleted by the sweep (content.ts, sweepContent,
+       every minute), never by the read itself (2026-12-31). */
     await db.insert(netbyInboxReads).values(unread.map((r) => ({ seq: r.seq, clientId }))).onConflictDoNothing()
-    /* Read now: what everyone it was for has read is deleted at once. */
-    await forgetDelivered({ postIds: [...new Set(unread.map((r) => r.post.id))] })
   }
   return items
 }
