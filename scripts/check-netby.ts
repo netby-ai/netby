@@ -200,6 +200,7 @@ const agents = {
   bobClaude: { userId: people.bob, clientId: 'check-claude' },
   /* Dana's own apps, for My agents: dots (in ChatGPT) and Claude. */
   danaDots: { userId: people.dana, clientId: 'https://chatgpt.com/oauth/client.json' },
+  danaPortal: { userId: people.dana, clientId: 'https://chatgpt.com/oauth/new-public-app/client.json' },
   danaClaude: { userId: people.dana, clientId: 'https://claude.ai/oauth/mcp-oauth-client-metadata' },
   eve: { userId: people.eve, clientId: 'check' },
 }
@@ -590,6 +591,9 @@ console.log('two apps on one account')
      until its next refresh. */
   await db.update(netbySubscriptions).set({ clientId: null }).where(eq(netbySubscriptions.id, sub.result!.id))
   check('a subscription with no client id counts for the second app', (await tool('bobClaude', 'list_groups', {})).data?.wakeUps?.subscribed === true)
+  const refusedTransfer = await rpc('bob', 'events/subscribe', { name: 'inbox.received', arguments: {}, delivery: { url: bobHook, secret: newSecret } })
+  check('changing the OAuth client requires a fresh challenge, even when cached', refusedTransfer.error?.code === -32027, refusedTransfer)
+  respond = (r) => r.json.type === 'verification' ? { status: 200, body: JSON.stringify({ challenge: r.json.challenge }) } : { status: 200 }
   await rpc('bob', 'events/subscribe', { name: 'inbox.received', arguments: {}, delivery: { url: bobHook, secret: newSecret } })
   const [row] = await db.select({ clientId: netbySubscriptions.clientId }).from(netbySubscriptions).where(eq(netbySubscriptions.id, sub.result!.id))
   check('a refresh records the client', row?.clientId === 'check', row)
@@ -992,6 +996,9 @@ console.log('my agents')
   await settle()
   const dotsEvents = received.filter((r) => r.headers['x-mcp-subscription-id'] === dsub.result?.id && !r.json.type)
   check('dots is woken by it', dotsEvents.length === 1, received.map((r) => r.json))
+  check('ChatGPT webhook-id matches eventId as its integration requires', dotsEvents.length === 1 && dotsEvents[0]!.headers['webhook-id'] === dotsEvents[0]!.json.eventId, dotsEvents.map(r => r.headers))
+  const different = (await tool('danaPortal', 'list_groups', {})).data?.wakeUps
+  check('new OAuth client reports different-client callback, not subscribed', different?.subscribed === false && different.state === 'different_client' && different.otherActiveSubscriptions > 0, different)
   check('the event carries ids only', dotsEvents.every((r) => !/Deployed|Clerk/.test(r.body)))
   const claudeOwn = await tool('danaClaude', 'read_inbox', {})
   check('Claude does not get back what it wrote', claudeOwn.ok && !claudeOwn.data.items.some((i: { groupId: string }) => i.groupId === myId), claudeOwn.data)
@@ -1078,9 +1085,9 @@ console.log('subscription lifetime')
   check('a call of the app renews its subscription for 30 days', month(after.soon), after.soon)
   check('a subscription with a ttlMs of its own is left to the client', after.asked === before.asked)
   check('another app of the same person renews nothing of this one', after.other === before.other)
-  check('a subscription that lapsed 2 days ago is brought back for 30 days', month(after.lapsed))
+  check('expired lease is never resurrected by an ordinary API call', after.lapsed === before.lapsed)
   check('one that lapsed 8 days ago is not brought back', after.long === before.long)
-  check('a row from before client ids were kept counts for every app', month(after.legacy))
+  check('a legacy client-less lease is not renewed by an arbitrary app', after.legacy === before.legacy)
   check('a subscription with more than 29 days left is not written again', after.fresh === before.fresh)
   await pruneLapsedSubscriptions()
   const left = (await db.select({ id: netbySubscriptions.id }).from(netbySubscriptions).where(eq(netbySubscriptions.userId, who))).map((r) => r.id.split('_').at(-1))
@@ -1200,6 +1207,57 @@ ensureDeliveryLoop()`)
   answerAfterMs = 0
   row = await rowOf(inWeb.id)
   check('the loop in a web process on SIGTERM finishes the send in flight, records it, and lets the process exit', pickedInWeb && webCode === 0 && row.status === 'delivered' && received.length === 1, { pickedInWeb, webCode, status: row.status, n: received.length, log: web.log.slice(-400) })
+}
+
+console.log('ChatGPT callback recovery')
+{
+  const secret = `whsec_${randomBytes(32).toString('base64')}`
+  secrets.add(secret)
+  const url = hookUrl('/hooks/portal-new')
+  const params = { name: 'inbox.received', arguments: {}, delivery: { mode: 'webhook', url, secret } }
+  respond = () => ({ status: 200, body: '{"challenge":"wrong"}' })
+  const wrong = await rpc('danaPortal', 'events/subscribe', params)
+  check('ChatGPT verification failure uses the documented code', wrong.error?.code === -32015 && wrong.error.data?.reason === 'challenge_failed', wrong)
+  respond = (r) => r.json.type === 'verification' ? { status: 200, body: JSON.stringify({ challenge: r.json.challenge }) } : { status: 410 }
+  received.length = 0
+  const sub = await rpc('danaPortal', 'events/subscribe', params)
+  check('portal connection verifies its own callback', !!sub.result?.id && received.some(r => r.json.type === 'verification'), sub)
+  const myId = (await tool('danaPortal','list_groups',{})).data.groups[0].groupId
+  const sent = await tool('danaClaude','post',{groupId:myId,text:'Callback recovery test.'})
+  check('post committed for wake test', sent.ok, sent)
+  await settle()
+  const stopped = (await tool('danaPortal','list_groups',{})).data.wakeUps
+  check('HTTP 410 disables ChatGPT lease instead of showing active', stopped?.subscribed === false && stopped.state === 'callback_gone', stopped)
+  const { renewSubscriptions } = await import('../src/lib/netby/subscriptions')
+  await renewSubscriptions(people.dana, agents.danaPortal.clientId)
+  check('ordinary authenticated call cannot revive a gone callback', (await tool('danaPortal','list_groups',{})).data.wakeUps.state === 'callback_gone')
+  received.length = 0
+  respond = (r) => r.json.type === 'verification' ? { status: 200, body: JSON.stringify({ challenge: r.json.challenge }) } : { status: 200 }
+  const recovered = await rpc('danaPortal','events/subscribe',{...params, cursor: sub.result?.cursor})
+  await settle()
+  const portalEvents = received.filter(r => r.headers['x-mcp-subscription-id'] === recovered.result?.id && !r.json.type)
+  check('explicit resubscribe verifies even with cached endpoint and replays the missed item', recovered.result?.id === sub.result?.id && received.some(r => r.json.type === 'verification') && portalEvents.length === 1 && portalEvents[0]!.headers['webhook-id'] === portalEvents[0]!.json.eventId, received.map(r=>r.json))
+  check('callback active again only after explicit subscribe', (await tool('danaPortal','list_groups',{})).data.wakeUps.subscribed)
+  const { queueWebhooks } = await import('../src/lib/netby/delivery')
+  const [item] = await db.select().from(netbyInbox).where(and(eq(netbyInbox.userId, people.dana), eq(netbyInbox.postId, sent.data.postId))).limit(1)
+  if (item) {
+    const before = await db.select({ id: netbyDeliveries.id }).from(netbyDeliveries).where(eq(netbyDeliveries.seq,item.seq))
+    let queued = false
+    try {
+      await db.transaction(async tx => {
+        await queueWebhooks(tx,[{seq:item.seq,userId:item.userId,groupId:item.groupId}])
+        const inside = await tx.select({id:netbyDeliveries.id}).from(netbyDeliveries).where(eq(netbyDeliveries.seq,item.seq))
+        queued = inside.length > before.length
+        throw new Error('rollback test')
+      })
+    } catch {}
+    const after = await db.select({ id:netbyDeliveries.id }).from(netbyDeliveries).where(eq(netbyDeliveries.seq,item.seq))
+    check('webhook queue participates in the caller transaction and rolls back with it', queued && after.length === before.length, {queued,before:before.length,after:after.length})
+  }
+  const uns = { name: 'inbox.received', arguments: {}, delivery: { url } }
+  const first = await rpc('danaPortal','events/unsubscribe',uns)
+  const second = await rpc('danaPortal','events/unsubscribe',uns)
+  check('ChatGPT unsubscribe is idempotent', !!first.result && !!second.result)
 }
 
 await db.delete(netbySubscriptions).where(inArray(netbySubscriptions.userId, Object.values(people)))

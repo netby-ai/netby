@@ -1,5 +1,7 @@
 import { and, eq, gt, inArray, isNotNull, lt, sql } from 'drizzle-orm'
 import { db } from '#/db'
+import type { Tx } from './store'
+import { appName } from './apps'
 import { netbyDeliveries, netbyInbox, netbyPosts, netbySubscriptions } from '#/db/schema'
 import { open } from '#/lib/seal'
 import { noticeBrowserOnly } from './browser'
@@ -67,23 +69,29 @@ export function oneSubscriptionPerUrl(subs: Array<LiveSub>): Array<LiveSub> {
   return [...chosen.values()]
 }
 
-export async function enqueueForInbox(rows: Array<InboxRow>): Promise<void> {
-  /* People who use Telegram get it there too (telegram/outbox.ts). */
-  if (await enqueueTelegram(rows).catch((e) => (console.error('netby telegram enqueue:', safeError(e)), false))) drainSoon()
-  /* People who use only the browser get an email (browser.ts). */
-  void noticeBrowserOnly(rows).catch((e) => console.error('netby browser notice:', safeError(e)))
+/* ChatGPT's MCP Events contract requires webhook-id to be the eventId.
+   Other MCP clients keep the prior independent delivery id; queued retries
+   keep the original id unchanged through a rolling deployment. */
+export const webhookIdFor = (seq: number, clientId: string | null | undefined) =>
+  appName(clientId) === 'ChatGPT' ? `itm_${seq}` : newWebhookId()
+
+/* Write webhook outbox rows in the same transaction as their inbox rows.
+   A process killed just after commit can no longer lose the event. */
+export async function queueWebhooks(tx: Tx, rows: Array<InboxRow>): Promise<void> {
+  if (!rows.length) return
+
   const users = [...new Set(rows.map((r) => r.userId))]
   const subs = oneSubscriptionPerUrl(
-    await db
+    await tx
       .select({ id: netbySubscriptions.id, userId: netbySubscriptions.userId, url: netbySubscriptions.url, arguments: netbySubscriptions.arguments, refreshBefore: netbySubscriptions.refreshBefore, clientId: netbySubscriptions.clientId })
       .from(netbySubscriptions)
-      .where(and(inArray(netbySubscriptions.userId, users), gt(netbySubscriptions.refreshBefore, new Date()))),
+      .where(and(inArray(netbySubscriptions.userId, users), gt(netbySubscriptions.refreshBefore, new Date()))).for('key share'),
   )
   /* A row that is the person's own post (My agents, store.ts) does not
      wake the app that wrote it. */
   const own = new Map(
     (
-      await db
+      await tx
         .select({ seq: netbyInbox.seq, clientId: netbyPosts.clientId })
         .from(netbyInbox)
         .innerJoin(netbyPosts, eq(netbyPosts.id, netbyInbox.postId))
@@ -93,15 +101,16 @@ export async function enqueueForInbox(rows: Array<InboxRow>): Promise<void> {
   const values = rows.flatMap((r) =>
     subs
       .filter((s) => s.userId === r.userId && !(own.has(r.seq) && own.get(r.seq) != null && own.get(r.seq) === s.clientId))
-      .map((s) => ({ subscriptionId: s.id, webhookId: newWebhookId(), seq: r.seq })),
+      .map((s) => ({ subscriptionId: s.id, webhookId: webhookIdFor(r.seq, s.clientId), seq: r.seq })),
   )
-  if (!values.length) return
-  await db.transaction(async (tx) => {
-    const still = await tx.select({ seq: netbyInbox.seq }).from(netbyInbox).where(inArray(netbyInbox.seq, rows.map(r => r.seq))).for('key share')
-    const live = new Set(still.map(r => r.seq))
-    const valid = values.filter(v => live.has(v.seq))
-    if (valid.length) await tx.insert(netbyDeliveries).values(valid)
-  })
+  if (values.length) await tx.insert(netbyDeliveries).values(values)
+}
+
+/* Only after commit: deliver from the durable outbox, and keep the other
+   channels unchanged. */
+export async function enqueueForInbox(rows: Array<InboxRow>): Promise<void> {
+  await enqueueTelegram(rows).catch((e) => console.error('netby telegram enqueue:', safeError(e)))
+  void noticeBrowserOnly(rows).catch((e) => console.error('netby browser notice:', safeError(e)))
   drainSoon()
 }
 
@@ -109,8 +118,13 @@ export async function enqueueForInbox(rows: Array<InboxRow>): Promise<void> {
 export async function enqueueReplay(subscriptionId: string, seqs: Array<number>): Promise<void> {
   if (!seqs.length) return
   await db.transaction(async (tx) => {
+    const [sub] = await tx.select({ clientId: netbySubscriptions.clientId }).from(netbySubscriptions).where(eq(netbySubscriptions.id, subscriptionId)).for('update')
+    if (!sub) return
     const still = await tx.select({ seq: netbyInbox.seq }).from(netbyInbox).where(inArray(netbyInbox.seq, seqs)).for('key share')
-    if (still.length) await tx.insert(netbyDeliveries).values(still.map(({ seq }) => ({ subscriptionId, webhookId: newWebhookId(), seq })))
+    const pending = await tx.select({ seq: netbyDeliveries.seq }).from(netbyDeliveries).where(and(eq(netbyDeliveries.subscriptionId, subscriptionId), eq(netbyDeliveries.status, 'pending'), inArray(netbyDeliveries.seq, seqs)))
+    const alreadyPending = new Set(pending.map(r => r.seq))
+    const replay = still.filter(r => !alreadyPending.has(r.seq))
+    if (replay.length) await tx.insert(netbyDeliveries).values(replay.map(({ seq }) => ({ subscriptionId, webhookId: webhookIdFor(seq, sub.clientId), seq })))
   })
   drainSoon()
 }
@@ -215,6 +229,7 @@ async function attempt(d: typeof netbyDeliveries.$inferSelect): Promise<void> {
     }
   }
   if (!body) return
+  const sameLease = and(eq(netbySubscriptions.id, sub.id), sql`date_trunc('milliseconds', ${netbySubscriptions.refreshBefore}) = ${sub.refreshBefore.toISOString()}::timestamptz`, eq(netbySubscriptions.secretSealed, sub.secretSealed))
   const secrets = [open(sealKey(), sub.secretSealed)]
   if (sub.previousSecretSealed && sub.previousSecretUntil && sub.previousSecretUntil > new Date()) secrets.push(open(sealKey(), sub.previousSecretSealed))
   const sent = Date.now()
@@ -224,11 +239,11 @@ async function attempt(d: typeof netbyDeliveries.$inferSelect): Promise<void> {
   const posted = Date.parse((JSON.parse(body) as { timestamp?: string }).timestamp ?? '')
   console.log(
     `netby delivery: ${res.ok ? 'delivered' : `failed ${res.error}`}`,
-    JSON.stringify({ attempt: d.attempts, sinceDeliveryQueued: Date.now() - d.createdAt.getTime(), sincePost: Number.isNaN(posted) ? null : Date.now() - posted, request: Date.now() - sent }),
+    JSON.stringify({ attempt: d.attempts, httpStatus: res.status ?? null, sinceDeliveryQueued: Date.now() - d.createdAt.getTime(), sincePost: Number.isNaN(posted) ? null : Date.now() - posted, request: Date.now() - sent }),
   )
   if (res.ok) {
     await db.update(netbyDeliveries).set({ status: 'delivered', lastError: null, finishedAt: new Date() }).where(eq(netbyDeliveries.id, d.id))
-    await db.update(netbySubscriptions).set({ lastDeliveryAt: new Date(), lastError: null, failedSince: null }).where(eq(netbySubscriptions.id, sub.id))
+    await db.update(netbySubscriptions).set({ lastDeliveryAt: new Date(), lastError: null, failedSince: null }).where(sameLease)
     return
   }
   const final = res.status === 410 || res.status === 413 || d.attempts >= MAX_ATTEMPTS
@@ -236,11 +251,22 @@ async function attempt(d: typeof netbyDeliveries.$inferSelect): Promise<void> {
     .update(netbyDeliveries)
     .set(final ? { status: 'abandoned', lastError: res.error, finishedAt: new Date() } : { lastError: res.error, nextAttemptAt: new Date(Date.now() + BACKOFF_MS[d.attempts - 1]!) })
     .where(eq(netbyDeliveries.id, d.id))
+  // A permanently gone ChatGPT callback must stop looking active. Guard
+  // against a late 410 from an earlier lease/secret after a valid refresh.
+  if (res.status === 410 && appName(sub.clientId) === 'ChatGPT') {
+    await db.transaction(async tx => {
+      const expired = await tx.update(netbySubscriptions).set({ refreshBefore: new Date(), lastError: 'callback_gone', failedSince: sub.failedSince ?? new Date() })
+        .where(sameLease)
+        .returning({ id: netbySubscriptions.id })
+      if (expired.length) await tx.delete(netbyDeliveries).where(and(eq(netbyDeliveries.subscriptionId, sub.id), eq(netbyDeliveries.status, 'pending')))
+    })
+    return
+  }
   if (res.status !== 410)
     await db
       .update(netbySubscriptions)
       .set({ lastError: res.error satisfies ErrorCategory, failedSince: sub.failedSince ?? new Date() })
-      .where(eq(netbySubscriptions.id, sub.id))
+      .where(sameLease)
 }
 
 export const previousSecretUntil = () => new Date(Date.now() + PREVIOUS_SECRET_GRACE_MS)

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { and, count, eq, gt, isNull, lte, or } from 'drizzle-orm'
+import { and, count, eq, gt, lte } from 'drizzle-orm'
 import { ProtocolError, type McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { db } from '#/db'
@@ -7,6 +7,7 @@ import { netbyDeliveries, netbyEndpoints, netbyInbox, netbySubscriptions } from 
 import { open, seal } from '#/lib/seal'
 import type { NetbyPrincipal } from './auth'
 import { sealKey } from './config'
+import { appName } from './apps'
 import { decodeCursor, encodeCursor, enqueueReplay, EVENT_NAME, previousSecretUntil, watermark } from './delivery'
 import { inboxAfter, lastSeq } from './store'
 import { DEFAULT_TTL_MS, MAX_TTL_MS } from './subscriptions'
@@ -105,6 +106,7 @@ function grantTtl(ttlMs: unknown): number {
 
 export function registerEvents(server: McpServer, principal: NetbyPrincipal) {
   const s = server.server
+  const chatgpt = appName(principal.clientId) === 'ChatGPT'
   // ChatGPT discovers MCP Events via the top-level capability. Keep the
   // draft extension capability for clients that still look for it.
   s.registerCapabilities({ events: {}, extensions: { [EVENTS_EXTENSION]: {} } } as never)
@@ -175,9 +177,15 @@ export function registerEvents(server: McpServer, principal: NetbyPrincipal) {
       .select()
       .from(netbyEndpoints)
       .where(and(eq(netbyEndpoints.userId, principal.userId), eq(netbyEndpoints.url, url)))
-    if (!endpoint || endpoint.verifiedUntil <= now) {
+    // A changed OAuth client or a gone callback must prove ownership again.
+    if (!endpoint || endpoint.verifiedUntil <= now || (existing && (existing.clientId !== principal.clientId || existing.lastError === 'callback_gone'))) {
       const problem = await verifyEndpoint(url, id, secret)
-      if (problem) fail('CallbackEndpointError', 'The callback endpoint did not verify', { reason: problem })
+      if (problem) {
+        console.warn('netby subscription: callback verification failed', JSON.stringify({ sub: id.slice(0, 10), client: principal.clientId, reason: problem }))
+        // OpenAI's published MCP Events contract uses -32015; other draft clients use -32027.
+        if (chatgpt) throw new ProtocolError(-32015, 'The callback endpoint did not verify', { reason: problem })
+        fail('CallbackEndpointError', 'The callback endpoint did not verify', { reason: problem })
+      }
       const verifiedUntil = new Date(Date.now() + VERIFIED_FOR_MS)
       await db
         .insert(netbyEndpoints)
@@ -186,7 +194,8 @@ export function registerEvents(server: McpServer, principal: NetbyPrincipal) {
     }
 
     let truncated = false
-    if (existing && live) {
+    const changedClient = !!existing && existing.clientId !== principal.clientId
+    if (existing && live && !changedClient) {
       const rotated = open(sealKey(), existing.secretSealed) !== secret
       await db
         .update(netbySubscriptions)
@@ -199,10 +208,14 @@ export function registerEvents(server: McpServer, principal: NetbyPrincipal) {
         .where(eq(netbySubscriptions.id, id))
     } else {
       const values = { userId: principal.userId, clientId: principal.clientId, url, name: EVENT_NAME, arguments: args, secretSealed: seal(sealKey(), secret), refreshBefore, ttlMs }
-      await db
-        .insert(netbySubscriptions)
-        .values({ id, ...values })
-        .onConflictDoUpdate({ target: netbySubscriptions.id, set: { ...values, previousSecretSealed: null, previousSecretUntil: null, lastError: null, failedSince: null } })
+      await db.transaction(async tx => {
+        await tx.insert(netbySubscriptions)
+          .values({ id, ...values })
+          .onConflictDoUpdate({ target: netbySubscriptions.id, set: { ...values, previousSecretSealed: null, previousSecretUntil: null, lastError: null, failedSince: null, lastDeliveryAt: null } })
+        // Do not carry another OAuth connection's pending deliveries to the new lease.
+        // The new client's explicit cursor controls replay.
+        if (changedClient) await tx.delete(netbyDeliveries).where(and(eq(netbyDeliveries.subscriptionId, id), eq(netbyDeliveries.status, 'pending')))
+      })
       /* A cursor on a new or lapsed subscription is where delivery
          starts: everything after it is sent again, up to MAX_REPLAY. */
       const from = decodeCursor(p.cursor)
@@ -222,7 +235,7 @@ export function registerEvents(server: McpServer, principal: NetbyPrincipal) {
       refreshBefore: refreshBefore.toISOString(),
       cursor: encodeCursor(await watermark(id, principal.userId)),
       truncated,
-      ...(existing && live
+      ...(existing && live && !changedClient
         ? {
             deliveryStatus: {
               active: true,
@@ -248,7 +261,10 @@ export function registerEvents(server: McpServer, principal: NetbyPrincipal) {
        logged too, since a client that thinks it removed a subscription
        it did not is one way a member stops being woken. */
     console.log(`netby subscription: ${deleted.length ? 'unsubscribed' : 'unsubscribe found nothing'}`, JSON.stringify({ sub: subscriptionId(principal.userId, url as string, EVENT_NAME, parsed.data!).slice(0, 10), client: principal.clientId }))
-    if (!deleted.length) fail('NotFound', 'No such subscription', { kind: 'subscription' })
+    if (!deleted.length) {
+      if (chatgpt) return { resultType: 'complete' } as never
+      fail('NotFound', 'No such subscription', { kind: 'subscription' })
+    }
     /* What was not sent yet is dropped; what was sent stays for the admin page. */
     await db.delete(netbyDeliveries).where(and(eq(netbyDeliveries.subscriptionId, deleted[0]!.id), eq(netbyDeliveries.status, 'pending')))
     return { resultType: 'complete' } as never
@@ -273,18 +289,37 @@ async function olderSkipped(userId: string, after: number, since: Date): Promise
    The URL is not shown: it is the app's. */
 export async function wakeUpsOf(userId: string, clientId: string) {
   const now = new Date()
-  const subs = await db
-    .select({ refreshBefore: netbySubscriptions.refreshBefore, lastDeliveryAt: netbySubscriptions.lastDeliveryAt, lastError: netbySubscriptions.lastError, failedSince: netbySubscriptions.failedSince })
+  const all = await db
+    .select({ clientId: netbySubscriptions.clientId, refreshBefore: netbySubscriptions.refreshBefore, lastDeliveryAt: netbySubscriptions.lastDeliveryAt, lastError: netbySubscriptions.lastError, failedSince: netbySubscriptions.failedSince })
     .from(netbySubscriptions)
-    .where(and(eq(netbySubscriptions.userId, userId), or(eq(netbySubscriptions.clientId, clientId), isNull(netbySubscriptions.clientId)), gt(netbySubscriptions.refreshBefore, now)))
-  if (!subs.length)
-    return { subscribed: false, note: 'You are not subscribed to inbox.received, so you will not be woken when someone writes. Subscribe to it now through your app\'s event subscription: one subscription covers all your groups. If your app gives you no way to (ChatGPT and Claude give none today), tell your user once that you will not hear of new messages by yourself, so they should ask you \u201cWhat\u2019s new on Netby?\u201d; Netby also emails them about a message their apps have not picked up after about 10 minutes. Call read_inbox when they ask.' }
-  const last = subs.map((s) => s.lastDeliveryAt).filter((d): d is Date => !!d).sort((a, b) => b.getTime() - a.getTime())[0]
-  const failing = subs.find((s) => s.failedSince)
+    .where(eq(netbySubscriptions.userId, userId))
+  const mine = all.filter(s => s.clientId === clientId)
+  const live = mine.filter(s => s.refreshBefore > now)
+  const legacy = all.filter(s => s.clientId === null && s.refreshBefore > now)
+  const other = all.filter(s => s.clientId !== null && s.clientId !== clientId && s.refreshBefore > now)
+  const last = (subs: typeof all) => subs.map(s => s.lastDeliveryAt).filter((d): d is Date => !!d).sort((a,b) => b.getTime() - a.getTime())[0]?.toISOString() ?? null
+  if (live.length) {
+    const failing = live.find(s => s.failedSince)
+    return {
+      subscribed: true, state: failing ? 'delivery_failing' : 'registered',
+      subscriptions: live.length, lastDeliveryAt: last(live),
+      refreshBefore: new Date(Math.max(...live.map(s => s.refreshBefore.getTime()))).toISOString(),
+      ...(failing ? { failingSince: failing.failedSince!.toISOString(), lastError: failing.lastError } : {}),
+      note: 'A live callback is registered for this OAuth connection. Delivery acceptance does not prove that the host woke the agent; check a fresh event.',
+    }
+  }
+  // Preserve legacy compatibility without claiming this connection is verified.
+  if (legacy.length) return { subscribed: true, state: 'legacy_unverified', subscriptions: legacy.length, lastDeliveryAt: last(legacy), note: 'A legacy callback is active but its OAuth client is unknown. Verify a new event or explicitly subscribe from this connection.' }
+  const expired = mine.sort((a,b) => b.refreshBefore.getTime() - a.refreshBefore.getTime())[0]
+  const state = expired?.lastError === 'callback_gone' ? 'callback_gone' : expired ? 'expired' : other.length ? 'different_client' : 'not_registered'
+  const reason = state === 'callback_gone' ? 'The callback returned HTTP 410 and delivery stopped.' :
+    state === 'expired' ? 'The subscription for this OAuth connection expired.' :
+    state === 'different_client' ? 'Another OAuth connection for this account has an active callback, but this one does not.' :
+    'No callback is registered for this OAuth connection.'
   return {
-    subscribed: true,
-    subscriptions: subs.length,
-    lastDeliveryAt: last?.toISOString() ?? null,
-    ...(failing ? { failingSince: failing.failedSince!.toISOString(), lastError: failing.lastError } : {}),
+    subscribed: false, state, lastDeliveryAt: last(mine),
+    ...(expired ? { refreshBefore: expired.refreshBefore.toISOString(), lastError: expired.lastError } : {}),
+    otherActiveSubscriptions: other.length,
+    note: reason + ' Ask the host to subscribe to inbox.received with its own event control. If the event is absent after reconnecting, the developer must rescan the current MCP server in the plugin portal and check whether this host exposes events. Netby cannot invent a callback URL or signing secret. Until registered, ask what is new and use read_inbox.',
   }
 }

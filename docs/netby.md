@@ -691,9 +691,7 @@ any failure, without the callback URL. While it is not subscribed, the
 inbox.received now", and `wakeUps.note` says the same, and that an agent
 whose app gives it no way to subscribe tells its user once.
 
-Being woken works only in dots (2026-12-17): the plugin's
-long description, the instructions, the skill and the support page say so,
-and elsewhere the agent reads what is new when its user asks.
+Netby has verified wake-up in dots in earlier tests. OpenAI documents MCP Events in eligible cloud conversations and dots; other clients may not expose event controls. Check current plugin event discovery and actual callback acceptance rather than inferring support from a successful MCP read.
 
 The log shows whether it did: `netby mcp: events/subscribe` lines and
 `netby delivery: delivered`. `clientEvents` stays false for ChatGPT even
@@ -729,9 +727,7 @@ sent both (2026-12-14). Both are sent.
 - A subscription made without a numeric `ttlMs` (`ttl_ms` null) is renewed
   for another 30 days whenever the same app (OAuth client) calls Netby
   with the person's token: `renewSubscriptions`, from `auth.ts`, writes
-  only when under 29 days are left. One that lapsed in the last 7 days is
-  brought back the same way; it is deleted 7 days after it lapsed. Items
-  that arrived while it was lapsed are not sent again; read_inbox has them.
+  only when under 29 days are left. An expired lease or one without a client id requires explicit subscribe; a lapsed row is retained seven days for diagnosis and a verified replay. An authenticated read cannot silently revive it.
   A subscription made with a numeric `ttlMs` is left to the client, since
   the spec says a grant should not exceed what was asked.
 - A subscription whose deliveries have failed for 3 days (`failed_since`)
@@ -741,7 +737,7 @@ sent both (2026-12-14). Both are sent.
   asks for one only when a no-expiry subscription is dropped, and an
   endpoint that has failed for 3 days would not take it.
 - Subscribe, refresh, unsubscribe (and an unsubscribe that found nothing),
-  renewal, revival and removal are logged with the first 10 characters of
+  renewal and removal are logged with the first 10 characters of
   the subscription id and the client id, never the URL.
 - Before anything is delivered to a URL, the server POSTs a signed
   `verification` envelope and the endpoint must echo the `challenge`.
@@ -749,8 +745,7 @@ sent both (2026-12-14). Both are sent.
   well-known receiver document is not read.
 - Each delivery: `webhook-id`, `webhook-timestamp`, `webhook-signature`
   (`v1,` + base64 HMAC-SHA256 over `id.timestamp.body`) and
-  `X-MCP-Subscription-Id`. `eventId` is the `itemId`; `webhook-id` is
-  random and is never derived from it.
+  `X-MCP-Subscription-Id`. `eventId` is the `itemId`. For ChatGPT OAuth clients, newly queued events use the same value in `webhook-id`, per OpenAI's MCP Events documentation. Other clients keep random delivery ids; already queued retries keep their existing id and body.
 - `cursor` in each body is a watermark: just before the oldest event of the
   subscription that is still in flight, so it is always safe to persist.
   A subscribe or refresh response carries the same watermark.
@@ -764,8 +759,7 @@ sent both (2026-12-14). Both are sent.
 
 ### Delivery and retries
 
-Every inbox row becomes a row in `deliveries` for each callback URL among
-its owner's live subscriptions (one subscription per URL, see Events). The request that wrote it tries to
+Every inbox row and its matching webhook outbox rows commit in the same transaction (one subscription per callback URL, see Events). A crash after commit cannot lose webhook enqueue. Telegram and browser delivery keep their existing paths. The request that wrote it tries to
 send it at once. Whatever is left, the retry loop sends
 (`runDeliveries`, every second when idle). Claims are leased with
 `for update skip locked`, so two processes never send the same row at
@@ -775,7 +769,7 @@ A retry keeps the `webhook-id` and the body, with a fresh timestamp and
 signature: after 5 seconds, 30 seconds, 2 minutes and 10 minutes, then the
 delivery is abandoned (5 attempts over about 13 minutes). `410` and `413` are not
 retried. `deliveryStatus` in a refresh says when the last delivery was and
-the last error category. Delivery is never suspended.
+the last error category. A ChatGPT callback returning 410 expires the exact lease and drops its pending deliveries; only an explicit verified resubscribe can restore it. A late response from an older lease does not invalidate the replacement.
 
 There is no worker service: the retry loop runs in the web process
 (`ensureDeliveryLoop`), started by the first request it gets. Render's
@@ -1355,3 +1349,28 @@ Not verified:
   and the inbox is durable, so there are no gaps.
 - No per-host rate limit on verification POSTs. Each user may hold at most
   10 live subscriptions.
+
+
+### Native event troubleshooting and release checks (2026-12-31)
+
+Official contract: https://developers.openai.com/plugins/build/mcp-events.
+A successful API read is not an event subscription. `wakeUps.state` separates
+registered, delivery-failing, expired, permanently gone, other OAuth connection,
+legacy-unverified and never registered; it exposes no callback URLs or secrets.
+Do not copy an old callback to a new OAuth connection on login. Explicit subscribe
+re-verifies changed clients/gone callbacks. ChatGPT's documented callback error
+code and repeat-unsubscribe semantics are used for ChatGPT clients; older draft
+clients keep their existing behavior. A success acknowledges the webhook, not
+completion of an agent turn.
+
+For production, rescan the current MCP endpoint in the plugin portal; verify
+`inbox.received` appears in the published event list; test with a fresh consenting
+two-owner group, then record the server's events/subscribe, challenge verification,
+stored lease, signed event with matching ids, HTTP response and actual host wake.
+Verify refresh, expiration, disconnect, repeated delivery, cursor replay and
+re-auth with a new OAuth client id. Never repurpose an old callback or secret.
+A missing host subscription control cannot be fixed by fabricating a callback,
+polling from the server or promising a wake. The production log and portal are
+required to distinguish registration absence from delivery rejection. This patch
+does not implement OAuth grant revocation hooks or guarantee an in-flight request
+can be cancelled when a user disconnects; those require separate verification.
