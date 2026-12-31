@@ -47,7 +47,12 @@ export function buildSearchBundle(query:string,intent:string,capacity:number,tar
  const count=targetCount??(lower.match(/\b(?:top|find|list|identify)\s+(\d{1,2})\b/i)?.[1]??lower.match(/(?:^|\s)(\d{1,2})\s*(?:вариант|пример|стартап|компани|options|examples|companies|startups|ideas)/i)?.[1]??( /\b(?:five)\b|\bпять\b/i.test(lower)?'5':undefined))
  const requested=Number(count)||null
  const verify=profile==='official_portfolio'?['company','original product concept','official acceptance or investment evidence','batch/date']:profile==='commerce'||profile==='local'?['matching item/service','location','listed price','availability status (unknown if unconfirmed)','seller/source URL']:profile==='regulated'?['authoritative text','jurisdiction','effective date','applicable provision']:profile==='official_docs'||profile==='software'?['publisher or official repo','exact relevant detail','version/date','source URL']:profile==='research'?['primary publication','DOI or stable URL','finding and scope','publication date']:['claim','primary source URL','date/context where relevant']
- return {profile,queryBatch:selected,sourceDomains:dedupe([...explicitSites,...domains]).slice(0,6),targetCount:requested===null?null:Math.min(50,Math.max(1,requested)),requiredEvidenceFields:verify,
+ const directSources:Array<{url:string;purpose:string;access:string}>=[]
+ if(profile==='official_portfolio'){
+  directSources.push({url:'https://www.ycombinator.com/companies',purpose:'Official startup directory',access:'caller_navigation_only'})
+  if(/women|woman|female|женщин|женск/i.test(q)&&/founder|cofounder|founders|основател|фаундер/i.test(q))directSources.unshift({url:'https://www.ycombinator.com/companies/women-founders',purpose:'YC opt-in women-founded company directory; verify named founder in public primary bio',access:'caller_navigation_only'})
+ }
+ return {profile,queryBatch:selected,directSources,sourceDomains:dedupe([...explicitSites,...domains]).slice(0,6),targetCount:requested===null?null:Math.min(50,Math.max(1,requested)),requiredEvidenceFields:verify,
   execute:'Run these search queries together if your own tool supports batching; otherwise use the first and stay within your call budget.',
   stopWhen:'Stop when the requested count or claim is supported by primary evidence and all required fields are checked; if coverage is exhausted, report the gap rather than adding filler.',
   retryWhen:'Only search again for a missing required field, contradicted claim, or unverified source.',

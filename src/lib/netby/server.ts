@@ -19,6 +19,7 @@ import { createGroup, createGroupInput, deleteGroup, deleteGroupInput, joinGroup
 import { inviteLink, inviteMessage } from './invite'
 import { report, reportInput } from './reports'
 import { lookupPublicRecords, publicRecordsInput } from './search-records'
+import { publicTable, publicTableInput } from './search-tables'
 import { routeInput, agentRoute, resolvePublic } from './search-gateway'
 import { publicEvidenceInput, evidencePublic, publicSearchEnabled, publicSearchInput, publicSearchSources, searchPublic } from './public-search'
 
@@ -109,6 +110,12 @@ export function buildNetbyServer(principal: NetbyPrincipal | null): McpServer {
 
   /* Opt-in pilot. No change to existing tools, groups, events or browser defaults. */
   if (publicSearchEnabled()) {
+    server.registerTool(
+      'search_public_table',
+      {title:'Retrieve World Bank indicator table',description:'Retrieve dated World Bank WDI observations across up to 12 ISO3 countries, 5 official indicator codes and a bounded year range in one request. Returns exact values or nulls, source URL and update date. Historic macroeconomic data, not live markets. Public questions only.',inputSchema:schemaOf(publicTableInput),annotations:{...ro,openWorldHint:true,title:'Retrieve World Bank indicator table'}},
+      run((args:z.infer<typeof publicTableInput>)=>publicTable(args)),
+    )
+
     server.registerTool(
       'search_records',
       { title:'Fetch exact public records in a batch', description:'Use for known public repository owner/name, DOI, or Wikipedia article identifiers. Returns up to five structured source records in parallel, including repository stars/license/language/updated date or publication title DOI journal/year/author. Not a verified conclusion; no paid search. Never include private identifiers or credentials.', inputSchema:schemaOf(publicRecordsInput), annotations:{...ro,openWorldHint:true,title:'Fetch exact public records in a batch'} },

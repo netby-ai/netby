@@ -25,3 +25,7 @@ This pilot is a specification, not a claim of measured wins. Current local tests
 ### First observed independent trial (2027-01-01 Almaty)
 
 Two isolated agents searched for five unusual YC-funded startup ideas. Native: 16 s, 2 web calls, 5 official YC citations. Old route planner + native: 38 s, 1 router call (1.46 s), 3 web calls, 5 official YC citations. The old planner did not reduce execution work. One comparison is noisy, but it motivated the prepared batch and stop criteria. Retest on newly chosen tasks, not the same YC examples; compare coverage and exact search invocations. Do not label a faster routing response a faster completed task.
+
+### Subsequent blind outcomes (no tuning prompts or removing losses)
+
+NASA products: native 9 s / Netby 15 s, 5/5 both, one web call each plus Netby route. First cold DOI lookup: native 16 s / Netby 10 s, 5/5, two Netby calls (two transient misses retried), then bulk optimization. Fresh cold DOI batch after Crossref OR-filter optimization: native 22 s / Netby 8 s, 5/5, one MCP call and one upstream request, all cacheHit:false. User-chosen women-founded YC companies: native 6 s / Netby 14 s, 5/5, one web call each plus Netby. This refutes a universal speedup claim. The goal is twofold end-to-end speed across a held-out heterogeneous user-selected task set, with all losses reported, accuracy/coverage parity and no task selection after seeing results. Source integrations should target supported public datasets and disclose uncovered tasks.
