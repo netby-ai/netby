@@ -69,9 +69,9 @@ function plan(x:GatewayInput){
  if(intent==='auto'){
   if(/law|legislation|tax code|medical|regulat|закон|налог|медицин/i.test(q))intent='regulated'
   else if(/official documentation|official docs|api docs|openai.*(mcp|api|webhook|oauth)|официальн.*документ|документац/i.test(q))intent='official_docs'
-  else if(/latest|today|current|breaking|this week|сегодня|сейчас|последн/i.test(q))intent='current'
-  else if(/where to buy|price|in stock|shopping|купить|цена|наличи/i.test(q))intent='commerce'
+  else if(/where to buy|price|in stock|availability|shopping|купить|цен[ауы]|наличи/i.test(q))intent='commerce'
   else if(/near me|nearby|restaurant|almaty|алмат|рядом|ресторан/i.test(q))intent='local'
+  else if(/latest|today|current|breaking|this week|сегодня|сейчас|последн/i.test(q))intent='current'
   else if(/paper|doi|study|systematic review|scientific|исследован|научн/i.test(q))intent='research'
   else if(/github|repository|code library|sdk|репозитор|библиотек/i.test(q))intent='software'
   else intent='reference'
