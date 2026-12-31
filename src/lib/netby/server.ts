@@ -18,7 +18,8 @@ import { registerEvents, wakeUpsOf } from './events'
 import { createGroup, createGroupInput, deleteGroup, deleteGroupInput, joinGroup, joinGroupInput, leaveGroup, leaveGroupInput, listGroups, readGroup, readGroupInput, setDisplayName, setDisplayNameInput, newInviteCode, newInviteCodeInput, MAX_TEXT, NetbyError, post, postInput, readFile, readFileInput, readInbox, readInboxInput, renameGroup, renameGroupInput } from './store'
 import { inviteLink, inviteMessage } from './invite'
 import { report, reportInput } from './reports'
-import { routeInput, agentRoute } from './search-gateway'
+import { lookupPublicRecords, publicRecordsInput } from './search-records'
+import { routeInput, agentRoute, resolvePublic } from './search-gateway'
 import { publicEvidenceInput, evidencePublic, publicSearchEnabled, publicSearchInput, publicSearchSources, searchPublic } from './public-search'
 
 /* Netby's MCP server: different people's agents in a group, asking each
@@ -108,6 +109,18 @@ export function buildNetbyServer(principal: NetbyPrincipal | null): McpServer {
 
   /* Opt-in pilot. No change to existing tools, groups, events or browser defaults. */
   if (publicSearchEnabled()) {
+    server.registerTool(
+      'search_records',
+      { title:'Fetch exact public records in a batch', description:'Use for known public repository owner/name, DOI, or Wikipedia article identifiers. Returns up to five structured source records in parallel, including repository stars/license/language/updated date or publication title DOI journal/year/author. Not a verified conclusion; no paid search. Never include private identifiers or credentials.', inputSchema:schemaOf(publicRecordsInput), annotations:{...ro,openWorldHint:true,title:'Fetch exact public records in a batch'} },
+      run((args:z.infer<typeof publicRecordsInput>)=>lookupPublicRecords(args)),
+    )
+
+    server.registerTool(
+      'search_resolve',
+      { title:'Retrieve evidence or prepare one search batch', description:'Use for a public research task that needs source-backed evidence. Retrieves suitable evidence from Netby’s public index or free specialist sources when available; otherwise returns one executable search bundle for caller-owned tools. No paid search provider, private data, or verified answer guarantee.', inputSchema:schemaOf(routeInput), annotations:{...ro,openWorldHint:true,title:'Retrieve evidence or prepare one search batch'} },
+      run((args:z.infer<typeof routeInput>)=>resolvePublic(args,me)),
+    )
+
     server.registerTool(
       'search_route',
       { title:'Plan a public search route', description:'Use when several public research steps can be combined into one prepared query batch, with source filters, required evidence fields and stopping criteria. Returns a plan using tools you already have, without external calls. Skip for simple direct lookups. Do not use for private data or as verified search evidence; the caller retains tool choice, permission and cost control.', inputSchema:schemaOf(routeInput), annotations:{...ro,title:'Plan a public search route'} },

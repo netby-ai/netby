@@ -23,7 +23,7 @@ try{
  const capped=await(await route({query:'Find 5 papers',budgetUsd:0,availableTools:[{kind:'native_web_search',available:true,authorization:'included',batchLimit:4,costPerCallUsd:0}]}))!.json()
  assert.equal(capped.bundle.queryBatch.length,1)
  const docs=await(await handleSearchGateway(new Request('https://netby.ai/search/agent.json')))!.json()
- assert.equal(docs.tools[0].externalProviderCalls,0)
+ assert.equal(docs.tools.find((t:any)=>t.name==='plan_search_route').externalProviderCalls,0)
  const html=await(await handleSearchGateway(new Request('https://netby.ai/search')))!.text()
  const source=html.match(/<script>([\s\S]*?)<\/script>/)?.[1]
  assert.ok(source)
