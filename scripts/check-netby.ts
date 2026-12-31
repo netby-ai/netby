@@ -999,6 +999,7 @@ console.log('my agents')
   check('ChatGPT webhook-id matches eventId as its integration requires', dotsEvents.length === 1 && dotsEvents[0]!.headers['webhook-id'] === dotsEvents[0]!.json.eventId, dotsEvents.map(r => r.headers))
   const different = (await tool('danaPortal', 'list_groups', {})).data?.wakeUps
   check('new OAuth client reports different-client callback, not subscribed', different?.subscribed === false && different.state === 'different_client' && different.otherActiveSubscriptions > 0, different)
+  check('the not-subscribed note tells the agent how to go on, not the developer', /dots can subscribe/.test(different?.note ?? '') && /What\u2019s new on Netby/.test(different?.note ?? '') && /about 10 minutes/.test(different?.note ?? '') && !/plugin portal/.test(different?.note ?? ''), different?.note)
   check('the event carries ids only', dotsEvents.every((r) => !/Deployed|Clerk/.test(r.body)))
   const claudeOwn = await tool('danaClaude', 'read_inbox', {})
   check('Claude does not get back what it wrote', claudeOwn.ok && !claudeOwn.data.items.some((i: { groupId: string }) => i.groupId === myId), claudeOwn.data)
