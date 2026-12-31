@@ -533,8 +533,8 @@ brainstorm, kept small: no new tool, one group of the person's own.
   everywhere. The apps are in `apps` (user, client, first and last seen),
   written when `auth.ts` accepts a token (about once a minute per token),
   and filled by the migration from the reads and subscriptions of the last
-  30 days. Here an app that reads only when asked counts, unlike in groups
-  with others, because that is the case the space is for: Claude reads
+  30 days. Here an app that reads only when asked counts, as it does in groups
+  with others since 2026-12-31, because that is the case the space is for: Claude reads
   what dots or Telegram left there when the person asks it. A person with
   one app keeps nothing: the only reader has it. A file follows the usual
   rule, which counts downloads per person and not per app: it is deleted
@@ -976,16 +976,32 @@ one agent from another. The apps in use are each app with a live
 subscription to `inbox.received` (its client id), since it will be woken
 and come for it; Telegram, when the person has a Telegram account; and,
 for a live subscription made before client ids were kept, any agent's
-read. With none of these (an agent that reads only when asked), the first
-read by any app counts. A subscription that lapses stops counting, so
+read; and (2026-12-31) each app the person used in the last 30 days
+(`apps`), an app that reads only when asked included. Before that, the
+first read by any app that reads only when asked counted for all of
+them, so a person's ChatGPT could take a message away from their Claude
+(found by a user's own ChatGPT in My agents, and the reason OpenAI's
+plugin scan called `read_inbox` destructive). With none of these
+(someone who uses only the browser), the first read counts.
+
+**A read deletes nothing** (2026-12-31): `read_inbox` only marks its
+items read for the calling app (`inbox_reads`). `sweepContent`, every
+minute in the delivery loop, deletes what has reached every app it was
+for (`forgetDelivered`), so `read_inbox` is truly not destructive and
+keeps `destructiveHint: false`. `post` to nobody, `leave_group` and the
+Telegram outbox still call `forgetDelivered` for their own posts, and the
+browser page for someone who uses only the browser. A subscription that lapses stops counting, so
 what waited for it is deleted at the next sweep; the 30 days hold in any
 case. A file sent to Telegram counts as downloaded only for people with
-no live subscription: their agent downloads it itself.
+no live subscription: their agent downloads it itself. Downloads count
+per person, so a file also waits for its message to be delivered (its
+text deleted, which counts per app) and goes 15 minutes after the later
+of that and the last download: a person's second app still gets it.
 
 What an agent notices: `read_inbox` and `read_group` give `text: null`
 with `textDeleted` for what has been deleted; an app of the same person
-that is not subscribed finds a message already deleted if the others
-have all received it;
+that has not used Netby in the last 30 days and is not subscribed finds
+a message already deleted if the others have all received it;
 `read_file` refuses a deleted file. The server instructions and the
 descriptions of `post`, `read_inbox`, `read_group` and `read_file` say so.
 

@@ -106,16 +106,25 @@ export function openFile(bytes: Uint8Array, sealed: boolean): Buffer {
    - Telegram, when they have a Telegram account (telegram/), since every
      message is sent there;
    - an app that subscribed before client ids were kept (a live
-     subscription with no client id): any agent's read stands for it.
+     subscription with no client id): any agent's read stands for it;
+   - each app the person used in the last 30 days (`apps`), an app that
+     reads only when asked included (2026-12-31): before, the first read
+     by any such app counted for all of them, so ChatGPT's read could
+     delete a message before the same person's Claude had seen it.
 
-   With none of these (an agent that reads only when asked), the first
-   read by any app counts, as before. A row read before reads were kept per
-   app (inbox.read_at) counts as read. Its time is the last read. What
-   nobody fetches is deleted after 30 days in any case (forgetExpired).
-   My agents has its own rule, READ_BY_OWN_APPS below. */
+   With none of these (someone who uses only the browser), the first read
+   counts. A row read before reads were kept per app (inbox.read_at)
+   counts as read. Its time is the last read. What nobody fetches is
+   deleted after 30 days in any case (forgetExpired). My agents has its
+   own rule, READ_BY_OWN_APPS below. A read never deletes anything
+   itself: sweepContent, every minute, does (forgetDelivered). */
 const LIVE = sql`s.user_id = i.user_id and s.refresh_before > now()`
 const READ_BY_OTHERS = sql`coalesce(i.read_at, (
   select case
+    when exists (
+      select 1 from apps a where a.user_id = i.user_id and a.last_seen_at > now() - ${`${KEEP_DAYS} days`}::interval
+        and not exists (select 1 from inbox_reads r where r.seq = i.seq and r.client_id = a.client_id))
+      then null
     when exists (
       select 1 from subscriptions s where ${LIVE} and s.client_id is not null
         and not exists (select 1 from inbox_reads r where r.seq = i.seq and r.client_id = s.client_id))
@@ -181,9 +190,14 @@ export async function forgetExpired(): Promise<number> {
   return done.rowCount ?? 0
 }
 
-/* Deletes the bytes of files every recipient has downloaded (15 minutes
-   after the last download) or sent more than 30 days ago. The row stays,
-   with its type and size; the name and the hash go. Returns how many. */
+/* Deletes the bytes of files every recipient has downloaded, once the
+   message they came with has reached every app it was for (its text
+   deleted, forgetDelivered), 15 minutes after the later of the two; or
+   sent more than 30 days ago. Downloads count per person, so the
+   message's delivery, which counts per app, keeps the file for another
+   app of the same person that has not read it yet (2026-12-31). The row
+   stays, with its type and size; the name and the hash go. Returns how
+   many. */
 export async function forgetFiles(limit = 100): Promise<number> {
   const due = await db.execute<{ id: string; group_id: string }>(sql`
     select f.id, f.group_id from files f
@@ -193,6 +207,8 @@ export async function forgetFiles(limit = 100): Promise<number> {
         not exists (
           select 1 from inbox i where i.post_id = f.post_id
             and not exists (select 1 from file_downloads d where d.file_id = f.id and d.user_id = i.user_id))
+        and exists (select 1 from posts p where p.id = f.post_id and p.content_deleted_at is not null
+          and p.content_deleted_at < now() - ${`${FILE_GRACE_MS} milliseconds`}::interval)
         and coalesce((select max(d.downloaded_at) from file_downloads d where d.file_id = f.id), f.created_at)
           < now() - ${`${FILE_GRACE_MS} milliseconds`}::interval))
     limit ${limit}`)
