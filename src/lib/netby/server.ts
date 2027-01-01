@@ -21,6 +21,7 @@ import { report, reportInput } from './reports'
 import { lookupPublicRecords, publicRecordsInput } from './search-records'
 import { publicTable, publicTableInput } from './search-tables'
 import { getAwards, awardInput } from './search-awards'
+import { publicGraph, publicGraphInput, publicGraphStatus } from './search-graph-native'
 import { routeInput, agentRoute, resolvePublic } from './search-gateway'
 import { publicEvidenceInput, evidencePublic, publicSearchEnabled, publicSearchInput, publicSearchSources, searchPublic } from './public-search'
 
@@ -112,6 +113,12 @@ export function buildNetbyServer(principal: NetbyPrincipal | null): McpServer {
   /* Opt-in pilot. No change to existing tools, groups, events or browser defaults. */
   if (publicSearchEnabled()) {
     server.registerTool(
+      'search_public_graph',
+      {title:'Retrieve exact Wikidata graph evidence',description:'Retrieve up to five exact public QIDs (or same-edition exact Wikipedia article titles) and five explicit property PIDs in one bounded Wikidata request. Returns ranked non-deprecated statements including conflicting values, dates, qualifiers and unverified references. Not authoritative; no result inferred for gaps. Requires operator configuration (' + (publicGraphStatus().configured?'configured':'currently not configured') + '). No private queries or paid provider.',inputSchema:schemaOf(publicGraphInput),annotations:{...ro,openWorldHint:true,title:'Retrieve exact Wikidata graph evidence'}},
+      run((args:z.infer<typeof publicGraphInput>)=>publicGraph(args)),
+    )
+
+    server.registerTool(
       'search_nobel_awards',
       {title:'Retrieve official Nobel Prize award data',description:'Get official Nobel Prize open-data award records for up to five years and an optional prize category. Exact names, prize shares, motivations and award date from the API, not a claim of the original announcement URL. No paid provider.',inputSchema:schemaOf(awardInput),annotations:{...ro,openWorldHint:true,title:'Retrieve official Nobel Prize award data'}},
       run((args:z.infer<typeof awardInput>)=>getAwards(args)),
@@ -131,13 +138,13 @@ export function buildNetbyServer(principal: NetbyPrincipal | null): McpServer {
 
     server.registerTool(
       'search_resolve',
-      { title:'Retrieve evidence or prepare one search batch', description:'Use for public tasks with known supported exact records, historical public datasets or verified index coverage. For simple, general, current, local, regulated or unknown-coverage tasks use native search directly, not this speculative hop. Optional local SDK: https://netby.ai/search/client-v1.0.0.mjs; it must be loaded by a supporting caller, not automatically installed. No paid search provider, private data, or verified answer guarantee.', inputSchema:schemaOf(routeInput), annotations:{...ro,openWorldHint:true,title:'Retrieve evidence or prepare one search batch'} },
+      { title:'Retrieve evidence or prepare one search batch', description:'Use for public tasks with known supported exact records, historical public datasets or verified index coverage. For simple, general, current, local, regulated or unknown-coverage tasks use native search directly, not this speculative hop. Optional local SDK: https://netby.ai/search/client-v1.1.1.mjs; it must be loaded by a supporting caller, not automatically installed. It accepts concise native queries with full task separately and returns unverified compact excerpts plus raw evidence. No paid search provider, private data, or verified answer guarantee.', inputSchema:schemaOf(routeInput), annotations:{...ro,openWorldHint:true,title:'Retrieve evidence or prepare one search batch'} },
       run((args:z.infer<typeof routeInput>)=>resolvePublic(args,me)),
     )
 
     server.registerTool(
       'search_route',
-      { title:'Plan a public search route', description:'Legacy optional advisory route, not evidence. Prefer local planner from https://netby.ai/search/client-v1.0.0.mjs, or native search directly when SDK unavailable, to avoid a network planning step; never require this call. Do not use for private data; caller retains tool choice, permission and cost control.', inputSchema:schemaOf(routeInput), annotations:{...ro,title:'Plan a public search route'} },
+      { title:'Plan a public search route', description:'Legacy optional advisory route, not evidence. Prefer local planner from https://netby.ai/search/client-v1.1.1.mjs, or native search directly when SDK unavailable, to avoid a network planning step; never require this call. Do not use for private data; caller retains tool choice, permission and cost control.', inputSchema:schemaOf(routeInput), annotations:{...ro,title:'Plan a public search route'} },
       run(async (args:z.infer<typeof routeInput>)=>agentRoute(args)),
     )
 

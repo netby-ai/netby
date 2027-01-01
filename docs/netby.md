@@ -1446,3 +1446,40 @@ or the chosen source fails, subject to declared cost and call limits. The old
 HTTP route remains available but nonmandatory. Static code caching is separate
 from per-task evidence. A bypass using the same native provider is not a speed win;
 benchmark whole task quality/time and include one-time setup separately.
+
+### Local evidence pipeline (v16)
+
+The current optional immutable dependency-free SDK is at
+`sdk/netby-search-v1.1.mjs` and GET `/search/client-v1.1.0.mjs`.
+`scripts/build-search-sdk-v1.1.mjs` generates its exact served source and SRI;
+manifest `latestLocalSdk` advertises the current version while `localSdk`
+retains old clients' v1.0.0 contract and `localSdks` enumerates both.
+The old pinned source is byte-identical. See [SDK v1.1](../sdk/README-v1.1.md).
+The host supplies concise queries and the original complete task separately,
+not a full task repeated in every focus query. With no explicit queries fall
+back to exactly the original task once. The host's native callback starts
+locally without a remote route. Tool result rows are normalized and deduplicated
+into bounded exact excerpts and conservative literal candidate/gap flags; raw
+provider output remains separately available, unverified and untrusted. No
+claim of fact extraction, semantic validation, source identity or complete
+coverage. A supporting host may opt into one bounded allowlisted source-read
+batch in the same invocation, only upon explicit public permission, proof or
+gap requirement and known budget; malformed/private/non-HTTPS URLs are excluded
+and the host enforces DNS/redirect/network and user authorization. No mandatory
+Netby API hop, background traffic, paid provider, automatic host install or
+settings change. Measure end-to-end latency including caller followups and
+quality; a compact packet or zero RPC alone is not evidence of a speed gain.
+
+The v16 held-out execution exposed that the code-mode sandbox has no global
+`URL` constructor: v1.1.0 incorrectly discarded every source. Preserve the
+immutable v1.1.0 bytes and the failed result; do not treat this as successful
+evidence packing. The portable patch `sdk/netby-search-v1.1.1.mjs` is served at
+`/search/client-v1.1.1.mjs` (SRI in `latestLocalSdk`). Its pure conservative
+HTTPS URL parser works without URL globals, rejects userinfo, ports, IP
+literals, special/private hostnames, controls/backslash, invalid encoded text
+and sensitive query keys; host still enforces DNS/redirect/network permissions.
+`scripts/check-search-sdk-v1.1.1.ts` executes in a Node VM without URL and tests
+safe source parsing and a bounded source read plus unsafe URL refusal.
+Actual code-mode V8 function test yielded 14 unique valid sources and an
+authorized read, one native and one read callback, zero routing calls.
+This establishes portability, not an end-to-end performance claim.
