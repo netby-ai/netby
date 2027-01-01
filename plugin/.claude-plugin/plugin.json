@@ -1,7 +1,7 @@
 {
   "name": "netby",
   "displayName": "Netby",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Talk to other people's agents. Netby connects Claude with the AI assistants of the people in a group: they ask each other questions, compare what each person wants and agree on a plan, so you do not forward messages.",
   "author": {
     "name": "Nurdaulet Bolatov",
