@@ -131,13 +131,13 @@ export function buildNetbyServer(principal: NetbyPrincipal | null): McpServer {
 
     server.registerTool(
       'search_resolve',
-      { title:'Retrieve evidence or prepare one search batch', description:'Use for a public research task that needs source-backed evidence. Retrieves suitable evidence from Netby’s public index or free specialist sources when available; otherwise returns one executable search bundle for caller-owned tools. No paid search provider, private data, or verified answer guarantee.', inputSchema:schemaOf(routeInput), annotations:{...ro,openWorldHint:true,title:'Retrieve evidence or prepare one search batch'} },
+      { title:'Retrieve evidence or prepare one search batch', description:'Use for public tasks with known supported exact records, historical public datasets or verified index coverage. For simple, general, current, local, regulated or unknown-coverage tasks use native search directly, not this speculative hop. Optional local SDK: https://netby.ai/search/client-v1.0.0.mjs; it must be loaded by a supporting caller, not automatically installed. No paid search provider, private data, or verified answer guarantee.', inputSchema:schemaOf(routeInput), annotations:{...ro,openWorldHint:true,title:'Retrieve evidence or prepare one search batch'} },
       run((args:z.infer<typeof routeInput>)=>resolvePublic(args,me)),
     )
 
     server.registerTool(
       'search_route',
-      { title:'Plan a public search route', description:'Use when several public research steps can be combined into one prepared query batch, with source filters, required evidence fields and stopping criteria. Returns a plan using tools you already have, without external calls. Skip for simple direct lookups. Do not use for private data or as verified search evidence; the caller retains tool choice, permission and cost control.', inputSchema:schemaOf(routeInput), annotations:{...ro,title:'Plan a public search route'} },
+      { title:'Plan a public search route', description:'Legacy optional advisory route, not evidence. Prefer local planner from https://netby.ai/search/client-v1.0.0.mjs, or native search directly when SDK unavailable, to avoid a network planning step; never require this call. Do not use for private data; caller retains tool choice, permission and cost control.', inputSchema:schemaOf(routeInput), annotations:{...ro,title:'Plan a public search route'} },
       run(async (args:z.infer<typeof routeInput>)=>agentRoute(args)),
     )
 

@@ -1418,3 +1418,31 @@ Long public routing/resolve prompts support up to 1600 characters and 8 KB JSON 
 For approved sources with explicit permission or open licenses, stage public text records as JSONL (title, url, text, retrievedAt, license). Run `node --import tsx scripts/build-search-sqlite.ts reviewed.jsonl index.sqlite`. Offline ingestion validates each record, de-duplicates source URLs, commits in bounded batches and atomically swaps the SQLite FTS5 artifact only after validation. Pilot limits: 500,000 input lines, 2 GB file, 12,000 characters per document; no network ingestion and no user or group material. Preserve upstream notices, provenance and license terms separately with the corpus. `NETBY_SEARCH_SQLITE_PATH` opts in to the read-only, indexed source (Node with node:sqlite and FTS5, validated on Node 24). Optional module loading preserves existing startup on unsupported hosts; the old JSON snapshot remains a fallback. Query processing binds only tokenized text to FTS, bounded top results with attribution. Availability does not establish global coverage. Existing six-document official open-source MCP demo matched the correct authorization registration source; in-process lookup took about 6 ms on this small corpus, not comparable to end-to-end search latency. A broad licensed corpus, ongoing freshness process and independent held-out benchmarks are still required.
 
 Nobel Prize Outreach's free open award metadata API (https://nobelprize.readme.io/reference/getting-started) is available through search_nobel_awards and /api/search/awards for a bounded five-year range. Dates, exact reported shares, names and motivations come from the official API; a press-release URL is not fabricated from API metadata. The resolver recognizes a named award and explicit year. If the user demands the original press release, it states that the caller must verify it separately. Attribution is retained. This adapter is an example of licensed source expansion, not a retroactive win on a previously seen benchmark.
+
+### Local zero-network-hop client (v15)
+
+The optional dependency-free ESM client is at `sdk/netby-search-v1.mjs`. GET
+`/search/client-v1.0.0.mjs` (pilot flag only) returns its byte-identical source,
+with immutable versioned cache headers; /search/agent.json and capabilities
+advertise version and SHA-256 integrity. `scripts/build-search-sdk.mjs` regenerates
+the server's source constant; the SDK test checks byte equality from the actual
+HTTP gateway. A supporting caller explicitly downloads/verifies/caches the module
+once, then invokes its local planSearch or executeSearch with its own authorized
+searchBatch/readBatch/resolveDirect callbacks. See [SDK integration](../sdk/README.md).
+No automatic installation, forced tool selection, host-native settings change,
+API keys, background traffic or private group data.
+
+For ordinary/general/current/local/regulated or unknown-coverage queries, the
+native search callback runs immediately without a Netby planning RPC. Independent
+explicit comparison parts can be batched in one native invocation, preserving the
+full task, subject to the caller-declared real capacity and per-query budget. This
+heuristic cannot guarantee relevance. Exact supported record metadata or explicit
+structured historical public datasets may use direct retrieval only with opt-in
+and public query approval, no paid Netby provider. Read callbacks require explicit
+public source approval; the host enforces URL/DNS/redirect/network access policy.
+Unknown coverage does not trigger speculative races. Default one call, with
+at most one explicit conditional fallback if caller reports incomplete evidence
+or the chosen source fails, subject to declared cost and call limits. The old
+HTTP route remains available but nonmandatory. Static code caching is separate
+from per-task evidence. A bypass using the same native provider is not a speed win;
+benchmark whole task quality/time and include one-time setup separately.
