@@ -125,7 +125,7 @@ export function buildNetbyServer(principal: NetbyPrincipal | null): McpServer {
 
     server.registerTool(
       'search_records',
-      { title:'Fetch exact public records in a batch', description:'Use for known public repository owner/name, DOI, or Wikipedia article identifiers. Returns up to five structured source records in parallel, including repository stars/license/language/updated date or publication title DOI journal/year/author. Not a verified conclusion; no paid search. Never include private identifiers or credentials.', inputSchema:schemaOf(publicRecordsInput), annotations:{...ro,openWorldHint:true,title:'Fetch exact public records in a batch'} },
+      { title:'Fetch exact public records in a batch', description:'Use for known public repository owner/name, DOI, or Wikipedia article identifiers. Returns up to five mixed public records in parallel: DOI metadata, repository metadata, or Wikipedia article metadata; DOIs and same-edition Wikipedia titles are grouped into one request per source batch. Per-record language is only for Wikipedia. Missing metadata is explicit. Not a verified conclusion; no paid search. Never include private identifiers or credentials.', inputSchema:schemaOf(publicRecordsInput), annotations:{...ro,openWorldHint:true,title:'Fetch exact public records in a batch'} },
       run((args:z.infer<typeof publicRecordsInput>)=>lookupPublicRecords(args)),
     )
 
