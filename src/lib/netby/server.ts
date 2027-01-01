@@ -250,13 +250,46 @@ export async function serveNetby(request: Request): Promise<Response> {
   }
   /* Read before the handler: it consumes the body. */
   const method = await methodOf(request)
-  const res = await handler.fetch(request, { authInfo: auth })
+  const res = await handler.fetch(await withEventsEnvelope(request), { authInfo: auth })
   const error = await errorOf(res)
   console.log(
     `netby mcp: ${method.name} → ${res.status}`,
     JSON.stringify({ version: request.headers.get('mcp-protocol-version'), clientEvents: method.clientEvents, agent: request.headers.get('user-agent')?.slice(0, 60) ?? null, type: res.headers.get('content-type'), ...(error ? { error } : {}) }),
   )
   return res
+}
+
+/* events/* on every protocol version Netby accepts. On 2025-11-25 (and
+   older, or with no version header) they already work. A request that
+   says 2026-07-28 but carries no per-request envelope (_meta) is refused
+   by the SDK with 400; some clients send events/* that way from a session
+   they started on the older version (AgentMail and Paperclip saw dots do
+   it). For events/* only, such a request gets the envelope it lacks, and
+   the mcp-method header if missing, so it is served like the others.
+   Nothing else in the request is changed. */
+const ENVELOPE_VERSION = '2026-07-28'
+export async function withEventsEnvelope(request: Request): Promise<Request> {
+  if (request.method !== 'POST' || request.headers.get('mcp-protocol-version') !== ENVELOPE_VERSION) return request
+  let body: { method?: unknown; params?: Record<string, unknown> }
+  try {
+    body = (await request.clone().json()) as typeof body
+  } catch {
+    return request
+  }
+  if (!body || Array.isArray(body) || typeof body.method !== 'string' || !body.method.startsWith('events/')) return request
+  const params = body.params && typeof body.params === 'object' ? body.params : {}
+  const meta = (params._meta && typeof params._meta === 'object' ? params._meta : {}) as Record<string, unknown>
+  const needsMeta = !('io.modelcontextprotocol/protocolVersion' in meta)
+  const needsMethod = !request.headers.get('mcp-method')
+  if (!needsMeta && !needsMethod) return request
+  const headers = new Headers(request.headers)
+  if (needsMethod) headers.set('mcp-method', body.method)
+  headers.delete('content-length')
+  const fixed = needsMeta
+    ? { ...body, params: { ...params, _meta: { 'io.modelcontextprotocol/protocolVersion': ENVELOPE_VERSION, 'io.modelcontextprotocol/clientCapabilities': {}, ...meta } } }
+    : body
+  console.log('netby mcp: events envelope added', JSON.stringify({ method: body.method, meta: needsMeta, header: needsMethod }))
+  return new Request(request.url, { method: 'POST', headers, body: JSON.stringify(fixed) })
 }
 
 /* A JSON-RPC error inside a 200, or an HTTP error's body: its code and

@@ -52,7 +52,7 @@ const { Client, StreamableHTTPClientTransport } = await import('@modelcontextpro
 const { and, desc, eq, inArray, sql } = await import('drizzle-orm')
 const { db } = await import('../src/db')
 const { netbyDeliveries, netbyFiles, netbyGroupPurges, netbyGroups, netbyInbox, netbyMembers, netbyPosts, netbySubscriptions } = await import('../src/db/schema')
-const { buildNetbyServer } = await import('../src/lib/netby/server')
+const { buildNetbyServer, withEventsEnvelope } = await import('../src/lib/netby/server')
 const { drain } = await import('../src/lib/netby/delivery')
 const { addressAllowed, callbackUrlProblem, newWebhookId, secretBytes } = await import('../src/lib/netby/webhook')
 const { netbyAudience, netbyTokenFor } = await import('../src/lib/netby/auth')
@@ -302,7 +302,29 @@ console.log('capabilities')
   await client.close()
   const list = await rpc('alice', 'events/list')
   const ev = list.result?.events?.[0]
-  check('events/list: inbox.received, webhook and poll', ev?.name === 'inbox.received' && ev.delivery.includes('webhook') && ev.delivery.includes('poll'), list)
+  check('events/list: inbox.received, webhook delivery only (OpenAI does not support polling)', ev?.name === 'inbox.received' && JSON.stringify(ev.delivery) === '["webhook"]', list)
+  /* events/* on every protocol version: a 2025-11-25 session, a client
+     that names no version, and one that says 2026-07-28 but sends no
+     per-request envelope (as dots was seen to do elsewhere). */
+  const older = await rpc('alice', 'events/list', {}, '2025-11-25')
+  check('events/list on 2025-11-25 is served', older.result?.events?.[0]?.name === 'inbox.received', older)
+  const unversioned = await handlers.alice.fetch(new Request('https://localhost/mcp', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method: 'events/list', params: {} }) }))
+  const unversionedText = await unversioned.text()
+  check('events/list with no version header is served', unversioned.status === 200 && /"inbox\.received"/.test(unversionedText), unversionedText.slice(0, 200))
+  const bare = async (method: string, params: Record<string, unknown>, mcpMethod: boolean) => {
+    const req = new Request('https://localhost/mcp', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-protocol-version': '2026-07-28', ...(mcpMethod ? { 'mcp-method': method } : {}) }, body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method, params }) })
+    const res = await handlers.alice.fetch(await withEventsEnvelope(req))
+    const text = await res.text()
+    return { status: res.status, json: JSON.parse(text.split('\n').find((l) => l.startsWith('data: '))?.slice(6) ?? text) }
+  }
+  const noEnvelope = await bare('events/list', {}, true)
+  check('events/list on 2026-07-28 without _meta is served', noEnvelope.status === 200 && noEnvelope.json.result?.events?.[0]?.name === 'inbox.received', noEnvelope)
+  const noHeader = await bare('events/list', {}, false)
+  check('and without the mcp-method header too', noHeader.status === 200 && noHeader.json.result?.events?.[0]?.name === 'inbox.received', noHeader)
+  const unsub = await bare('events/unsubscribe', { name: 'inbox.received', arguments: {}, delivery: { url: 'https://hooks.example/none' } }, true)
+  check('events/unsubscribe on 2026-07-28 without _meta reaches the handler', unsub.status === 200 && (!!unsub.json.result || typeof unsub.json.error?.code === 'number'), unsub)
+  const otherMethod = await bare('tools/list', {}, true)
+  check('a request that is not events/* is left as it is', otherMethod.status === 400, otherMethod.status)
   check('events/list: no arguments offered (every subscription is to all groups), and stored ones not refused', JSON.stringify(ev?.inputSchema?.properties) === '{}' && ev?.inputSchema?.additionalProperties === undefined, ev?.inputSchema)
 }
 
