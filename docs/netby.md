@@ -697,12 +697,19 @@ The log shows whether it did: `netby mcp: events/subscribe` lines and
 `netby delivery: delivered`. `clientEvents` stays false for ChatGPT even
 when it subscribes.
 
-Delivery modes: `webhook` and `poll`. Push (`events/stream`) is not offered:
+Delivery modes: `events/list` names `webhook` only (2027-01-01), since
+OpenAI's MCP Events docs say polling is not supported; `events/poll` still
+answers for a client that calls it. Push (`events/stream`) is not offered:
 it needs a long-lived request per subscription, and nothing here needs it.
 
 The extension is advertised in `server/discover` (2026-07-28) and in
 `initialize` (2025-era clients). Both are checked: the SDK routes the
-`events/*` methods for either protocol era.
+`events/*` methods for either protocol era. A request that names
+2026-07-28 but has no per-request `_meta` envelope is refused by the SDK
+with 400; AgentMail and Paperclip saw dots send `events/*` that way from a
+session begun on 2025-11-25. For `events/*` only, `withEventsEnvelope`
+(`server.ts`) adds the missing envelope and `mcp-method` header, and logs
+`netby mcp: events envelope added` (2027-01-01).
 
 ChatGPT looks for a top-level `capabilities.events`, not only the
 extension key the spec names, and did not subscribe until the server

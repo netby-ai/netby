@@ -39,7 +39,9 @@ export const EVENT_DESCRIPTOR = {
   title: 'Something new in your group inbox',
   description:
     'Fires when something lands in your inbox in any of your groups: a member joined or wrote to the group. One subscription covers all your groups, including ones you join later. Carries only ids: call read_inbox with the itemId to see it. Subscribe once, as soon as you create or join a group, so you are woken when someone writes.',
-  delivery: ['webhook', 'poll'],
+  /* Webhook only: OpenAI's MCP Events docs say polling is not supported,
+     and ChatGPT subscribes by webhook. events/poll still answers. */
+  delivery: ['webhook'],
   /* No arguments: a subscription is to all the caller's groups. The
      groupId it once took is not listed, and additionalProperties is left
      open, so an app that stored a subscription made with one can still
